@@ -47,15 +47,24 @@ bash scripts/redox/run.sh
 - `preflight.sh` verifies the pinned checkout, rootless Podman, FUSE, QEMU and image artifact.
 - `run.sh` launches the image headlessly with a serial console attached to the terminal, records the interactive transcript (including typed guest commands) and stores the QEMU command, image checksum and exit status; use Ctrl-C to stop QEMU.
 
-The Redox build can take a substantial time and consume significant disk space. The scripts preserve the existing checkout and user `.config`; they do not run `make pull`, `make clean`, `make distclean`, or overwrite an existing configuration. The initial build uses `REPO_BINARY=1`, so recipe packages may be obtained from Redox's binary package repository; this is a pragmatic bootstrap choice, not a source-only reproducible build.
+### GitHub Actions Redox build
 
-The upstream build system uses host FUSE when assembling the final disk image. If host FUSE is unavailable, preparation fails early rather than claiming the image build can proceed.
+The dedicated **Build Redox** workflow is available under GitHub Actions → Build Redox → Run workflow. It is deliberately manual because compiling Redox is resource-intensive and must not run on every commit.
+
+The workflow:
+- uses an Ubuntu 24.04 hosted runner;
+- installs rootless Podman, host Rust/Cargo, FUSE and the required build utilities;
+- runs the same pinned `scripts/redox/build.sh` entrypoint used locally;
+- uploads the timestamped build evidence even when the build fails;
+- uploads `harddrive.img` as a separate, short-retention artifact when the `upload_image` input is enabled.
+
+The image artifact can be downloaded from the completed workflow run and used for subsequent local QEMU testing. Hosted-runner disk capacity, FUSE availability and build duration may still constrain execution; a failed hosted build is diagnostic evidence, not proof that the pinned Redox source is intrinsically unbuildable. The workflow does not boot the guest and does not claim M1 completion.
 
 ### Evidence and current status
 
 A successful build produces `build/x86_64/desktop/harddrive.img` inside the pinned Redox checkout under `.cache/redox/`. Build and run evidence are written to `.orun/evidence/<UTC timestamp>/`. A build record contains `build.log`, `image.sha256` and `run.env`; a QEMU session contains `console.log` and `run.env`.
 
-Hosted CI validates shell syntax and the automation contract only. It does not run the long Redox build or interactive QEMU session. A successful build is not a successful boot; M1 remains incomplete until Redox reaches functioning userspace, a usable console is demonstrated, ordinary guest commands execute and basic filesystem operation is evidenced.
+Hosted Basic Testing validates shell syntax and the workflow contract. The separate Build Redox workflow performs the actual image build only when manually dispatched. A successful image build is not a successful boot; M1 remains incomplete until Redox reaches functioning userspace, a usable console is demonstrated, ordinary guest commands execute and basic filesystem operation is evidenced.
 
 ## Nix development shell
 
