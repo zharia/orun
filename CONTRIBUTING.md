@@ -11,14 +11,22 @@ Read the project scope, ontology, relevant specifications and decision records b
 - Do not represent a stub, mock or unverified path as production-ready.
 - Update specifications, ADRs, ontology, roadmap and debt register when a change affects them.
 
-## Workflow
-Work directly on the established repository branch for routine changes. Do not create pull requests or extra branches merely for routine work. Respect branch protection and required checks; never bypass them. Keep commits coherent and changes reviewable. Significant milestones require explicit evidence.
+## Workflow and branch policy
+
+All workstream implementation MUST take place on a dedicated `workstream/<workstream-id>-<description>` branch. Do not develop directly on `main`. Read [the branching and promotion policy](policies/BRANCHING.md).
+
+`main` is reserved for noteworthy, coherent, reviewable promotions—not routine commits. Accumulate related work on the workstream branch, then open a promotion pull request when a meaningful objective is complete. Promotion requires successful Basic Testing and applicable Integration Testing; Extended Testing is required for high-risk changes or when acceptance criteria require it.
+
+Do not create pull requests for every commit. One promotion pull request should represent a meaningful workstream result. Never bypass branch protection or required checks.
 
 ## Validation
-Run focused checks first, then required project gates. Record exact commands and outcomes. A passing test proves only the behaviour and configuration it exercised.
+
+Run Basic Testing on relevant workstream changes. Run Extended Testing when risk or acceptance criteria require it. Integration Testing is performed at the promotion boundary or when explicitly dispatched. Record exact commands and outcomes. A passing test proves only the behaviour and configuration it exercised.
 
 ## Documentation
+
 Normative requirements belong in specifications; architectural choices in ADRs; canonical terms in the ontology; planned work in the roadmap and planning records; known deficiencies in the technical-debt register.
 
 ## Security
+
 Never commit credentials, private keys, access tokens, personal data or machine images containing secrets. Report vulnerabilities privately as described in SECURITY.md.
