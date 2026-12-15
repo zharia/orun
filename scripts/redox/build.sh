@@ -13,13 +13,25 @@ log="$evidence/build.log"
 image="$REDOX_CHECKOUT/build/$REDOX_ARCH/$REDOX_CONFIG/harddrive.img"
 started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 started_epoch="$(date +%s)"
-command_text="make all ARCH=$REDOX_ARCH CONFIG_NAME=$REDOX_CONFIG PODMAN_BUILD=1 PREFIX_BINARY=$REDOX_PREFIX_BINARY PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER REPO_BINARY=$REDOX_REPO_BINARY USE_SELINUX=$REDOX_USE_SELINUX"
+container_reused=false
+if podman image exists redox-base; then
+  container_reused=true
+fi
+command_text="make container_touch (when cached redox-base exists), then make all ARCH=$REDOX_ARCH CONFIG_NAME=$REDOX_CONFIG PODMAN_BUILD=1 PREFIX_BINARY=$REDOX_PREFIX_BINARY PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER REPO_BINARY=$REDOX_REPO_BINARY USE_SELINUX=$REDOX_USE_SELINUX"
 
 printf 'Building Redox %s (%s)\n' "$REDOX_REVISION" "$REDOX_CONFIG"
 printf 'Command: %s\n' "$command_text"
 printf 'Build log: %s\n' "$log"
 if (
   cd "$REDOX_CHECKOUT"
+  if [[ "$container_reused" == true ]]; then
+    printf 'Reusing restored redox-base image; validating it with make container_touch.\\n'
+    make container_touch "ARCH=$REDOX_ARCH" "CONFIG_NAME=$REDOX_CONFIG" PODMAN_BUILD=1 \\
+      "PREFIX_BINARY=$REDOX_PREFIX_BINARY" "PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER" \\
+      "REPO_BINARY=$REDOX_REPO_BINARY" "USE_SELINUX=$REDOX_USE_SELINUX"
+  else
+    printf 'No restored redox-base image; upstream will build the container.\\n'
+  fi
   make all "ARCH=$REDOX_ARCH" "CONFIG_NAME=$REDOX_CONFIG" PODMAN_BUILD=1 \
     "PREFIX_BINARY=$REDOX_PREFIX_BINARY" "PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER" \
     "REPO_BINARY=$REDOX_REPO_BINARY" "USE_SELINUX=$REDOX_USE_SELINUX"
