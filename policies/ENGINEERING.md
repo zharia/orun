@@ -21,3 +21,7 @@ A lower priority must not undermine a higher one without an explicit decision re
 
 ## Dependencies and performance
 Prefer maintained, permissively licensed dependencies with active security practices. Pin versions reproducibly. Measure before optimising. Benchmarks must state hardware, revision, workload, warm-up, repetitions and variance.
+
+## Workstream delivery
+
+All workstream changes are developed on dedicated workstream branches and promoted to `main` only as noteworthy, coherent updates after the applicable code-quality checks and test tiers pass. See [branching policy](BRANCHING.md) and [testing policy](TESTING.md).
