@@ -36,6 +36,12 @@ Runs on main for code-bearing changes and by manual dispatch for pre-promotion d
 
 It SHOULD exercise real subsystem boundaries, external process/protocol interactions, Redox/QEMU boot and guest operation, persistent storage, lifecycle and end-to-end workflows as those capabilities become available.
 
+### Build Redox
+
+Runs only by explicit manual dispatch. It is a build workflow, not a routine test tier.
+
+It installs the rootless Podman/FUSE host prerequisites on an Ubuntu runner, invokes the pinned `scripts/redox/build.sh` path, and uploads the build evidence and (optionally) the resulting disk image. It is separate from Integration Testing: producing an image does not demonstrate a successful QEMU boot or functioning guest userspace. It MUST NOT run on every workstream commit.
+
 ## Selection and promotion
 
 - Every relevant workstream commit receives Basic Testing.
@@ -54,4 +60,4 @@ A passing test proves only what it exercised. Track missing coverage as debt. A 
 
 ## Current repository status
 
-The repository has no Ọ̀run runtime implementation or Cargo workspace yet. The Redox build/boot automation is an initial host-side harness; hosted CI validates its scripts and pinned-source contract but does not claim to build or boot Redox. Actual guest build and operation require a supported Linux host with rootless Podman, host FUSE and QEMU. Record local evidence before claiming the M1 golden path.
+The repository has no Ọ̀run runtime implementation or Cargo workspace yet. The manual Build Redox workflow now attempts the actual pinned image build and preserves evidence; it does not boot the guest. Actual guest operation still requires QEMU boot, functioning userspace, ordinary command execution and basic filesystem evidence before M1 can be closed.
