@@ -8,13 +8,17 @@ This is a capability roadmap, not a calendar promise. A phase advances when its 
 - [ ] Approve architecture baseline and initial threat model.
 Exit: scope, governance and architecture constraints are reviewable.
 
-## Phase 1 — Reproducible machine boot
-- [ ] Validate Nix development and build environment.
-- [ ] Pin Redox/QEMU toolchain and image provenance.
-- [ ] Boot Redox under QEMU on x86-64.
-- [ ] Establish unattended terminal access and SFTP development path.
-- [ ] Capture logs and reproducible diagnostics.
-Exit: fresh setup can boot a usable guest using documented steps.
+## Phase 1 — Running Redox OS golden path
+- [ ] Validate the Nix development and Redox build environment; commit the lock file.
+- [ ] Pin or record Redox source/build provenance and QEMU/toolchain versions.
+- [ ] Reproducibly obtain or build a Redox x86-64 image.
+- [ ] Launch Redox under QEMU using documented configuration.
+- [ ] Demonstrate completion of boot into functioning Redox userspace.
+- [ ] Demonstrate usable console/terminal access and execution of ordinary guest commands.
+- [ ] Demonstrate basic guest filesystem operation and write/read where writable storage is configured.
+- [ ] Capture a reproducible evidence bundle and failure diagnostics.
+- [ ] Document SFTP only as optional auxiliary tooling if supported.
+Exit: a clean supported setup produces a running, operable Redox OS instance under QEMU. A build, image, QEMU process or early boot message alone does not pass. See [the golden-path specification](specifications/runtime/REDOX_QEMU_GOLDEN_PATH.md).
 
 ## Phase 2 — Machine identity and lifecycle
 - [ ] Specify identity, ownership and lifecycle state machine.
