@@ -62,7 +62,8 @@ These are design goals, not claims that the project has already achieved them. S
 - **Operating-system foundation:** [Redox OS](https://www.redox-os.org/).
 - **Initial execution target:** QEMU, x86-64.
 - **First golden path:** a functioning Redox OS x86-64 guest under QEMU, with usable console/terminal access and basic filesystem operation. SFTP is optional auxiliary tooling, not the golden path.
-- **Development environment:** Nix flakes for reproducible tooling and development shells.
+- **Redox build environment:** upstream rootless Podman workflow as the initial candidate, subject to validation and pinned inputs.
+- **Development environment:** Nix flakes as an optional common tooling shell, not the Redox build substrate.
 - **Architecture:** separate machine identity and lifecycle from host-specific execution resources; define explicit state and compatibility boundaries before implementing migration.
 - **Future capabilities:** attachable GUI seats, additional architectures including RISC-V, restart-based transfer, and eventually live migration where correctness and security can be demonstrated.
 
