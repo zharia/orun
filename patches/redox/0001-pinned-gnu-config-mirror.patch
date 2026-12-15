@@ -1,0 +1,8 @@
+diff --git a/src/cook/script.rs b/src/cook/script.rs
+--- a/src/cook/script.rs
++++ b/src/cook/script.rs
+@@ -47,3 +47,3 @@
+ function GNU_CONFIG_GET {
+-  wget -O "$1" "https://gitlab.redox-os.org/redox-os/gnu-config/-/raw/master/config.sub?inline=false"
++  wget -O "$1" "https://raw.githubusercontent.com/chipp/gnu-config/00b15927496058d23e6258a28d8996f87cf1f191/config.sub"
+ }
