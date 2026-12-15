@@ -14,8 +14,8 @@ Record completed outcomes with commit/issue/test links; incomplete work and reas
 |---|---|---|---|
 | S00 | Repository inception | Charter, policies, ontology, planning and Nix scaffold | In progress |
 | S01 | Architecture baseline | Machine/host/runtime model, lifecycle and state boundaries, threat model | Planned |
-| S02 | Reproducible boot | Pinned Redox/QEMU golden path and diagnostics | Planned |
-| S03 | Operational machine | Unattended terminal-first operation and persistence baseline | Planned |
-| S04 | Identity and lifecycle | Machine identity and tested lifecycle operations | Planned |
+| S02 | Running Redox OS golden path | Reproducibly obtain/build, boot and operate Redox under QEMU; capture provenance and evidence | Planned |
+| S03 | Ọ̀run machine foundation | Define machine identity, lifecycle and authoritative state boundaries on top of the running guest | Planned |
+| S04 | Persistence and recovery | Demonstrate controlled stop/restart and recovery of authoritative machine state | Planned |
 
 Add dated records under docs/plan/sprints/ when actually scheduled. Do not fabricate dates or completion status.
