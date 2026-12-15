@@ -54,13 +54,13 @@ jobs:
           if [[ -e /dev/fuse ]]; then
             sudo chmod 0666 /dev/fuse
           fi
-          printf '%s\\n' '--- Host capacity ---'
+          printf '%s\n' '--- Host capacity ---'
           df -h
-          printf '%s\\n' '--- Podman ---'
+          printf '%s\n' '--- Podman ---'
           podman --version
           podman info --format 'rootless={{.Host.Security.Rootless}}'
           [[ "$(podman info --format '{{.Host.Security.Rootless}}')" == true ]]
-          printf '%s\\n' '--- FUSE ---'
+          printf '%s\n' '--- FUSE ---'
           test -e /dev/fuse
           pkg-config --modversion fuse3
           command -v fusermount3
@@ -102,7 +102,7 @@ jobs:
         run: |
           {
             echo '## Redox build'
-            printf -- '- Source revision: %s\\n' "$(sed -n 's/^REDOX_REVISION=//p' config/redox.env)"
+            printf -- '- Source revision: %s\n' "$(sed -n 's/^REDOX_REVISION=//p' config/redox.env)"
             echo '- Target: x86_64 desktop'
             echo '- Build command: `bash scripts/redox/build.sh`'
             if [[ "${{ steps.redox-cache.outputs.cache-hit }}" == true ]]; then
