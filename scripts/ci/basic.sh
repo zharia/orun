@@ -21,6 +21,8 @@ grep -q '^REDOX_REPO_BINARY=0$' config/redox.env
 grep -q 'REPO_BINARY=$REDOX_REPO_BINARY' scripts/redox/build.sh
 grep -q 'gpu=no' scripts/redox/run.sh
 grep -q 'generated .config' scripts/redox/prepare.sh
+grep -q 'actions/cache/restore@v4' .github/workflows/build-redox.yml
+grep -q 'actions/cache/save@v4' .github/workflows/build-redox.yml
 grep -q 'checkout --detach "$REDOX_REVISION"' scripts/redox/prepare.sh
 grep -q 'Rootless' scripts/redox/prepare.sh
 grep -q 'script -qefc' scripts/redox/run.sh
