@@ -25,6 +25,7 @@ printf 'Build log: %s\n' "$log"
 if (
   cd "$REDOX_CHECKOUT"
   if [[ "$container_reused" == true ]]; then
+    mkdir -p build
     printf 'Reusing restored redox-base image; validating it with make container_touch.\n'
     make container_touch "ARCH=$REDOX_ARCH" "CONFIG_NAME=$REDOX_CONFIG" PODMAN_BUILD=1 \\
       "PREFIX_BINARY=$REDOX_PREFIX_BINARY" "PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER" \\
