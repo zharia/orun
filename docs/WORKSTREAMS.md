@@ -2,7 +2,7 @@
 
 | ID | Workstream | Scope | Primary outputs |
 |---|---|---|---|
-| WS-01 | Foundations & reproducibility | Nix, toolchains, QEMU, Redox boot | Reproducible development and golden-path boot |
+| WS-01 | Foundations & reproducibility | Nix, toolchains, QEMU, Redox image provenance, build and run evidence | Reproducible development and a demonstrably running Redox OS golden path |
 | WS-02 | Machine model & identity | Identity, ownership, lifecycle, ontology | Identity model, lifecycle API and invariants |
 | WS-03 | Runtime & host integration | QEMU, host adapters, resource admission | Runtime manager and compatibility |
 | WS-04 | State & persistence | State taxonomy, snapshots, storage, restore | Versioned state formats and recovery |
