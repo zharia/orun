@@ -1,0 +1,55 @@
+name: Integration Testing
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'src/**'
+      - 'crates/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'Makefile'
+      - '.github/workflows/integration-testing.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integration-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    name: Cross-component and Redox/QEMU integration
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install integration host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes qemu-system-x86 podman fuse3
+
+      - name: Run integration harness when available
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -x scripts/ci/integration.sh ]]; then
+            scripts/ci/integration.sh
+          elif [[ -f Cargo.toml ]] && [[ -d tests/integration ]]; then
+            rustup update stable
+            cargo test --workspace --test '*'
+          else
+            {
+              echo "### Integration Testing"
+              echo "No integration harness is implemented yet."
+              echo "QEMU, Podman and FUSE host tools were provisioned, but no guest boot or cross-component test was executed."
+              echo "Add scripts/ci/integration.sh (preferred) or a Rust integration-test harness under tests/ before treating this tier as meaningful validation."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::Integration harness not implemented; no integration test is claimed as passed."
+          fi
