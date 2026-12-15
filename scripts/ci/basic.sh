@@ -28,6 +28,10 @@ grep -q 'script -qefc' scripts/redox/run.sh
 grep -q '^  workflow_dispatch:' .github/workflows/build-redox.yml
 grep -q 'bash scripts/redox/build.sh' .github/workflows/build-redox.yml
 grep -q 'Source revision' .github/workflows/build-redox.yml
+grep -q 'actions/cache/restore@v4' .github/workflows/build-redox.yml
+grep -q 'actions/cache/save@v4' .github/workflows/build-redox.yml
+grep -q 'redox-base.oci.tar' .github/workflows/build-redox.yml
+grep -q 'restore-keys:' .github/workflows/build-redox.yml
 grep -q 'upload-artifact@v4' .github/workflows/build-redox.yml
 grep -q 'redox-x86_64-desktop-' .github/workflows/build-redox.yml
 
