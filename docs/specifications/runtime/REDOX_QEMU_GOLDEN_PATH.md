@@ -16,7 +16,7 @@ The first proof is deliberately narrower than the complete Ọ̀run proposition.
 
 Use the upstream Redox rootless Podman build as the initial candidate path. Redox's official documentation recommends Podman to reduce build-environment variation; its native-build support matrix classifies Nix as experimental and warns that native builds are not guaranteed to succeed. Ọ̀run's Nix flake is therefore an optional development shell, not the assumed Redox build substrate.
 
-The upstream documented sequence is to prepare the Podman environment, configure the Redox build (the upstream guide recommends beginning with `REPO_BINARY=1`), run `make all`, and launch the resulting `build/x86_64/desktop/harddrive.img` with `make qemu`. The no-GUI variant is `make qemu gpu=no`. Final image assembly uses FUSE outside the Podman container, so host FUSE support must be validated.
+The upstream documented sequence is to prepare the Podman environment, configure the Redox build (the upstream guide recommends beginning with `REPO_BINARY=1`), run `make all`, and launch the resulting `build/x86_64/desktop/harddrive.img` with `make qemu`. Ọ̀run sets `PREFIX_BINARY=0` because the hosted runner received HTTP 403 from Redox's prebuilt compiler-prefix endpoint; it builds GCC/binutils/LLVM from the pinned source and reuses the dated upstream Rust toolchain with `PREFIX_USE_UPSTREAM_RUST_COMPILER=1`. The no-GUI variant is `make qemu gpu=no`. Final image assembly uses FUSE outside the Podman container, so host FUSE support must be validated.
 
 References: [Redox Podman build](https://github.com/redox-os/book/blob/master/src/podman-build.md), [Redox native build support matrix](https://github.com/redox-os/book/blob/master/src/building-redox.md), [Redox troubleshooting and debug methods](https://github.com/redox-os/book/blob/master/src/troubleshooting.md).
 
@@ -99,7 +99,7 @@ The repository now contains a pinned-source build path:
 - `scripts/redox/run.sh` launches the guest headlessly with a serial console attached to the operator's terminal.
 - `scripts/ci/basic.sh` and `scripts/ci/integration.sh --ci` validate the automation contract in hosted CI. Hosted CI deliberately does not perform the long build or interactive guest boot.
 
-The Redox source revision is pinned, but this is not yet a hermetic build: the upstream container base uses the mutable `debian:trixie` tag and binary cookbook packages are enabled for the initial build. The GitHub mirror commit is unsigned. These limitations must be resolved or explicitly accepted before describing the build as fully reproducible.
+The first Build Redox workflow run failed before image creation: the upstream `clang-install.tar.gz` download from `static.redox-os.org/toolchain/` returned HTTP 403. The build configuration now uses the documented source-built prefix fallback. That fallback has not yet been exercised in CI. The Redox source revision is pinned, but this is not yet a hermetic build: the upstream container base uses the mutable `debian:trixie` tag and binary cookbook packages are enabled for the initial build. The GitHub mirror commit is unsigned. These limitations must be resolved or explicitly accepted before describing the build as fully reproducible.
 
 ## Current implementation status
 
