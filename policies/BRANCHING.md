@@ -55,8 +55,9 @@ Cross-workstream dependencies MUST be explicit. Do not promote half-finished dep
 | Basic Testing | Workstream, fix and main pushes; manual dispatch | Fast hygiene, formatting and focused unit checks |
 | Extended Testing | Manual dispatch | Broader suite, linting, documentation and release-oriented checks |
 | Integration Testing | Main pushes for relevant paths; manual dispatch | Post-promotion cross-component, QEMU/Redox and end-to-end validation; manual pre-promotion validation |
+| Build Redox | Manual dispatch | Resource-intensive pinned Redox image build; uploads image and evidence |
 
-Extended Testing MUST NOT run on every workstream commit. Integration Testing MUST NOT run on every workstream commit; it runs on main after promotion or when explicitly dispatched on a workstream branch. Run the relevant manual integration gate before promoting changes that require it. Workflow path filters and test-layer selection SHOULD keep routine feedback fast.
+Extended Testing MUST NOT run on every workstream commit. Integration Testing MUST NOT run on every workstream commit; it runs on main after promotion or when explicitly dispatched on a workstream branch. Build Redox MUST run only when explicitly dispatched, not on every push. Run the relevant manual integration gate before promoting changes that require it. Workflow path filters and test-layer selection SHOULD keep routine feedback fast.
 
 A workflow without an applicable test harness MUST report that limitation explicitly. It MUST NOT claim an unimplemented test was executed or passed. Add concrete test commands as implementation arrives while preserving the separation of tiers.
 
