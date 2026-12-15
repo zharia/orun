@@ -25,12 +25,12 @@ printf 'Build log: %s\n' "$log"
 if (
   cd "$REDOX_CHECKOUT"
   if [[ "$container_reused" == true ]]; then
-    printf 'Reusing restored redox-base image; validating it with make container_touch.\\n'
+    printf 'Reusing restored redox-base image; validating it with make container_touch.\n'
     make container_touch "ARCH=$REDOX_ARCH" "CONFIG_NAME=$REDOX_CONFIG" PODMAN_BUILD=1 \\
       "PREFIX_BINARY=$REDOX_PREFIX_BINARY" "PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER" \\
       "REPO_BINARY=$REDOX_REPO_BINARY" "USE_SELINUX=$REDOX_USE_SELINUX"
   else
-    printf 'No restored redox-base image; upstream will build the container.\\n'
+    printf 'No restored redox-base image; upstream will build the container.\n'
   fi
   make all "ARCH=$REDOX_ARCH" "CONFIG_NAME=$REDOX_CONFIG" PODMAN_BUILD=1 \
     "PREFIX_BINARY=$REDOX_PREFIX_BINARY" "PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER" \
@@ -53,6 +53,7 @@ duration="$(( $(date +%s) - started_epoch ))"
   printf 'build_finished_utc=%s\n' "$finished"
   printf 'build_duration_seconds=%s\n' "$duration"
   printf 'build_exit_status=%s\n' "$build_status"
+  printf 'container_image_reused=%s\n' "$container_reused"
   printf 'host_kernel=%s\n' "$(uname -a)"
   if [[ -r /etc/os-release ]]; then
     . /etc/os-release
