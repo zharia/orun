@@ -89,7 +89,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .cache
-          if podman image exists redox-base; then
+          if command -v podman >/dev/null 2>&1 && podman image exists redox-base; then
             podman save --format oci-archive --output .cache/redox-base.oci.tar redox-base
             echo 'Redox base image exported to the reusable cache.'
           else
