@@ -1,0 +1,96 @@
+name: Build Redox
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload_image:
+        description: Upload the built Redox disk image as a workflow artifact
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: redox-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build pinned Redox x86_64 desktop image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Check out Ọ̀run
+        uses: actions/checkout@v4
+
+      - name: Install Redox host build prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes \
+            cargo rustc pkg-config libfuse3-dev fuse3 fuse-overlayfs \
+            slirp4netns podman make git
+          if [[ ! -e /dev/fuse ]]; then
+            sudo modprobe fuse
+          fi
+          if [[ -e /dev/fuse ]]; then
+            sudo chmod 0666 /dev/fuse
+          fi
+          printf '%s\n' '--- Host capacity ---'
+          df -h
+          printf '%s\n' '--- Podman ---'
+          podman --version
+          podman info --format 'rootless={{.Host.Security.Rootless}}'
+          [[ "$(podman info --format '{{.Host.Security.Rootless}}')" == true ]]
+          printf '%s\n' '--- FUSE ---'
+          test -e /dev/fuse
+          pkg-config --modversion fuse3
+          command -v fusermount3
+
+      - name: Build pinned Redox image
+        shell: bash
+        env:
+          CARGO_TERM_COLOR: always
+        run: |
+          set -euo pipefail
+          bash scripts/redox/build.sh
+
+      - name: Summarise build result
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## Redox build'
+            echo "- Source revision: `$(grep '^REDOX_REVISION=' config/redox.env | cut -d= -f2)`"
+            echo '- Target: x86_64 desktop'
+            echo '- Build command: `bash scripts/redox/build.sh`'
+            if find .orun/evidence -name image.sha256 -type f -print -quit 2>/dev/null | grep -q .; then
+              echo '- Image checksum evidence: recorded.'
+            else
+              echo '- Image checksum evidence: not produced; inspect the uploaded build log.'
+            fi
+            echo '- A successful image build does not establish that the guest boots or reaches userspace.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: redox-build-evidence-${{ github.run_id }}
+          path: .orun/evidence/
+          if-no-files-found: warn
+          retention-days: 14
+          compression-level: 6
+
+      - name: Upload Redox disk image
+        if: ${{ always() && inputs.upload_image }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: redox-x86_64-desktop-${{ github.run_id }}
+          path: .cache/redox/build/x86_64/desktop/harddrive.img
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0
