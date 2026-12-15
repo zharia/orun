@@ -9,10 +9,10 @@ This register includes deliberate deferrals and gaps. It is not a defect list fo
 | TD-003 | State boundaries not specified | Snapshot and migration correctness cannot be established | State taxonomy and persistence specification | Open |
 | TD-004 | Host compatibility model undefined | Transfer target eligibility uncertain | Compatibility profile specification | Open |
 | TD-005 | Threat model not written | Security requirements incomplete | Complete before remote transfer/decentralised control | Open |
-| TD-006 | Redox/QEMU guest build and boot not yet demonstrated | M1 remains incomplete; no evidence of functioning guest userspace | Execute WS-01 build/boot path and capture full evidence bundle | In progress — pinned build automation added; no guest run yet |
+| TD-006 | Redox/QEMU guest build and boot not yet demonstrated | M1 remains incomplete; no evidence of functioning guest userspace | Execute WS-01 build/boot path and capture full evidence bundle | In progress — pinned build automation, incremental cache and compatibility patch added; latest patched build not yet rerun; no guest run yet |
 | TD-007 | Migration transaction and split-brain prevention undefined | Duplicate or lost authoritative state | Transfer protocol and failure-state model | Open |
 | TD-008 | Nix shell is a baseline, not a verified Redox toolchain | Target dependencies may be missing | Validate against actual build workflow | Open |
 | TD-009 | Unicode brand may not be supported by every tool | Inconsistent display/identifiers | Use Ọ̀run in prose and ASCII orun in technical identifiers | Accepted constraint |
-| TD-010 | Redox build inputs are not yet fully hermetic | A pinned source revision alone does not guarantee a reproducible image | Pin container digest and package/toolchain inputs; evaluate source-built cookbook path | Open |
+| TD-010 | Redox build inputs are not yet fully hermetic | A pinned source revision alone does not guarantee a reproducible image | Pin container digest and package/toolchain inputs; evaluate source-built cookbook path and mirror provenance | Open |
 
 Each entry should have evidence, impact, workstream, proposed resolution and status. Close only when the underlying risk is resolved, not merely documented.
