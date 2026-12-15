@@ -25,6 +25,21 @@ jobs:
       - name: Check out Ọ̀run
         uses: actions/checkout@v4
 
+      # Use a run-specific write key so failed builds can publish newly completed
+      # intermediate work. The restore prefix selects the newest compatible cache.
+      - name: Restore Redox source and build cache
+        id: redox-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .cache/redox
+            .cache/redox-base.oci.tar
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
+
       - name: Install Redox host build prerequisites
         shell: bash
         run: |
@@ -39,16 +54,26 @@ jobs:
           if [[ -e /dev/fuse ]]; then
             sudo chmod 0666 /dev/fuse
           fi
-          printf '%s\n' '--- Host capacity ---'
+          printf '%s\\n' '--- Host capacity ---'
           df -h
-          printf '%s\n' '--- Podman ---'
+          printf '%s\\n' '--- Podman ---'
           podman --version
           podman info --format 'rootless={{.Host.Security.Rootless}}'
           [[ "$(podman info --format '{{.Host.Security.Rootless}}')" == true ]]
-          printf '%s\n' '--- FUSE ---'
+          printf '%s\\n' '--- FUSE ---'
           test -e /dev/fuse
           pkg-config --modversion fuse3
           command -v fusermount3
+
+      - name: Restore cached Redox base container image
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -s .cache/redox-base.oci.tar ]]; then
+            podman load --input .cache/redox-base.oci.tar
+          else
+            echo 'No cached Redox base image archive; the upstream build will create it.'
+          fi
 
       - name: Build pinned Redox image
         shell: bash
@@ -58,15 +83,33 @@ jobs:
           set -euo pipefail
           bash scripts/redox/build.sh
 
+      - name: Export Redox base container image for future runs
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .cache
+          if podman image exists redox-base; then
+            podman save --format oci-archive --output .cache/redox-base.oci.tar redox-base
+            echo 'Redox base image exported to the reusable cache.'
+          else
+            echo 'Redox base image is not present; no container image cache was exported.'
+          fi
+
       - name: Summarise build result
         if: always()
         shell: bash
         run: |
           {
             echo '## Redox build'
-            printf -- '- Source revision: %s\n' "$(sed -n 's/^REDOX_REVISION=//p' config/redox.env)"
+            printf -- '- Source revision: %s\\n' "$(sed -n 's/^REDOX_REVISION=//p' config/redox.env)"
             echo '- Target: x86_64 desktop'
             echo '- Build command: `bash scripts/redox/build.sh`'
+            if [[ "${{ steps.redox-cache.outputs.cache-hit }}" == true ]]; then
+              echo '- Build cache: exact-key hit.'
+            else
+              echo '- Build cache: restored from a compatible prefix or cold cache.'
+            fi
             if find .orun/evidence -name image.sha256 -type f -print -quit 2>/dev/null | grep -q .; then
               echo '- Image checksum evidence: recorded.'
             else
@@ -74,6 +117,17 @@ jobs:
             fi
             echo '- A successful image build does not establish that the guest boots or reaches userspace.'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save Redox source and build cache
+        if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .cache/redox
+            .cache/redox-base.oci.tar
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload build evidence
         if: always()
