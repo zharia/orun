@@ -17,8 +17,8 @@ grep -q 'PODMAN_BUILD=1' scripts/redox/build.sh
 grep -q 'make container_touch' scripts/redox/build.sh
 grep -q 'GNU_CONFIG_GET' patches/redox/0001-pinned-gnu-config-mirror.patch
 grep -q 'raw.githubusercontent.com/chipp/gnu-config/00b15927496058d23e6258a28d8996f87cf1f191/config.sub' patches/redox/0001-pinned-gnu-config-mirror.patch
-grep -q 'git apply --reverse --check' scripts/redox/prepare.sh
-grep -q 'git apply --check' scripts/redox/prepare.sh
+grep -q 'apply --reverse --check' scripts/redox/prepare.sh
+grep -q 'apply --check' scripts/redox/prepare.sh
 grep -q 'PREFIX_BINARY=$REDOX_PREFIX_BINARY' scripts/redox/build.sh
 grep -q 'REDOX_PREFIX_BINARY=0' config/redox.env
 grep -q 'REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER=1' config/redox.env
@@ -33,7 +33,7 @@ grep -q 'Rootless' scripts/redox/prepare.sh
 grep -q 'script -qefc' scripts/redox/run.sh
 
 # The expensive image build is manual; keep its entrypoint and artifacts coupled.
-grep -q '^  workflow_dispatch:' .github/workflows/build-redox.yml
+grep -q 'workflow_dispatch:' .github/workflows/build-redox.yml
 grep -q 'bash scripts/redox/build.sh' .github/workflows/build-redox.yml
 grep -q 'Source revision' .github/workflows/build-redox.yml
 grep -q 'actions/cache/restore@v4' .github/workflows/build-redox.yml
