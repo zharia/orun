@@ -24,17 +24,21 @@ Machine identity and lifecycle; host registration and resource admission; Redox 
 ## Out of scope initially
 Replacing Redox or building a new kernel; building a hyperscaler; treating containers alone as a complete computer; arbitrary cross-hardware live migration; mandatory central control; premature multi-hypervisor support; prioritising a GUI before reliable unattended operation.
 
-## Initial golden path
-1. Reproducibly build or obtain the declared Redox guest image.
-2. Boot it under QEMU on x86-64.
-3. Operate it unattended with reliable terminal-first access.
-4. Establish explicit machine identity and persistent storage.
-5. Stop, restart and recover without losing authoritative state.
-6. Transfer to a second compatible host using controlled restart-based migration.
-7. Attach and detach a GUI seat without changing machine identity.
-8. Investigate further architectures, including RISC-V, and live migration only after prior invariants hold.
+## First golden path: a running Redox OS instance
 
-SFTP is an initial operational and development path, not the definition of the product or its permanent control protocol.
+The first golden path is complete only when a usable Redox OS x86-64 instance is running under QEMU. The guest must reach functioning userspace, provide an accessible console or terminal, execute ordinary guest commands and demonstrate basic filesystem operation. A successful build, image creation, QEMU process, bootloader display or early kernel output does not satisfy this gate.
+
+The reproducible sequence is: prepare a clean development environment; obtain or build a provenance-recorded Redox image; launch it under documented QEMU configuration; reach userspace; operate the guest; and preserve the exact inputs, logs and operational evidence. A headless terminal-first guest is sufficient; a GUI is not required. SFTP is optional auxiliary tooling where supported, not the golden path itself.
+
+The detailed definition of done and evidence schema are in [the Redox/QEMU golden-path specification](specifications/runtime/REDOX_QEMU_GOLDEN_PATH.md).
+
+## Subsequent Ọ̀run capability path
+1. Define and associate a durable machine identity independent of the QEMU process and host.
+2. Define authoritative persistent state and distinguish it from volatile, derived and host-bound state.
+3. Stop, restart and recover without losing authoritative state.
+4. Transfer to a second compatible host using controlled restart-based migration.
+5. Attach and detach terminal and GUI seats without changing machine identity.
+6. Investigate further architectures, including RISC-V, and live migration only after prior invariants hold.
 
 ## Making the world better
 Computing remains tied to expensive, geographically concentrated and provider-controlled hardware. Host failure, provider lock-in and service discontinuation can strand users' computational environments. Ọ̀run aims to:
