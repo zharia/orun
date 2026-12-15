@@ -91,10 +91,10 @@ Those are separate capabilities with their own specifications and acceptance gat
 
 ## Ọ̀run automation status
 
-The repository now contains a pinned-source build path:
+The repository now contains a pinned-source build path with incremental hosted-runner caching:
 - `config/redox.env` records the official Redox OS mirror and exact build-system revision `099f7e44f8a2c97f491c6de1acb9621e9c9db035`.
 - `scripts/redox/prepare.sh` checks rootless Podman and host FUSE, obtains that exact revision, and creates a minimal build configuration without running the upstream bootstrap script.
-- `scripts/redox/build.sh` invokes `make all` and records logs, image checksum and basic provenance beneath `.orun/evidence/`.
+- `scripts/redox/build.sh` invokes `make all` and records logs, image checksum and basic provenance beneath `.orun/evidence/`. When the cached `redox-base` OCI image is restored, it runs `make container_touch` first so upstream `build/container.tag` does not remove and rebuild the restored container.
 - `scripts/redox/preflight.sh` validates host prerequisites, checkout identity and image presence.
 - `scripts/redox/run.sh` launches the guest headlessly with a serial console attached to the operator's terminal.
 - `scripts/ci/basic.sh` and `scripts/ci/integration.sh --ci` validate the automation contract in hosted CI. Hosted CI deliberately does not perform the long build or interactive guest boot.
