@@ -1,0 +1,32 @@
+# Nix
+.direnv/
+.result
+result
+
+# Rust
+/target/
+**/target/
+
+# Build outputs and local machine state
+/build/
+/dist/
+/artifacts/
+/images/
+/machines/
+/state/
+*.qcow2
+*.raw
+*.img
+*.iso
+
+# Logs and diagnostics
+*.log
+*.trace
+*.dump
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+*.swp
+*.swo
