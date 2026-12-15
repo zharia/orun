@@ -8,7 +8,7 @@ Testing is divided into deliberately separate tiers. The purpose is rapid feedba
 |---|---|---|
 | Unit | Pure logic and local invariants | Frequent; fast |
 | Component | A subsystem through real interfaces | Relevant changes and extended gates |
-| Integration | Multiple real subsystems | Promotion boundary and explicit dispatch |
+| Integration | Multiple real subsystems | Pre-promotion for material runtime changes; post-promotion on main |
 | End-to-end | User-visible machine lifecycle | Milestone and release gates |
 | Regression | Previously observed defects and invariants | Permanent after defect fixes; run in the tier matching cost |
 | Security | Threat-specific abuse and boundary tests | Security-sensitive changes and extended gates |
@@ -18,7 +18,7 @@ Testing is divided into deliberately separate tiers. The purpose is rapid feedba
 
 ### Basic Testing
 
-Runs on workstream branch pushes and promotion pull requests when relevant files change. It is the routine feedback loop.
+Runs on workstream, fix and main branch pushes. It is the routine feedback loop.
 
 It SHOULD contain fast, deterministic checks: patch hygiene, formatting, inexpensive static checks and focused unit tests for affected packages/workspaces.
 
@@ -32,14 +32,15 @@ It SHOULD include broader unit/component coverage, full workspace test targets, 
 
 ### Integration Testing
 
-Runs for code-bearing pull requests targeting `main`, and by manual dispatch for diagnosis. It is not run on every workstream push.
+Runs on main for code-bearing changes and by manual dispatch for pre-promotion diagnosis. It is not run on every workstream push.
 
 It SHOULD exercise real subsystem boundaries, external process/protocol interactions, Redox/QEMU boot and guest operation, persistent storage, lifecycle and end-to-end workflows as those capabilities become available.
 
 ## Selection and promotion
 
 - Every relevant workstream commit receives Basic Testing.
-- A promotion pull request receives Basic Testing and applicable Integration Testing.
+- Material runtime changes receive applicable Integration Testing on the workstream branch before promotion.
+- Main receives post-promotion Integration Testing for code-bearing changes.
 - Extended Testing is mandatory for changes affecting security boundaries, machine identity, persistent state, recovery, migration, concurrency, compatibility, performance-critical paths or release readiness, and whenever acceptance criteria require it.
 - Assign a test to the least expensive tier that meaningfully exercises the behaviour.
 - Do not duplicate the entire same suite across all three workflows without a specific assurance reason.
@@ -53,4 +54,4 @@ A passing test proves only what it exercised. Track missing coverage as debt. A 
 
 ## Current repository status
 
-The repository is at project-foundation stage and does not yet contain a Cargo workspace or implemented runtime test harness. The workflows therefore conditionally execute Rust checks when a workspace exists and explicitly report unavailable integration harnesses. As implementation arrives, add concrete test commands and fixtures rather than inventing passing test coverage.
+The repository has no Ọ̀run runtime implementation or Cargo workspace yet. The Redox build/boot automation is an initial host-side harness; hosted CI validates its scripts and pinned-source contract but does not claim to build or boot Redox. Actual guest build and operation require a supported Linux host with rootless Podman, host FUSE and QEMU. Record local evidence before claiming the M1 golden path.

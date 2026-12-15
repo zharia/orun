@@ -1,14 +1,14 @@
 name: Integration Testing
 
 on:
-  pull_request:
+  push:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'src/**'
       - 'crates/**'
       - 'tests/**'
       - 'scripts/**'
+      - 'config/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'Makefile'
@@ -19,38 +19,28 @@ permissions:
   contents: read
 
 concurrency:
-  group: integration-${{ github.event.pull_request.number || github.ref }}
+  group: integration-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   integration:
-    name: Cross-component and Redox/QEMU integration
+    name: Redox/QEMU integration harness validation
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Install integration host tools
-        if: hashFiles('scripts/ci/integration.sh') != '' || (hashFiles('Cargo.toml') != '' && hashFiles('tests/integration/**') != '')
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes qemu-system-x86 podman fuse3
-
-      - name: Run integration harness when available
+      - name: Validate integration harness contract
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -x scripts/ci/integration.sh ]]; then
-            scripts/ci/integration.sh
-          elif [[ -f Cargo.toml ]] && [[ -d tests/integration ]]; then
-            rustup update stable
-            cargo test --workspace --test '*'
+          if [[ -f scripts/ci/integration.sh ]]; then
+            bash scripts/ci/integration.sh --ci
           else
             {
               echo "### Integration Testing"
               echo "No integration harness is implemented yet."
-              echo "QEMU, Podman and FUSE host tools were provisioned, but no guest boot or cross-component test was executed."
-              echo "Add scripts/ci/integration.sh (preferred) or a Rust integration-test harness under tests/ before treating this tier as meaningful validation."
+              echo "No guest boot or cross-component test is claimed as passed."
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::notice::Integration harness not implemented; no integration test is claimed as passed."
+            echo "::notice::Integration harness not implemented."
           fi

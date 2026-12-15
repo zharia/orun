@@ -85,22 +85,19 @@ This is an architectural direction, not a declaration that these capabilities ar
 | `docs/architecture/` | Architecture models and system boundaries |
 | `docs/technical-debt/REGISTER.md` | Known gaps, risks and deferred work |
 | `policies/` | Engineering, security, documentation and release policies |
-| `flake.nix` | Reproducible development shell |
+| `flake.nix` | Optional development shell |
+| `config/redox.env` | Pinned Redox build-system source and target configuration |
+| `scripts/redox/` | Prepare, build, preflight and launch the Redox guest |
+| `scripts/ci/` | Fast shell checks and honest integration-harness reporting |
 | `CONTRIBUTING.md` | Contribution and change workflow |
 
 ## Project status
 
-**Status: inception / architecture definition.** This repository establishes the project's charter, vocabulary, engineering policies and planning structure. It does not yet claim a working virtual-computer implementation. Roadmap items are proposed work until supported by code, tests and recorded evidence.
+**Status: foundation and golden-path automation in progress.** The repository establishes the project charter and now includes pinned Redox build/launch automation. It does not yet claim a successfully built or operational Redox guest, nor a working Ọ̀run virtual-computer runtime. Roadmap items remain incomplete until supported by code, tests and recorded evidence.
 
 ## Getting started
 
-Install Nix with flake support, then enter the development shell:
-
-```sh
-nix develop
-```
-
-The shell is an initial common tool environment, not a substitute for target-specific Redox or QEMU setup. See [development environment](docs/DEVELOPMENT.md).
+See [development environment](docs/DEVELOPMENT.md) for the pinned Redox preparation, build, preflight and QEMU launch commands. Nix is optional; the Redox build path requires host-managed rootless Podman, FUSE and QEMU.
 
 ## How work is organised
 

@@ -7,7 +7,9 @@ result
 /target/
 **/target/
 
-# Build outputs and local machine state
+# Local Redox checkout, build cache and run evidence
+/.cache/
+/.orun/
 /build/
 /dist/
 /artifacts/

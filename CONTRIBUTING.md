@@ -13,15 +13,15 @@ Read the project scope, ontology, relevant specifications and decision records b
 
 ## Workflow and branch policy
 
-All workstream implementation MUST take place on a dedicated `workstream/<workstream-id>-<description>` branch. Do not develop directly on `main`. Read [the branching and promotion policy](policies/BRANCHING.md).
+All workstream implementation MUST take place on a dedicated `workstream/<workstream-id>-<description>` branch. Do not develop routine work directly on `main`. Read [the branching and promotion policy](policies/BRANCHING.md).
 
-`main` is reserved for noteworthy, coherent, reviewable promotions—not routine commits. Accumulate related work on the workstream branch, then open a promotion pull request when a meaningful objective is complete. Promotion requires successful Basic Testing and applicable Integration Testing; Extended Testing is required for high-risk changes or when acceptance criteria require it.
+`main` is reserved for noteworthy, coherent, validated promotions—not routine commits. Accumulate related work on the workstream branch, rebase it onto current `main`, run the applicable checks, and fast-forward `main` directly to the validated head.
 
-Do not create pull requests for every commit. One promotion pull request should represent a meaningful workstream result. Never bypass branch protection or required checks.
+**Do not create pull requests.** If direct promotion is blocked by repository protections, stop and report the constraint; do not create a PR or force the update.
 
 ## Validation
 
-Run Basic Testing on relevant workstream changes. Run Extended Testing when risk or acceptance criteria require it. Integration Testing is performed at the promotion boundary or when explicitly dispatched. Record exact commands and outcomes. A passing test proves only the behaviour and configuration it exercised.
+Run Basic Testing on relevant workstream changes. Run Integration Testing on the workstream branch before promotion when the changed capability requires it. Run Extended Testing when risk or acceptance criteria require it. Record exact commands and outcomes. A passing test proves only the behaviour and configuration it exercised.
 
 ## Documentation
 

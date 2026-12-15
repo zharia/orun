@@ -89,6 +89,18 @@ This milestone does not prove:
 
 Those are separate capabilities with their own specifications and acceptance gates. A running Redox guest is necessary, not sufficient, for the complete Ọ̀run system.
 
+## Ọ̀run automation status
+
+The repository now contains a pinned-source build path:
+- `config/redox.env` records the official Redox OS mirror and exact build-system revision `099f7e44f8a2c97f491c6de1acb9621e9c9db035`.
+- `scripts/redox/prepare.sh` checks rootless Podman and host FUSE, obtains that exact revision, and creates a minimal build configuration without running the upstream bootstrap script.
+- `scripts/redox/build.sh` invokes `make all` and records logs, image checksum and basic provenance beneath `.orun/evidence/`.
+- `scripts/redox/preflight.sh` validates host prerequisites, checkout identity and image presence.
+- `scripts/redox/run.sh` launches the guest headlessly with a serial console attached to the operator's terminal.
+- `scripts/ci/basic.sh` and `scripts/ci/integration.sh --ci` validate the automation contract in hosted CI. Hosted CI deliberately does not perform the long build or interactive guest boot.
+
+The Redox source revision is pinned, but this is not yet a hermetic build: the upstream container base uses the mutable `debian:trixie` tag and binary cookbook packages are enabled for the initial build. The GitHub mirror commit is unsigned. These limitations must be resolved or explicitly accepted before describing the build as fully reproducible.
+
 ## Current implementation status
 
-No successful golden-path run is claimed by this specification. The build recipe, image provenance, QEMU invocation, console path and operational evidence remain to be validated and recorded in the repository.
+**No successful golden-path run is claimed.** The automation is committed, but rootless Podman/FUSE host validation, the actual image build, QEMU boot, functioning userspace, command execution, filesystem read/write and the complete evidence bundle remain outstanding. M1 remains open.

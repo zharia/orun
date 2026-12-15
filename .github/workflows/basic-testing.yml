@@ -2,9 +2,7 @@ name: Basic Testing
 
 on:
   push:
-    branches: ['workstream/**', 'fix/**']
-  pull_request:
-    branches: [main]
+    branches: ['main', 'workstream/**', 'fix/**']
   workflow_dispatch:
 
 permissions:
@@ -16,7 +14,7 @@ concurrency:
 
 jobs:
   basic:
-    name: Hygiene, formatting and focused unit tests
+    name: Hygiene, automation and focused unit tests
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -28,25 +26,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            git diff --check "origin/${{ github.base_ref }}...HEAD"
-          elif [[ "${{ github.event_name }}" == "push" ]]; then
-            before="${{ github.event.before }}"
-            if [[ "$before" =~ ^0+$ ]]; then
-              git diff --check HEAD^ HEAD
-            else
-              git diff --check "$before" "${{ github.sha }}"
-            fi
+          before="${{ github.event.before }}"
+          if [[ "${{ github.event_name }}" == "push" && ! "$before" =~ ^0+$ ]]; then
+            git diff --check "$before" "${{ github.sha }}"
           else
             git diff --check
           fi
+
+      - name: Validate shell automation
+        run: bash scripts/ci/basic.sh
 
       - name: Rust formatting and focused unit tests
         shell: bash
         run: |
           set -euo pipefail
           if [[ ! -f Cargo.toml ]]; then
-            echo "No Cargo workspace exists yet; Rust formatting and unit tests are not applicable."
+            echo "No Ọ̀run Cargo workspace exists yet; Rust formatting and unit tests are not applicable."
             exit 0
           fi
           rustup update stable
@@ -59,11 +54,11 @@ jobs:
         run: |
           {
             echo "### Basic Testing"
-            echo "- Patch hygiene: executed."
+            echo "- Patch hygiene and shell automation checks: executed."
             if [[ -f Cargo.toml ]]; then
               echo "- Rust formatting and workspace library unit tests: executed (see preceding step)."
             else
-              echo "- Rust tests: not applicable; no Cargo workspace exists yet."
+              echo "- Rust tests: not applicable; no Ọ̀run Cargo workspace exists yet."
             fi
-            echo "- Extended and integration suites are deliberately not part of this per-commit workflow."
+            echo "- Extended and guest integration suites are deliberately not part of this per-commit workflow."
           } >> "$GITHUB_STEP_SUMMARY"

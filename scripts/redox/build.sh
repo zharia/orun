@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
+
+bash "$(dirname -- "${BASH_SOURCE[0]}")/prepare.sh"
+need sha256sum
+need stat
+
+stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+evidence="$ORUN_EVIDENCE_DIR/$stamp"
+mkdir -p "$evidence"
+log="$evidence/build.log"
+image="$REDOX_CHECKOUT/build/$REDOX_ARCH/$REDOX_CONFIG/harddrive.img"
+started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+started_epoch="$(date +%s)"
+command_text="make all ARCH=$REDOX_ARCH CONFIG_NAME=$REDOX_CONFIG PODMAN_BUILD=1 REPO_BINARY=$REDOX_REPO_BINARY USE_SELINUX=$REDOX_USE_SELINUX"
+
+printf 'Building Redox %s (%s)\n' "$REDOX_REVISION" "$REDOX_CONFIG"
+printf 'Command: %s\n' "$command_text"
+printf 'Build log: %s\n' "$log"
+if (
+  cd "$REDOX_CHECKOUT"
+  make all "ARCH=$REDOX_ARCH" "CONFIG_NAME=$REDOX_CONFIG" PODMAN_BUILD=1 \
+    "REPO_BINARY=$REDOX_REPO_BINARY" "USE_SELINUX=$REDOX_USE_SELINUX"
+) 2>&1 | tee "$log"; then
+  build_status=0
+else
+  build_status=$?
+fi
+
+finished="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+duration="$(( $(date +%s) - started_epoch ))"
+{
+  printf 'redox_source_url=%s\n' "$REDOX_SOURCE_URL"
+  printf 'redox_revision=%s\n' "$REDOX_REVISION"
+  printf 'redox_arch=%s\n' "$REDOX_ARCH"
+  printf 'redox_config=%s\n' "$REDOX_CONFIG"
+  printf 'build_command=%s\n' "$command_text"
+  printf 'build_started_utc=%s\n' "$started"
+  printf 'build_finished_utc=%s\n' "$finished"
+  printf 'build_duration_seconds=%s\n' "$duration"
+  printf 'build_exit_status=%s\n' "$build_status"
+  printf 'host_kernel=%s\n' "$(uname -a)"
+  if [[ -r /etc/os-release ]]; then
+    . /etc/os-release
+    printf 'host_os=%s\n' "${PRETTY_NAME:-unknown}"
+  else
+    printf 'host_os=unknown\n'
+  fi
+  printf 'host_arch=%s\n' "$(uname -m)"
+  printf 'make_version=%s\n' "$(make --version | head -n1)"
+  printf 'podman_version=%s\n' "$(podman --version)"
+  printf 'host_cargo_version=%s\n' "$(cargo --version)"
+  printf 'host_rustc_version=%s\n' "$(rustc --version)"
+  printf 'fuse3_version=%s\n' "$(pkg-config --modversion fuse3)"
+  printf 'container_image_id=%s\n' "$(podman image inspect --format '{{.Id}}' redox-base 2>/dev/null || printf unavailable)"
+  printf 'containerfile_sha256=%s\n' "$(sha256sum "$REDOX_CHECKOUT/podman/redox-base-containerfile" | awk '{print $1}')"
+  printf 'image_path=%s\n' "$image"
+  if [[ -s "$image" ]]; then
+    printf 'image_size_bytes=%s\n' "$(stat -c %s "$image")"
+    sha256sum "$image" > "$evidence/image.sha256"
+  fi
+} > "$evidence/run.env"
+
+if [[ "$build_status" -ne 0 ]]; then
+  printf 'Redox build failed (exit %s); evidence: %s\n' "$build_status" "$evidence" >&2
+  exit "$build_status"
+fi
+[[ -s "$image" ]] || die "build completed without expected image: $image"
+printf 'Image checksum: '
+cat "$evidence/image.sha256"
+printf 'Build evidence: %s\n' "$evidence"
