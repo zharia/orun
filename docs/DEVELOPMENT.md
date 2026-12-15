@@ -15,7 +15,8 @@ The checked-in `config/redox.env` records:
 - Official Redox OS GitHub mirror: `https://github.com/redox-os/redox.git`
 - Build-system commit: `099f7e44f8a2c97f491c6de1acb9621e9c9db035`
 - Target: `x86_64`, `desktop`
-- Binary cookbook package repository: enabled for the initial faster build.\n- Redox prebuilt compiler prefix: disabled (`PREFIX_BINARY=0`) because the hosted runner received HTTP 403 from `static.redox-os.org/toolchain/`. GCC/binutils/LLVM are therefore built from the pinned source tree; the upstream dated Rust compiler is downloaded (`PREFIX_USE_UPSTREAM_RUST_COMPILER=1`).
+- Binary cookbook package repository: enabled for the initial faster build.
+- Redox prebuilt compiler prefix: disabled (`PREFIX_BINARY=0`) because the hosted runner received HTTP 403 from `static.redox-os.org/toolchain/`. GCC/binutils/LLVM are therefore built from the pinned source tree; the upstream dated Rust compiler is downloaded (`PREFIX_USE_UPSTREAM_RUST_COMPILER=1`).
 
 This is a pinned snapshot of the official Redox OS mirror, not a claim that every transitive package, container layer or remote binary package is hermetic. The Redox build recipes and container definition at that revision remain the authority for the build. The commit is unsigned in the GitHub mirror; the SHA pins content but does not itself authenticate the publisher. Review and update the pin deliberately, never by silently following a moving branch.
 
