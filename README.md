@@ -20,7 +20,7 @@ A computer should be able to inhabit different compatible hosts, preserve its id
 
 The project is not simply another virtual-machine manager, cloud desktop or container runtime. Those technologies are useful implementation references and potential components, but Ọ̀run's central concern is the continuity and autonomy of the computer itself: what makes it the same computer when its physical embodiment changes?
 
-The initial engineering path is deliberately concrete: boot a Redox OS-based environment in QEMU on x86-64, establish a reliable unattended terminal-first machine, and develop the mechanisms needed to preserve and transfer machine state. GUI seats, richer device models, additional architectures and increasingly transparent migration follow as independently verifiable capabilities.
+The first golden path is a usable Redox OS instance running under QEMU on x86-64. Success means reaching functioning Redox userspace, accessing a console or terminal, executing guest commands and demonstrating basic filesystem operation. A build artefact, QEMU process or early boot message is not enough. Ọ̀run machine identity, persistent-state ownership, recovery and host migration are subsequent capabilities, each with its own acceptance gate.
 
 ## Why the name Ọ̀run?
 
@@ -61,7 +61,7 @@ These are design goals, not claims that the project has already achieved them. S
 
 - **Operating-system foundation:** [Redox OS](https://www.redox-os.org/).
 - **Initial execution target:** QEMU, x86-64.
-- **Initial user experience:** unattended boot and a dependable terminal-first environment, with SFTP as an initial operational path.
+- **First golden path:** a functioning Redox OS x86-64 guest under QEMU, with usable console/terminal access and basic filesystem operation. SFTP is optional auxiliary tooling, not the golden path.
 - **Development environment:** Nix flakes for reproducible tooling and development shells.
 - **Architecture:** separate machine identity and lifecycle from host-specific execution resources; define explicit state and compatibility boundaries before implementing migration.
 - **Future capabilities:** attachable GUI seats, additional architectures including RISC-V, restart-based transfer, and eventually live migration where correctness and security can be demonstrated.
@@ -80,6 +80,7 @@ This is an architectural direction, not a declaration that these capabilities ar
 | `docs/plan/SPRINTS.md` | Sprint cadence, planning and review records |
 | `docs/decisions/` | Architecture decision records |
 | `docs/specifications/` | Technical specifications and protocols |
+| `docs/specifications/runtime/REDOX_QEMU_GOLDEN_PATH.md` | Operational definition and evidence requirements for the first golden path |
 | `docs/architecture/` | Architecture models and system boundaries |
 | `docs/technical-debt/REGISTER.md` | Known gaps, risks and deferred work |
 | `policies/` | Engineering, security, documentation and release policies |
