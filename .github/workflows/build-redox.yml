@@ -107,7 +107,7 @@ jobs:
             echo '- Build command: `bash scripts/redox/build.sh`'
             matched_key="${{ steps.redox-cache.outputs.cache-matched-key }}"
             if [[ -n "$matched_key" ]]; then
-              printf -- '- Build cache: restored from compatible entry `%s`.\\n' "$matched_key"
+              printf -- '- Build cache: restored from compatible entry `%s`.\n' "$matched_key"
             else
               echo '- Build cache: cold cache (no compatible entry).'
             fi
