@@ -15,7 +15,7 @@ The checked-in `config/redox.env` records:
 - Official Redox OS GitHub mirror: `https://github.com/redox-os/redox.git`
 - Build-system commit: `099f7e44f8a2c97f491c6de1acb9621e9c9db035`
 - Target: `x86_64`, `desktop`
-- Binary package repository: enabled for the initial faster build.
+- Binary cookbook package repository: enabled for the initial faster build.\n- Redox prebuilt compiler prefix: disabled (`PREFIX_BINARY=0`) because the hosted runner received HTTP 403 from `static.redox-os.org/toolchain/`. GCC/binutils/LLVM are therefore built from the pinned source tree; the upstream dated Rust compiler is downloaded (`PREFIX_USE_UPSTREAM_RUST_COMPILER=1`).
 
 This is a pinned snapshot of the official Redox OS mirror, not a claim that every transitive package, container layer or remote binary package is hermetic. The Redox build recipes and container definition at that revision remain the authority for the build. The commit is unsigned in the GitHub mirror; the SHA pins content but does not itself authenticate the publisher. Review and update the pin deliberately, never by silently following a moving branch.
 
@@ -43,7 +43,7 @@ bash scripts/redox/run.sh
 ```
 
 - `prepare.sh` checks rootless Podman and host FUSE, fetches the pinned source, checks out the exact commit, and creates a minimal Redox `.config` only when one does not already exist.
-- `build.sh` invokes upstream `make all` with explicit x86-64 desktop and Podman settings. It records the build log, image checksum, source revision and tool versions beneath `.orun/evidence/`.
+- `build.sh` invokes upstream `make all` with explicit x86-64 desktop and Podman settings. It builds the compiler prefix from the pinned source rather than relying on the inaccessible Redox toolchain download endpoint; binary cookbook packages remain enabled. It records the build log, image checksum, source revision and tool versions beneath `.orun/evidence/`.
 - `preflight.sh` verifies the pinned checkout, rootless Podman, FUSE, QEMU and image artifact.
 - `run.sh` launches the image headlessly with a serial console attached to the terminal, records the interactive transcript (including typed guest commands) and stores the QEMU command, image checksum and exit status; use Ctrl-C to stop QEMU.
 
@@ -58,7 +58,7 @@ The workflow:
 - uploads the timestamped build evidence even when the build fails;
 - uploads `harddrive.img` as a separate, short-retention artifact when the `upload_image` input is enabled.
 
-The image artifact can be downloaded from the completed workflow run and used for subsequent local QEMU testing. Hosted-runner disk capacity, FUSE availability and build duration may still constrain execution; a failed hosted build is diagnostic evidence, not proof that the pinned Redox source is intrinsically unbuildable. The workflow does not boot the guest and does not claim M1 completion.
+The image artifact can be downloaded from the completed workflow run and used for subsequent local QEMU testing. The first hosted run reached the compiler-prefix stage but failed because `static.redox-os.org/toolchain/.../clang-install.tar.gz` returned HTTP 403. The build now selects Redox's documented source-built prefix mode and reuses its dated upstream Rust toolchain. This increases build time and disk use; hosted-runner capacity, FUSE availability and build duration may still constrain execution; a failed hosted build is diagnostic evidence, not proof that the pinned Redox source is intrinsically unbuildable. The workflow does not boot the guest and does not claim M1 completion.
 
 ### Evidence and current status
 
