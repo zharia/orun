@@ -64,7 +64,7 @@ jobs:
         run: |
           {
             echo '## Redox build'
-            printf '%s\n' "- Source revision: `$(sed -n 's/^REDOX_REVISION=//p' config/redox.env)`"
+printf -- '- Source revision: %s\n' "$(sed -n 's/^REDOX_REVISION=//p' config/redox.env)"
             echo '- Target: x86_64 desktop'
             echo '- Build command: `bash scripts/redox/build.sh`'
             if find .orun/evidence -name image.sha256 -type f -print -quit 2>/dev/null | grep -q .; then
