@@ -12,6 +12,16 @@ The golden path is the running operating system. It is not the Nix shell, a succ
 
 The first proof is deliberately narrower than the complete Ọ̀run proposition. Machine identity, durable state ownership, recovery and migration are subsequent capabilities built on top of a working guest.
 
+## Build-environment decision
+
+Use the upstream Redox rootless Podman build as the initial candidate path. Redox's official documentation recommends Podman to reduce build-environment variation; its native-build support matrix classifies Nix as experimental and warns that native builds are not guaranteed to succeed. Ọ̀run's Nix flake is therefore an optional development shell, not the assumed Redox build substrate.
+
+The upstream documented sequence is to prepare the Podman environment, configure the Redox build (the upstream guide recommends beginning with `REPO_BINARY=1`), run `make all`, and launch the resulting `build/x86_64/desktop/harddrive.img` with `make qemu`. The no-GUI variant is `make qemu gpu=no`. Final image assembly uses FUSE outside the Podman container, so host FUSE support must be validated.
+
+References: [Redox Podman build](https://github.com/redox-os/book/blob/master/src/podman-build.md), [Redox native build support matrix](https://github.com/redox-os/book/blob/master/src/building-redox.md), [Redox troubleshooting and debug methods](https://github.com/redox-os/book/blob/master/src/troubleshooting.md).
+
+These commands describe upstream guidance, not a completed Ọ̀run run. Before claiming reproducibility, pin the Redox build-system revision and record submodule/recipe provenance, container and toolchain inputs, host requirements and the exact invocation. Do not silently build from a moving upstream branch.
+
 ## Golden-path sequence
 
 1. **Prepare** — establish a clean, documented development environment with pinned or otherwise explicitly recorded tool versions and dependencies.
@@ -47,7 +57,7 @@ Each successful run should record:
 |---|---|
 | Source | Redox repository/source revision and build recipe or image origin |
 | Artifact | Image filename, format, size and cryptographic checksum |
-| Toolchain | Nix/Nixpkgs revision where applicable, compiler/build tools and QEMU version |
+| Toolchain | Podman version, container image identity, Redox toolchain provenance, compiler/build tools and QEMU version; Nix/Nixpkgs revision where used |
 | Host | Host OS, architecture and relevant virtualisation constraints |
 | Launch | Exact QEMU arguments or checked-in launcher configuration |
 | Boot | Complete relevant serial/console log, with timestamps where available |
