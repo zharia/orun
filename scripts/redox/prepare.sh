@@ -27,8 +27,47 @@ fi
 mkdir -p "$(dirname "$REDOX_CHECKOUT")"
 if [[ -e "$REDOX_CHECKOUT" ]]; then
   [[ -d "$REDOX_CHECKOUT/.git" ]] || die "$REDOX_CHECKOUT exists but is not a Git checkout"
-  [[ -z "$(git -C "$REDOX_CHECKOUT" status --porcelain)" ]] ||
-    die "existing Redox checkout has local changes; refusing to switch revisions"
+  status="$(git -C "$REDOX_CHECKOUT" status --porcelain)"
+  unexpected="$(printf '%s\\n' "$status" | grep -vE '^\\?\\? \.config
+  origin="$(git -C "$REDOX_CHECKOUT" remote get-url origin)"
+  [[ "$origin" == "$REDOX_SOURCE_URL" ]] || die "existing checkout has unexpected origin: $origin"
+  git -C "$REDOX_CHECKOUT" fetch --no-tags origin "$REDOX_REVISION"
+  git -C "$REDOX_CHECKOUT" checkout --detach "$REDOX_REVISION"
+else
+  git clone --filter=blob:none "$REDOX_SOURCE_URL" "$REDOX_CHECKOUT"
+  git -C "$REDOX_CHECKOUT" checkout --detach "$REDOX_REVISION"
+fi
+
+actual="$(git -C "$REDOX_CHECKOUT" rev-parse HEAD)"
+[[ "$actual" == "$REDOX_REVISION" ]] || die "checkout did not resolve to pinned commit"
+if [[ -f "$REDOX_CHECKOUT/.gitmodules" ]]; then
+  git -C "$REDOX_CHECKOUT" submodule update --init --recursive
+fi
+
+config="$REDOX_CHECKOUT/.config"
+if [[ ! -e "$config" ]]; then
+  cat > "$config" <<CONFIG
+PODMAN_BUILD?=1
+ARCH?=$REDOX_ARCH
+CONFIG_NAME?=$REDOX_CONFIG
+REPO_BINARY?=$REDOX_REPO_BINARY
+USE_SELINUX?=$REDOX_USE_SELINUX
+CONFIG
+else
+  printf 'Preserving existing Redox .config; make command-line settings remain authoritative.\n'
+fi
+
+printf 'Prepared Redox source at %s\n' "$actual"
+printf 'Checkout: %s\n' "$REDOX_CHECKOUT"
+printf 'Image target: build/%s/%s/harddrive.img\n' "$REDOX_ARCH" "$REDOX_CONFIG"
+ || true)"
+  [[ -z "$unexpected" ]] ||
+    die "existing Redox checkout has local changes beyond the generated .config; refusing to switch revisions"
+  if [[ "$status" == *"?? .config"* ]]; then
+    expected_config="$(printf 'PODMAN_BUILD?=1\\nARCH?=%s\\nCONFIG_NAME?=%s\\nREPO_BINARY?=%s\\nUSE_SELINUX?=%s\\n' "$REDOX_ARCH" "$REDOX_CONFIG" "$REDOX_REPO_BINARY" "$REDOX_USE_SELINUX")"
+    [[ "$(cat "$REDOX_CHECKOUT/.config")" == "$(printf '%s' "$expected_config")" ]] ||
+      die "cached untracked .config differs from the generated configuration; refusing to overwrite it"
+  fi
   origin="$(git -C "$REDOX_CHECKOUT" remote get-url origin)"
   [[ "$origin" == "$REDOX_SOURCE_URL" ]] || die "existing checkout has unexpected origin: $origin"
   git -C "$REDOX_CHECKOUT" fetch --no-tags origin "$REDOX_REVISION"
