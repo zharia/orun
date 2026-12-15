@@ -14,6 +14,11 @@ source config/redox.env
 
 # Regression guards: keep the build pinned, source-based and non-destructive.
 grep -q 'PODMAN_BUILD=1' scripts/redox/build.sh
+grep -q 'make container_touch' scripts/redox/build.sh
+grep -q 'GNU_CONFIG_GET' patches/redox/0001-pinned-gnu-config-mirror.patch
+grep -q 'raw.githubusercontent.com/chipp/gnu-config/00b15927496058d23e6258a28d8996f87cf1f191/config.sub' patches/redox/0001-pinned-gnu-config-mirror.patch
+grep -q 'git apply --reverse --check' scripts/redox/prepare.sh
+grep -q 'git apply --check' scripts/redox/prepare.sh
 grep -q 'PREFIX_BINARY=$REDOX_PREFIX_BINARY' scripts/redox/build.sh
 grep -q 'REDOX_PREFIX_BINARY=0' config/redox.env
 grep -q 'REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER=1' config/redox.env
