@@ -1,0 +1,51 @@
+name: Extended Testing
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extended-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  extended:
+    name: Full workspace, lint and release checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Run extended Rust checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -f Cargo.toml ]]; then
+            {
+              echo "### Extended Testing"
+              echo "No Cargo workspace exists yet. Rust extended checks are not applicable at this project stage."
+              echo "This is not evidence that extended tests passed; the test harness has not yet been implemented."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          rustup update stable
+          rustup component add rustfmt clippy
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --all-features -- -D warnings
+          cargo test --workspace --all-targets --all-features
+          cargo test --workspace --doc --all-features
+          cargo build --workspace --release --all-features
+          {
+            echo "### Extended Testing"
+            echo "Full workspace lint, all-target tests, documentation tests and release build completed."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Extended test guidance
+        run: |
+          {
+            echo ""
+            echo "Add expensive component, security, fuzz/property, compatibility and performance suites here as those test harnesses are implemented."
+            echo "This workflow is intentionally manual and does not run on every workstream commit."
+          } >> "$GITHUB_STEP_SUMMARY"
