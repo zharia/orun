@@ -2,7 +2,7 @@
 
 This procedure turns the latest successful Ọ̀run **Build Redox** artifact into a persistent, self-contained Redox guest on a local CachyOS x86-64 machine.
 
-It does not compile Redox locally. It downloads the latest successful image artifact from the `main` branch, checks its build configuration and SHA-256 evidence, retrieves the exact pinned Redox make/qemu definitions, and launches the guest under QEMU.
+It does not compile Redox locally. It downloads the latest successful image artifact from the `main` branch, checks its build configuration and SHA-256 evidence, and launches the guest under QEMU. Runtime boot does not clone Redox sources or invoke its build system.
 
 ## Host prerequisites (CachyOS / Arch Linux)
 
@@ -49,7 +49,7 @@ Default VM configuration:
 | Disk | Persistent raw Redox hard-drive image |
 | Host filesystem sharing | Disabled |
 
-The upstream Redox QEMU make target is used so the machine, firmware, disk controller and serial-console wiring match the pinned Redox build system. KVM acceleration is enabled automatically when `/dev/kvm` is readable and writable; otherwise QEMU uses software emulation.
+The launcher selects acceleration explicitly. When `/dev/kvm` is a device readable and writable by the invoking user, QEMU uses `-accel kvm -cpu host`. Otherwise it uses `-accel tcg,thread=multi -cpu max`, avoiding the legacy `core2duo` model and enabling parallel software translation. The selected mode is printed before launch. TCG remains substantially slower than KVM; it is a compatibility fallback, not equivalent performance.
 
 ## Network semantics
 
@@ -74,7 +74,7 @@ The guest is self-contained with respect to its operating-system disk and does n
 ```sh
 ORUN_QEMU_MEMORY_MIB=4096 bash scripts/redox/boot-latest.sh
 ORUN_QEMU_CPUS=2 bash scripts/redox/boot-latest.sh
-ORUN_QEMU_NETWORK_DEVICE=virtio bash scripts/redox/boot-latest.sh
+ORUN_QEMU_NETWORK_DEVICE=virtio bash scripts/redox/boot-latest.sh\nORUN_QEMU_ACCEL=tcg bash scripts/redox/boot-latest.sh\nORUN_QEMU_ACCEL=kvm bash scripts/redox/boot-latest.sh\nORUN_QEMU_PACKET_CAPTURE=1 bash scripts/redox/boot-latest.sh
 ORUN_QEMU_FIRMWARE=/path/to/OVMF_CODE.fd ORUN_QEMU_VARS=/path/to/OVMF_VARS.fd bash scripts/redox/boot-latest.sh
 ```
 
@@ -87,4 +87,4 @@ Memory is constrained to at least 2048 MiB. The default is exactly 2048 MiB.
 - A successful image build is not proof that Redox reaches a usable desktop or has working internet connectivity. The guest's actual state remains subject to the QEMU boot-verification gate.
 - QEMU user-mode networking provides NAT; it is not a bridged LAN node.
 - The current launcher does not install Redox updates, create snapshots, migrate guest data between image versions, or configure inbound port forwarding.
-- The first launch requires internet access only to retrieve the GitHub Actions artifact. It does not clone Redox sources or run a build.
+- The first launch requires internet access only to retrieve the GitHub Actions artifact. It does not clone Redox sources or run a build. Packet capture is disabled by default; set `ORUN_QEMU_PACKET_CAPTURE=1` to write `.cache/redox-runtime/build/x86_64/desktop/network.pcap` for network diagnostics.
