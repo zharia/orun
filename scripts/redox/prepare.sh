@@ -32,35 +32,38 @@ done
 
 mkdir -p "$(dirname "$REDOX_CHECKOUT")"
 if [[ -e "$REDOX_CHECKOUT" ]]; then
-  for patch_file in "${patch_files[@]}"; do
-    if git -C "$REDOX_CHECKOUT" apply --reverse --check "$patch_file" >/dev/null 2>&1; then
-      git -C "$REDOX_CHECKOUT" apply --reverse "$patch_file"
-    fi
-  done
   [[ -d "$REDOX_CHECKOUT/.git" ]] || die "$REDOX_CHECKOUT exists but is not a Git checkout"
-  status="$(git -C "$REDOX_CHECKOUT" status --porcelain)"
-  unexpected="$(printf '%s\n' "$status" | grep -vE '^\?\? \.config$' || true)"
-  [[ -z "$unexpected" ]] ||
-    die "existing Redox checkout has local changes beyond the generated .config; refusing to switch revisions"
-  if [[ "$status" == *"?? .config"* ]]; then
-    expected_config="$(printf 'PODMAN_BUILD?=1\nARCH?=%s\nCONFIG_NAME?=%s\nREPO_BINARY?=%s\nUSE_SELINUX?=%s\n' "$REDOX_ARCH" "$REDOX_CONFIG" "$REDOX_REPO_BINARY" "$REDOX_USE_SELINUX")"
-    [[ "$(cat "$REDOX_CHECKOUT/.config")" == "$expected_config" ]] ||
-      die "cached untracked .config differs from the generated configuration; refusing to overwrite it"
-  fi
   origin="$(git -C "$REDOX_CHECKOUT" remote get-url origin)"
   [[ "$origin" == "$REDOX_SOURCE_URL" ]] || die "existing checkout has unexpected origin: $origin"
+
+  # Keep the generated build tree (toolchain, package outputs and disk image),
+  # but restore the source checkout to the pinned upstream commit. A previous
+  # invocation deliberately leaves our Redox patches applied, so rejecting all
+  # local changes here makes the cache unusable on the next run.
+  if [[ -f "$REDOX_CHECKOUT/.config" ]]; then
+    expected_config="$(printf 'PODMAN_BUILD?=1\nARCH?=%s\nCONFIG_NAME?=%s\nREPO_BINARY?=%s\nUSE_SELINUX?=%s\n' "$REDOX_ARCH" "$REDOX_CONFIG" "$REDOX_REPO_BINARY" "$REDOX_USE_SELINUX")"
+    [[ "$(cat "$REDOX_CHECKOUT/.config")" == "$expected_config" ]] ||
+      die "cached .config differs from the requested Redox configuration; refusing to overwrite it"
+  fi
+
+  git -C "$REDOX_CHECKOUT" fetch --no-tags origin "$REDOX_REVISION"
   cached_revision="$(git -C "$REDOX_CHECKOUT" rev-parse HEAD)"
   if [[ "$cached_revision" != "$REDOX_REVISION" ]]; then
     printf 'Cached Redox source revision differs (%s != %s); discarding revision-specific build outputs.\n' "$cached_revision" "$REDOX_REVISION"
     rm -rf "$REDOX_CHECKOUT/build"
   fi
-  git -C "$REDOX_CHECKOUT" fetch --no-tags origin "$REDOX_REVISION"
-  git -C "$REDOX_CHECKOUT" checkout --detach "$REDOX_REVISION"
+  git -C "$REDOX_CHECKOUT" reset --hard "$REDOX_REVISION"
+  # Do not use -x: ignored caches are intentionally retained. Exclude build/
+  # and .config explicitly because they are generated outside the source tree.
+  git -C "$REDOX_CHECKOUT" clean -fd -e /build/ -e /.config
+  status="$(git -C "$REDOX_CHECKOUT" status --porcelain)"
+  unexpected="$(printf '%s\n' "$status" | grep -vE '^\?\? \.config$' || true)"
+  [[ -z "$unexpected" ]] ||
+    die "Redox source tree remains dirty after cache normalisation: $unexpected"
 else
   git clone --filter=blob:none "$REDOX_SOURCE_URL" "$REDOX_CHECKOUT"
   git -C "$REDOX_CHECKOUT" checkout --detach "$REDOX_REVISION"
 fi
-
 for patch_file in "${patch_files[@]}"; do
   git -C "$REDOX_CHECKOUT" apply --check "$patch_file" ||
     die "Redox patch no longer applies cleanly to the selected revision: $patch_file"
