@@ -395,3 +395,17 @@ The adapter host tests and Redox target check also passed in that run. The subse
 A runnable scheme daemon now exists at `crates/orun-sftp-daemon`. It reads a TOML profile file (default `/etc/orun/sftp.toml`), obtains passwords from named environment variables, pins host keys, connects configured profiles, and registers the local `sftp` scheme. An example configuration is at `config/orun-sftp.example.toml`.
 
 The CI probe remains a type-check, not a linked guest executable. An attempted `cargo build` using build-std alone reached the linker but failed because the workflow runner has no Redox cross-linker/sysroot configured; it incorrectly fell back to the host linker. Actual binary linking and guest boot must therefore use the repository's Redox cookbook/toolchain path, not plain build-std alone. No claim of a working guest mount is made yet.
+
+
+## 20. Redox image package integration
+
+The pinned desktop image now receives the daemon through `patches/redox/0002-orun-sftp-daemon-package.patch`:
+
+- adds `orun-sftp-daemon` to the pinned desktop package set;
+- adds a cookbook recipe that fetches the Ọ̀run source at commit `b17b84afe3ba63e646c1ae6ee3b445fb825eccb2`;
+- builds the standalone daemon package through the Redox cookbook Cargo environment with its committed `Cargo.lock`;
+- installs the daemon binary and an example profile file.
+
+`scripts/redox/prepare.sh` now applies all ordered patches in `patches/redox/`, reversing already-applied patches before a clean re-prepare. `scripts/redox/check-patches.sh` clones the exact pinned Redox source and checks/applies the patch set; the WS-10 workflow passed this check.
+
+The Build Redox workflow now runs automatically for relevant WS-10 changes. It builds the image, then runs the existing QEMU boot verification with two additional guest assertions: `/usr/bin/orun-sftp-daemon` and `/etc/orun/sftp.toml.example` must exist. The current build run #6 is in progress. This boot check uses networking disabled; it proves package presence and guest boot, not a live SFTP mount. A subsequent guest-network test must connect to a controlled OpenSSH server through QEMU user networking and exercise file I/O through the registered scheme.
