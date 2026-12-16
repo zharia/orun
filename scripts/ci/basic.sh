@@ -51,6 +51,11 @@ fi
 grep -q 'workflow_dispatch:' .github/workflows/build-redox.yml
 grep -q 'make "rp.orun-sftp-daemon"' scripts/redox/update-sftp-image.sh
 grep -q 'kernel_rebuild=not_requested' scripts/redox/update-sftp-image.sh
+grep -q 'redox-runtime/build' scripts/redox/update-sftp-image.sh
+if grep -q '^  push:' .github/workflows/build-redox.yml; then
+  echo "Full Redox image builds must remain explicitly manual." >&2
+  exit 1
+fi
 grep -q 'bash scripts/redox/build.sh' .github/workflows/build-redox.yml
 grep -q 'Source revision' .github/workflows/build-redox.yml
 grep -q 'actions/cache/restore@v4' .github/workflows/build-redox.yml
