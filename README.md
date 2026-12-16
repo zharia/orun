@@ -93,7 +93,7 @@ This is an architectural direction, not a declaration that these capabilities ar
 
 ## Project status
 
-**Status: foundation and golden-path automation in progress.** The repository establishes the project charter and now includes pinned Redox build/launch automation. It does not yet claim a successfully built or operational Redox guest, nor a working Ọ̀run virtual-computer runtime. Roadmap items remain incomplete until supported by code, tests and recorded evidence.
+**Status: Redox image built; guest verification pending.** A pinned x86-64 desktop image has been built successfully in GitHub Actions and retained as a downloadable artifact. The separate QEMU verification workflow is being corrected and has not yet demonstrated guest userspace, command execution or persistence across restart. No working Ọ̀run virtual-computer runtime is claimed. Roadmap items remain incomplete until supported by code, tests and recorded evidence.
 
 ## Getting started
 
