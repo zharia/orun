@@ -9,9 +9,9 @@ This is a capability roadmap, not a calendar promise. A phase advances when its 
 Exit: scope, governance and architecture constraints are reviewable.
 
 ## Phase 1 — Running Redox OS golden path
-- [ ] Validate rootless Podman and host FUSE prerequisites using the new WS-01 preflight automation.
+- [x] Validate rootless Podman and host FUSE prerequisites in the successful hosted build workflow.
 - [x] Pin the Redox build-system source revision and record the selected official mirror.
-- [ ] Pin/record container image digest and transitive toolchain/package provenance; current upstream container and binary package inputs are not hermetic.
+- [ ] Pin/record the upstream container image digest and remaining transitive toolchain/package provenance; the build is not yet fully hermetic.
 - [ ] Optionally validate the Nix development shell and commit its lock file; do not make native Nix Redox builds a prerequisite.
 - [x] Build a Redox x86-64 desktop disk image from the pinned source revision.
 - [ ] Launch Redox under QEMU using documented configuration.
