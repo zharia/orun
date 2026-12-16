@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Boot a built Redox image twice and verify an ordinary persistent file round-trip."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+import time
+
+try:
+    import pexpect
+except ImportError as error:
+    raise SystemExit("python3-pexpect is required for serial-console interaction") from error
+
+
+LOGIN = "redox login:"
+WELCOME = "Welcome to Redox OS!"
+PROMPT = ">>>"
+PROBE_PATH = "/home/user/.orun-persistence-probe"
+PROBE_VALUE = "ORUN_PERSISTENCE_PROBE_2026"
+
+
+def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int, write_probe: bool) -> float:
+    command = [
+        "make", "qemu",
+        "ARCH=x86_64",
+        "CONFIG_NAME=desktop",
+        "PODMAN_BUILD=0",
+        "gpu=no",
+        "kvm=no",
+        "net=no",
+        "serial=yes",
+    ]
+    started = time.monotonic()
+    child = pexpect.spawn(
+        command[0],
+        command[1:],
+        cwd=str(checkout),
+        env=os.environ.copy(),
+        encoding="utf-8",
+        codec_errors="replace",
+        timeout=timeout,
+    )
+    child.delaybeforesend = 0.15
+    with log_path.open("w", encoding="utf-8") as log:
+        child.logfile_read = log
+        try:
+            child.expect_exact(LOGIN)
+            child.sendline("user")
+            child.expect_exact(WELCOME)
+            child.expect_exact(PROMPT)
+
+            child.sendline("pwd")
+            child.expect_exact(PROMPT)
+
+            child.sendline("ls /")
+            child.expect_exact(PROMPT)
+
+            if write_probe:
+                child.sendline(f"echo {PROBE_VALUE} > {PROBE_PATH}")
+                child.expect_exact(PROMPT)
+                child.sendline(f"cat {PROBE_PATH}")
+                child.expect_exact(PROBE_VALUE)
+                child.expect_exact(PROMPT)
+                child.sendline("sync")
+                child.expect_exact(PROMPT)
+            else:
+                child.sendline(f"cat {PROBE_PATH}")
+                child.expect_exact(PROBE_VALUE)
+                child.expect_exact(PROMPT)
+
+            # QEMU's stdio multiplexer accepts Ctrl-A X as its quit sequence.
+            child.sendcontrol("a")
+            child.send("x")
+            child.expect(pexpect.EOF, timeout=20)
+        except (pexpect.TIMEOUT, pexpect.EOF) as error:
+            raise RuntimeError(
+                f"Redox guest did not satisfy the {'write' if write_probe else 'reboot-read'} "
+                f"console contract; inspect {log_path}"
+            ) from error
+        finally:
+            if child.isalive():
+                child.terminate(force=True)
+    return time.monotonic() - started
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--checkout", required=True, type=Path)
+    parser.add_argument("--image", required=True, type=Path)
+    parser.add_argument("--evidence", required=True, type=Path)
+    parser.add_argument("--timeout", type=int, default=240)
+    args = parser.parse_args()
+
+    checkout = args.checkout.resolve()
+    image = args.image.resolve()
+    evidence = args.evidence.resolve()
+    evidence.mkdir(parents=True, exist_ok=True)
+    if not image.is_file() or image.stat().st_size == 0:
+        raise SystemExit(f"Redox disk image is missing or empty: {image}")
+
+    digest = hashlib.sha256(image.read_bytes()).hexdigest()
+    qemu_version = subprocess.check_output(
+        ["qemu-system-x86_64", "--version"], text=True
+    ).splitlines()[0]
+    command = (
+        "make qemu ARCH=x86_64 CONFIG_NAME=desktop PODMAN_BUILD=0 "
+        "gpu=no kvm=no net=no serial=yes"
+    )
+
+    started = time.time()
+    first_duration = run_guest(
+        checkout, image, evidence / "boot-1.console.log", args.timeout, True
+    )
+    second_duration = run_guest(
+        checkout, image, evidence / "boot-2.console.log", args.timeout, False
+    )
+    finished = time.time()
+
+    (evidence / "run.env").write_text(
+        "\n".join(
+            [
+                f"redox_revision={os.environ.get('REDOX_REVISION', 'unknown')}",
+                f"image_path={image}",
+                f"image_size_bytes={image.stat().st_size}",
+                f"image_sha256={digest}",
+                f"qemu_version={qemu_version}",
+                f"qemu_command={command}",
+                f"first_boot_seconds={first_duration:.3f}",
+                f"second_boot_seconds={second_duration:.3f}",
+                f"boot_started_epoch={started:.0f}",
+                f"boot_finished_epoch={finished:.0f}",
+                "login_console=passed",
+                "ordinary_commands=pwd,ls",
+                "filesystem_write_read=passed",
+                "persistence_across_qemu_restart=passed",
+                "result=passed",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    print(f"Redox boot verification passed; evidence: {evidence}")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (RuntimeError, subprocess.CalledProcessError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        raise SystemExit(1)
