@@ -300,3 +300,16 @@ Dedicated adapter workflow run #17 passed against commit `6f1079690cb787fc39e5b6
 - `x86_64-unknown-redox` cross-compilation passed.
 
 Basic Testing run #232 passed against the source commit: formatting, patch hygiene, shell automation and all 31 core tests passed. The adapter workflow is the authoritative validation for the 8 current adapter tests and Redox target check.
+
+
+## 15. Fail-closed flag validation and operation coverage
+
+The adapter now rejects unimplemented open flags (including symlink-following controls it cannot yet honour) and unsupported descriptor flags rather than silently discarding them. The supported initial flag set is deliberately narrow: access mode, create, exclusive-create, truncate, append and directory.
+
+The adapter regression suite now also exercises remote rename, unlink, truncate and stat, in addition to append-at-EOF, sync delegation, file/directory error distinctions, directory creation, relative path resolution, root enumeration and close cleanup.
+
+Dedicated workflow #19 passed against commit `54f69d093bff0e1a004b0a26a322ed838eef6487`:
+- all 10 adapter tests passed;
+- `x86_64-unknown-redox` cross-compilation passed.
+
+Basic Testing #239 passed patch hygiene, shell automation, formatting and all 31 core library tests.
