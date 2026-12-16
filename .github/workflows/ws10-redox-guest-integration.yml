@@ -131,9 +131,9 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: ${{ steps.base.outputs.evidence_name }}
-          repository: \${{ github.repository }}
+          repository: ${{ github.repository }}
           run-id: ${{ steps.base.outputs.run_id }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: .cache/redox-base-evidence
 
       - name: Verify the downloaded base image
