@@ -30,7 +30,7 @@ def run_command(child: pexpect.spawn, command: str, timeout: int = 30, answer_ye
         # harmless separate command before the sentinel command.
         child.sendline("y")
     child.sendline(f"echo {marker}")
-    child.expect(re.compile(r"(?m)^" + re.escape(marker) + r"\\r?$"), timeout=timeout)
+    child.expect(re.compile(r"(?m)^" + re.escape(marker) + r"\r?$"), timeout=timeout)
     output = child.before
     child.expect(PROMPT, timeout=15)
     return output
