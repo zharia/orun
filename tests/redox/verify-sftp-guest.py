@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
+import re
 from pathlib import Path
 import shlex
 import shutil
@@ -19,7 +20,7 @@ except ImportError as error:
 
 LOGIN = "redox login:"
 WELCOME = "Welcome to Redox OS!"
-PROMPT = "user:~$ "
+PROMPT = re.compile(r"user.*\\$ ")
 
 
 def qemu_command(checkout: Path, build_dir: Path, image: Path, extra_disk: Path) -> list[str]:
@@ -131,11 +132,11 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             child.expect_exact(LOGIN)
             child.sendline("user")
             child.expect_exact(WELCOME)
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             child.sendline("ls /usr/bin/orun-sftp-daemon")
             child.expect_exact("No such file or directory", timeout=15)
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             # Configure the remote repository and install into this disposable
             # guest. The base image itself must not contain the daemon.
@@ -162,7 +163,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             child.sendline(repo_config)
             child.expect_exact(PROMPT)
             child.sendline(pkg_prefix + "pkg test")
-            child.expect_exact(PROMPT, timeout=90)
+            child.expect(PROMPT, timeout=90)
             child.sendline(pkg_prefix + "pkg install orun-sftp-daemon")
             install_result = child.expect(
                 [PROMPT, r"(?i)(continue|proceed).*(y/n|yes/no)"],
@@ -257,7 +258,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
         except (pexpect.TIMEOUT, pexpect.EOF) as error:
             try:
                 child.sendline("cat /tmp/orun-sftp-daemon.log")
-                child.expect_exact(PROMPT, timeout=5)
+                child.expect(PROMPT, timeout=5)
             except Exception:
                 pass
             raise RuntimeError(
