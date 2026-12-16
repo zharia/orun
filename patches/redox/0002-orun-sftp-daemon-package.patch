@@ -17,7 +17,7 @@ new file mode 100644
 +
 +[source]
 +git = "https://github.com/zharia/orun.git"
-+rev = "b17b84afe3ba63e646c1ae6ee3b445fb825eccb2"
++rev = "408ce4c924043dfaacbd350366653138d4f58394"
 +shallow_clone = true
 +
 +[build]
@@ -29,3 +29,13 @@ new file mode 100644
 +cookbook_cargo
 +install -Dm644 "${COOKBOOK_SOURCE}/config/orun-sftp.example.toml" "${COOKBOOK_STAGE}/etc/orun/sftp.toml.example"
 +"""
+
+diff --git a/config/base.toml b/config/base.toml
+--- a/config/base.toml
++++ b/config/base.toml
+@@ -86,6 +86,7 @@
+   "sudo",
+   "audio",
+   "orbital",
++  "sftp",
+ ]
