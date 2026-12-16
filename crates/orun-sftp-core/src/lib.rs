@@ -277,10 +277,7 @@ mod tests {
         let base = RemotePath::parse_relative("team/project").unwrap();
         assert_eq!(base.join("../secrets"), Err(PathError::PathTraversal));
         assert_eq!(base.join("./child"), Err(PathError::PathTraversal));
-        assert_eq!(
-            base.join("child\0name"),
-            Err(PathError::InvalidPath)
-        );
+        assert_eq!(base.join("child\0name"), Err(PathError::InvalidPath));
     }
 
     #[test]
