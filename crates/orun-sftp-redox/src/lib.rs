@@ -661,6 +661,7 @@ mod tests {
     use std::collections::{HashMap, HashSet};
     use std::sync::{Arc, Mutex};
     use syscall::dirent::{DirentHeader, DirentIter};
+    use syscall::flag::{O_NOFOLLOW, O_NONBLOCK};
 
     #[derive(Default)]
     struct MemoryBackend {
