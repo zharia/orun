@@ -46,7 +46,8 @@ impl client::Handler for PinnedHostKey {
         presented: &PublicKeyOrCertificate,
     ) -> Result<bool, Self::Error> {
         // Certificates are deliberately not accepted until a CA trust model exists.
-        Ok(presented.certificate().is_none() && presented.public_key() == self.expected)
+        Ok(presented.certificate().is_none()
+            && presented.public_key().key_data() == self.expected.key_data())
     }
 }
 
