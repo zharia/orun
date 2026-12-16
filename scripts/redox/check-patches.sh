@@ -12,6 +12,12 @@ if grep -Fq 'COOKBOOK_CARGO_PATH=' "$daemon_recipe"; then
   die "daemon cookbook recipe uses an unsupported Cargo path variable"
 fi
 
+fstools_patch="$ORUN_ROOT/patches/redox/0003-fstools-cargo-workspace-boundary.patch"
+grep -Fq "printf '[workspace]\\\\n' > \$@.partial/Cargo.toml" "$fstools_patch" ||
+  die "Redox host-tools patch must create an isolated Cargo workspace boundary"
+grep -Fq 'rm -f $@.partial/Cargo.toml' "$fstools_patch" ||
+  die "Redox host-tools patch must remove its temporary Cargo workspace boundary"
+
 tmp_root="$(mktemp -d)"
 trap 'rm -rf "$tmp_root"' EXIT
 checkout="$tmp_root/redox"
