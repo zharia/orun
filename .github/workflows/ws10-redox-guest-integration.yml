@@ -99,7 +99,7 @@ jobs:
           if [[ -n "$REQUESTED_RUN_ID" ]]; then
             candidates="$REQUESTED_RUN_ID"
           else
-            runs="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/runs?branch=main&status=completed&per_page=50")"
+            runs="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/workflows/build-redox.yml/runs?branch=main&status=completed&per_page=100")"
             candidates="$(jq -r '[.workflow_runs[] | select(.name == "Build Redox" and .conclusion == "success" and .head_branch == "main")] | sort_by(.run_number) | reverse | .[].id' <<<"$runs")"
           fi
           selected=""
