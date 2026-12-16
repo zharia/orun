@@ -897,6 +897,31 @@ mod tests {
     }
 
     #[test]
+    fn openat_creates_remote_directories_with_directory_create_flags() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let directory = opened_id(
+            scheme
+                .openat(
+                    0,
+                    "archive/new-directory",
+                    O_RDONLY | O_CREAT | O_DIRECTORY,
+                    0,
+                    &ctx,
+                )
+                .unwrap(),
+        );
+        assert_eq!(scheme.fsize(directory, &ctx).unwrap(), 0);
+        assert_eq!(
+            scheme
+                .directory_snapshot(directory)
+                .unwrap()
+                .len(),
+            0
+        );
+    }
+
+    #[test]
     fn getdents_serializes_redox_dirents_and_stable_cookies() {
         let mut scheme = scheme();
         let ctx = context();
