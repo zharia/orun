@@ -835,7 +835,7 @@ mod directory_snapshot_tests {
         for entries in [
             vec![entry("")],
             vec![entry("nested/name")],
-            vec![entry("nul\\0name")],
+            vec![entry("nul\0name")],
             vec![entry("duplicate"), entry("duplicate")],
         ] {
             assert_eq!(
