@@ -61,7 +61,7 @@ done
 [[ "$CPU_COUNT" =~ ^[1-9][0-9]*$ ]] || die "guest CPU count must be a positive integer"
 [[ "$NETWORK_DEVICE" == e1000 || "$NETWORK_DEVICE" == virtio ]] || die "network device must be e1000 or virtio"
 
-for tool in gh jq git make qemu-system-x86_64 sha256sum unzip find awk; do need "$tool"; done
+for tool in gh jq git make qemu-system-x86_64 sha256sum unzip find awk base64; do need "$tool"; done
 gh auth status >/dev/null 2>&1 || die "GitHub CLI is not authenticated; run: gh auth login"
 
 mkdir -p "$CACHE_ROOT" "$EVIDENCE_ROOT"
@@ -82,6 +82,29 @@ jq -e --arg name "$artifact_name" '.artifacts[] | select(.name == $name and .exp
   die "latest successful build has no unexpired image artifact: $artifact_name"
 
 printf 'Build #%s | run %s | commit %s\n' "$run_number" "$run_id" "$run_sha"
+
+# Confirm the image was built with the same source/configuration pin.
+build_config_json="$(gh api "repos/$REPO/contents/config/redox.env?ref=$run_sha")" ||
+  die "cannot read config/redox.env from the image build commit"
+jq -r '.content' <<<"$build_config_json" | base64 --decode > "$CACHE_ROOT/build-redox.env"
+cmp -s "$ROOT/config/redox.env" "$CACHE_ROOT/build-redox.env" ||
+  die "latest image build used a different config/redox.env; refusing an unverified boot"
+
+# Fetch the exact upstream make/qemu definitions for this image.
+if [[ ! -d "$GUEST_ROOT/.git" ]]; then
+  [[ ! -e "$GUEST_ROOT" ]] || [[ -z "$(find "$GUEST_ROOT" -mindepth 1 -maxdepth 1 -print -quit)" ]] ||
+    die "runtime directory exists but is not an empty Redox checkout: $GUEST_ROOT"
+  mkdir -p "$GUEST_ROOT"
+  git -C "$GUEST_ROOT" init
+  git -C "$GUEST_ROOT" remote add origin "$REDOX_SOURCE_URL"
+fi
+origin="$(git -C "$GUEST_ROOT" remote get-url origin)"
+[[ "$origin" == "$REDOX_SOURCE_URL" ]] || die "cached Redox runtime checkout has unexpected origin: $origin"
+git -C "$GUEST_ROOT" fetch --no-tags --depth=1 origin "$REDOX_REVISION"
+git -C "$GUEST_ROOT" checkout --detach -f FETCH_HEAD
+[[ "$(git -C "$GUEST_ROOT" rev-parse HEAD)" == "$REDOX_REVISION" ]] ||
+  die "runtime checkout did not resolve to the pinned Redox revision"
+mkdir -p "$BUILD_ROOT"
 
 image="$BUILD_ROOT/harddrive.img"
 if [[ -s "$image" && -f "$RUN_METADATA" ]] &&
@@ -129,21 +152,6 @@ fi
 
 [[ -s "$image" ]] || die "Redox image is missing or empty: $image"
 actual_sha="$(sha256sum "$image" | awk '{print $1}')"
-if [[ ! -d "$GUEST_ROOT/.git" ]]; then
-  [[ ! -e "$GUEST_ROOT" ]] || [[ -z "$(find "$GUEST_ROOT" -mindepth 1 -maxdepth 1 -print -quit)" ]] ||
-    die "runtime directory exists but is not an empty Redox checkout: $GUEST_ROOT"
-  mkdir -p "$GUEST_ROOT"
-  git -C "$GUEST_ROOT" init
-  git -C "$GUEST_ROOT" remote add origin "$REDOX_SOURCE_URL"
-fi
-origin="$(git -C "$GUEST_ROOT" remote get-url origin)"
-[[ "$origin" == "$REDOX_SOURCE_URL" ]] || die "cached Redox runtime checkout has unexpected origin: $origin"
-git -C "$GUEST_ROOT" fetch --no-tags --depth=1 origin "$REDOX_REVISION"
-git -C "$GUEST_ROOT" checkout --detach -f FETCH_HEAD
-[[ "$(git -C "$GUEST_ROOT" rev-parse HEAD)" == "$REDOX_REVISION" ]] ||
-  die "runtime checkout did not resolve to the pinned Redox revision"
-
-mkdir -p "$BUILD_ROOT"
 printf 'Disk image: %s (%s bytes)\n' "$image" "$(stat -c %s "$image")"
 printf 'SHA-256: %s\n' "$actual_sha"
 
