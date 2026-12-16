@@ -203,14 +203,21 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
 
             run_command(child, config_command)
             run_command(child, "export ORUN_SFTP_DEBUG=1")
-            # Ion backgrounds the daemon with detached console streams, so
-            # its stderr is not a reliable readiness signal. Probe the actual
-            # scheme endpoint instead: listing the mounted remote directory
-            # proves daemon startup, SSH authentication, SFTP initialisation,
-            # and scheme registration in one end-to-end operation.
+            run_command(
+                child,
+                "export ORUN_SFTP_LOG_FILE=/home/root/sftp-daemon.log",
+            )
+            # Ion backgrounds the daemon with detached console streams. The
+            # daemon therefore writes structured startup/failure diagnostics
+            # to a guest file, while readiness is still established by a real
+            # filesystem operation against the registered scheme.
             run_command(
                 child,
                 "/usr/bin/orun-sftp-daemon /home/root/sftp.toml &",
+            )
+            time.sleep(2)
+            daemon_log = run_command(
+                child, "cat /home/root/sftp-daemon.log", timeout=15
             )
             output = ""
             last_probe_error = ""
@@ -224,15 +231,21 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 if "from-host.txt" in output:
                     break
                 time.sleep(1)
+                daemon_log = run_command(
+                    child, "cat /home/root/sftp-daemon.log", timeout=15
+                )
             else:
                 serial_log = log_path.read_text(
                     encoding="utf-8", errors="replace"
                 )
+                process_list = run_command(child, "ps", timeout=15)
                 raise RuntimeError(
                     "SFTP scheme did not expose the remote directory after "
                     "30 readiness probes; "
                     f"last output: {output[-2000:]!r}; "
                     f"last probe error: {last_probe_error!r}; "
+                    f"daemon log: {daemon_log[-4000:]!r}; "
+                    f"process list: {process_list[-2000:]!r}; "
                     f"serial diagnostics: {serial_log[-4000:]!r}"
                 )
 
