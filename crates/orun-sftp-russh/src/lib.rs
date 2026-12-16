@@ -1,6 +1,5 @@
 use std::{
     collections::HashMap,
-    io,
     sync::Arc,
     time::Duration,
 };
@@ -40,7 +39,7 @@ struct PinnedHostKey {
 }
 
 impl client::Handler for PinnedHostKey {
-    type Error = io::Error;
+    type Error = Box<dyn std::error::Error + Send + Sync>;
 
     async fn check_server_key(
         &mut self,
@@ -107,14 +106,10 @@ impl RusshBackend {
                 .await
                 .map_err(|_| BackendError::TimedOut)?
                 .map_err(|_| BackendError::Disconnected)?;
-            let subsystem_started =
-                tokio::time::timeout(connect_timeout, channel.request_subsystem(true, "sftp"))
-                    .await
-                    .map_err(|_| BackendError::TimedOut)?
-                    .map_err(|_| BackendError::Disconnected)?;
-            if !subsystem_started {
-                return Err(BackendError::Unsupported);
-            }
+            tokio::time::timeout(connect_timeout, channel.request_subsystem(true, "sftp"))
+                .await
+                .map_err(|_| BackendError::TimedOut)?
+                .map_err(|_| BackendError::Disconnected)?;
 
             let sftp = RawSftpSession::new(channel.into_stream());
             sftp.set_timeout(request_timeout.as_secs());
