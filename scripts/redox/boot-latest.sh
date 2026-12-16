@@ -296,7 +296,6 @@ qemu_args=(
   -serial chardev:debug
   -mon chardev=debug
   -netdev user,id=net0
-  -object "filter-dump,id=f1,netdev=net0,file=$BUILD_ROOT/network.pcap"
   -vga std
   -drive "file=$image,format=raw,if=none,id=drv0"
   -device nvme,drive=drv0,serial=NVME_SERIAL
@@ -306,15 +305,20 @@ qemu_args=(
   -drive "if=pflash,format=raw,file=$vars_disk"
   "${accel_args[@]}"
 )
-if [[ "$PACKET_CAPTURE" == 1 ]]; then\n  qemu_args+=(-object "filter-dump,id=f1,netdev=net0,file=$BUILD_ROOT/network.pcap")\nfi\nif [[ "$NETWORK_DEVICE" == virtio ]]; then
+if [[ "$PACKET_CAPTURE" == 1 ]]; then
+  qemu_args+=(-object "filter-dump,id=f1,netdev=net0,file=$BUILD_ROOT/network.pcap")
+fi
+if [[ "$NETWORK_DEVICE" == virtio ]]; then
   qemu_args+=(-device virtio-net,netdev=net0)
 else
   qemu_args+=(-device e1000,netdev=net0,id=nic0)
 fi
 
-printf '\\nLaunching Redox in QEMU...\\n'
-printf 'Acceleration: %s\\n' "$acceleration_name"\nprintf 'RAM: %s MiB | CPUs: %s | Network: %s (user-mode NAT)\\n' "$MEMORY_MIB" "$CPU_COUNT" "$NETWORK_DEVICE"
-printf 'Display: standard VGA | OVMF code: %s\\n' "$firmware"\nprintf 'Packet capture: %s\\n' "$PACKET_CAPTURE"
+printf '\nLaunching Redox in QEMU...\n'
+printf 'Acceleration: %s\n' "$acceleration_name"
+printf 'RAM: %s MiB | CPUs: %s | Network: %s (user-mode NAT)\n' "$MEMORY_MIB" "$CPU_COUNT" "$NETWORK_DEVICE"
+printf 'Display: standard VGA | OVMF code: %s\n' "$firmware"
+printf 'Packet capture: %s\n' "$PACKET_CAPTURE"
 printf 'OVMF variables: %s\\n' "$vars_disk"
 printf 'Persistent disks: %s and %s\\n' "$image" "$extra_disk"
 printf 'Close the QEMU window or press Ctrl-C in this terminal to stop the VM.\\n'
