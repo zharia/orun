@@ -536,3 +536,138 @@ mod handle_tests {
         );
     }
 }
+
+
+/// A configured remote root for one named SFTP connection profile.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProfileMount {
+    pub name: ProfileName,
+    pub remote_root: RemoteRoot,
+}
+
+/// A resolved path retains the profile identity as well as the absolute path
+/// on the remote server. It must never be interpreted as a local path.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ResolvedRemotePath {
+    pub profile: ProfileName,
+    pub remote_path: String,
+}
+
+#[derive(Debug, Default)]
+pub struct ProfileTable {
+    profiles: std::collections::HashMap<ProfileName, RemoteRoot>,
+}
+
+impl ProfileTable {
+    pub fn new() -> Self {
+        Self {
+            profiles: std::collections::HashMap::new(),
+        }
+    }
+
+    pub fn insert(&mut self, mount: ProfileMount) -> Result<(), ProfileError> {
+        if self
+            .profiles
+            .insert(mount.name, mount.remote_root)
+            .is_some()
+        {
+            return Err(ProfileError::Duplicate);
+        }
+        Ok(())
+    }
+
+    pub fn resolve(&self, path: &SchemePath) -> Result<ResolvedRemotePath, ProfileError> {
+        let profile = path.profile().ok_or(ProfileError::ProfileRequired)?;
+        let root = self.profiles.get(profile).ok_or(ProfileError::Unknown)?;
+        Ok(ResolvedRemotePath {
+            profile: profile.clone(),
+            remote_path: root.resolve(path.remote_path()),
+        })
+    }
+
+    pub fn contains(&self, profile: &ProfileName) -> bool {
+        self.profiles.contains_key(profile)
+    }
+
+    pub fn len(&self) -> usize {
+        self.profiles.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.profiles.is_empty()
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProfileError {
+    ProfileRequired,
+    Unknown,
+    Duplicate,
+}
+
+impl fmt::Display for ProfileError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ProfileRequired => f.write_str("SFTP profile component is required"),
+            Self::Unknown => f.write_str("unknown SFTP profile"),
+            Self::Duplicate => f.write_str("SFTP profile is already configured"),
+        }
+    }
+}
+
+impl Error for ProfileError {}
+
+#[cfg(test)]
+mod profile_tests {
+    use super::*;
+
+    fn mount(name: &str, root: &str) -> ProfileMount {
+        ProfileMount {
+            name: ProfileName::parse(name).unwrap(),
+            remote_root: RemoteRoot::parse(root).unwrap(),
+        }
+    }
+
+    #[test]
+    fn resolves_scheme_path_through_profile_root() {
+        let mut profiles = ProfileTable::new();
+        profiles.insert(mount("builds", "/srv/ci")).unwrap();
+        let path = SchemePath::parse("builds/agent/workspace").unwrap();
+        let resolved = profiles.resolve(&path).unwrap();
+        assert_eq!(resolved.profile.as_str(), "builds");
+        assert_eq!(resolved.remote_path, "/srv/ci/agent/workspace");
+    }
+
+    #[test]
+    fn rejects_unknown_profiles() {
+        let profiles = ProfileTable::new();
+        let path = SchemePath::parse("missing/file").unwrap();
+        assert_eq!(profiles.resolve(&path), Err(ProfileError::Unknown));
+    }
+
+    #[test]
+    fn rejects_scheme_root_without_profile_for_file_resolution() {
+        let profiles = ProfileTable::new();
+        let path = SchemePath::parse("").unwrap();
+        assert_eq!(
+            profiles.resolve(&path),
+            Err(ProfileError::ProfileRequired)
+        );
+    }
+
+    #[test]
+    fn rejects_duplicate_profile_names() {
+        let mut profiles = ProfileTable::new();
+        profiles.insert(mount("archive", "/srv/archive")).unwrap();
+        assert_eq!(
+            profiles.insert(mount("archive", "/srv/other")),
+            Err(ProfileError::Duplicate)
+        );
+        assert_eq!(profiles.len(), 1);
+        let path = SchemePath::parse("archive/file").unwrap();
+        assert_eq!(
+            profiles.resolve(&path).unwrap().remote_path,
+            "/srv/archive/file"
+        );
+    }
+}
