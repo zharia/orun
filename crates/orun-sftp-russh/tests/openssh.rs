@@ -67,9 +67,11 @@ fn openssh_sftp_file_and_directory_round_trip() {
     assert!(entries.iter().any(|entry| entry.name == "ws10-directory"));
     backend.remove_directory(directory).expect("remove remote directory");
 
-    assert_eq!(
-        backend.metadata("/outside"),
-        Err(BackendError::PermissionDenied),
+    assert!(
+        matches!(
+            backend.metadata("/outside"),
+            Err(BackendError::PermissionDenied)
+        ),
         "profile root must reject a path that resolves outside it"
     );
 }
