@@ -19,6 +19,10 @@ See `config/orun-sftp.example.toml`. Each profile requires:
 
 Passwords are never written into the TOML file. The host key is compared by key material; OpenSSH comments are ignored. Host certificates are rejected until a CA trust model is implemented.
 
+## Redox image integration
+
+The pinned desktop image patch installs `orun-sftp-daemon` at `/usr/bin/orun-sftp-daemon`, installs the example profile at `/etc/orun/sftp.toml.example`, and permits the `sftp` scheme in the ordinary user's scheme namespace. The daemon is not auto-started: credentials and a trusted host-key pin must be supplied in a real profile before launching it.
+
 ## Operational constraints
 
 - Profiles connect during daemon startup; a failed profile aborts startup rather than exposing a partially configured scheme.
