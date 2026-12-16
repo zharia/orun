@@ -203,8 +203,20 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
 
             run_command(child, config_command)
             run_command(child, "export ORUN_SFTP_DEBUG=1")
-            run_command(child, "/usr/bin/orun-sftp-daemon /home/root/sftp.toml &")
+            # Preserve the daemon's stderr separately: background-job diagnostics
+            # otherwise interleave with Ion's prompt and are difficult to assert.
+            run_command(
+                child,
+                "/usr/bin/orun-sftp-daemon /home/root/sftp.toml "
+                "> /home/root/sftp-daemon.stdout 2> /home/root/sftp-daemon.stderr &",
+            )
             time.sleep(12)
+            daemon_log = run_command(child, "cat /home/root/sftp-daemon.stderr", timeout=15)
+            if "registered outbound SFTP profile: archive" not in daemon_log:
+                raise RuntimeError(
+                    "SFTP daemon did not register the archive profile; "
+                    f"startup diagnostics: {daemon_log[-2000:]!r}"
+                )
 
             output = run_command(child, "ls /scheme/sftp/archive", timeout=30)
             if "from-host.txt" not in output:
