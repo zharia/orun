@@ -596,7 +596,7 @@ mod tests {
                 },
             )
             .unwrap();
-        assert_eq!(backend.write(handle, 0, b"ORUN_LIVE_BACKEND"), 17);
+        assert_eq!(backend.write(handle, 0, b"ORUN_LIVE_BACKEND").unwrap(), 17);
         backend.close(handle).unwrap();
 
         let renamed = format!("{unique}.renamed");
