@@ -1,7 +1,7 @@
 use std::{env, time::Duration};
 
 use orun_sftp_core::{
-    AccessMode, BackendError, OpenOptions, RemoteFileSystem,
+    AccessMode, BackendError, OpenOptions, RemoteFileSystem, RemoteObjectKind,
 };
 use orun_sftp_russh::{ConnectionConfig, RusshBackend};
 
@@ -74,6 +74,29 @@ fn openssh_sftp_file_and_directory_round_trip() {
         ),
         "profile root must reject a path that resolves outside it"
     );
+    assert!(
+        matches!(
+            backend.metadata("/home/runner/outside-link"),
+            Err(BackendError::PermissionDenied)
+        ),
+        "profile root must reject a symlink whose target escapes the root"
+    );
+    assert!(matches!(
+        backend.open(
+            "/home/runner/outside-link",
+            AccessMode::ReadOnly,
+            OpenOptions::default()
+        ),
+        Err(BackendError::PermissionDenied)
+    ));
+    assert_eq!(
+        backend.metadata("/home/runner/dangling-link").unwrap().kind,
+        RemoteObjectKind::Symlink,
+        "LSTAT must still expose a dangling symlink inside the root"
+    );
+    backend
+        .remove_file("/home/runner/dangling-link")
+        .expect("remove dangling symlink without following it");
 }
 
 #[test]
