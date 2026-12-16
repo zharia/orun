@@ -316,7 +316,7 @@ pub fn serve(mut scheme: SftpScheme) -> Result<()> {
                 }
             }
             RequestKind::RecvFd(request) => {
-                let response = Response::new(scheme.on_recvfd(&request), request);
+                let response = Response::open_dup_like(scheme.on_recvfd(&request), request);
                 if !socket.write_response(response, SignalBehavior::Restart)? {
                     break;
                 }
