@@ -200,3 +200,21 @@ Basic Testing run #194 passed against commit d22696ace716bfb8efb3b179aa8d946f334
 - cargo test --workspace --lib passed: 27 tests.
 
 This remains host-side contract validation. It does not yet compile a Redox-target daemon, register a scheme in a guest, or perform SSH/SFTP I/O.
+
+
+## 11. Shared file/directory resource identity
+
+The core handle table now stores a tagged resource record rather than assuming every open descriptor is a file:
+
+- File records retain the profile, remote path, backend handle, access mode and append policy.
+- Directory records retain the profile, remote path and immutable DirectorySnapshot used for getdents.
+- Both resource kinds allocate from the same monotonic identifier sequence. A directory handle cannot alias a file handle.
+- File-only and directory-only lookups reject the wrong resource kind explicitly. A failed wrong-kind removal leaves the original resource intact.
+- A generic remove_resource path is available to the eventual on_close handler so it can release either kind.
+
+Basic Testing run #197 passed against commit `40bcaad165f91f8287b33b9ac946833d71af1ddf`:
+- patch hygiene and shell automation passed;
+- Rust formatting passed;
+- all 28 workspace library tests passed.
+
+This advances the adapter's resource model, but it is still not the Redox provider itself. The next implementation boundary must connect these tested resource records to the actual SchemeSync callbacks and Redox dirent buffer semantics, after confirming the target ABI and runtime constraints.
