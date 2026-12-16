@@ -93,19 +93,22 @@ impl SftpScheme {
             .handles
             .get_resource(orun_sftp_core::SchemeHandle::from_raw(handle))
             .map_err(map_handle_error)?;
-        let (profile, path) = match resource {
-            OpenResourceRecord::File(file) => (file.profile.clone(), file.path.clone()),
+        match resource {
+            OpenResourceRecord::File(file) => self.backends
+                .get_mut(&file.profile)
+                .ok_or(Error::new(ENOENT))?
+                .metadata_handle(file.backend_handle)
+                .map_err(map_backend_error),
             OpenResourceRecord::Directory(directory) => {
-                (directory.profile.clone(), directory.path.clone())
+                let scheme_path = SchemePath::from_parts(directory.profile.clone(), directory.path);
+                let resolved = self.resolved(&scheme_path)?;
+                self.backends
+                    .get_mut(&directory.profile)
+                    .ok_or(Error::new(ENOENT))?
+                    .metadata(&resolved.remote_path)
+                    .map_err(map_backend_error)
             }
-        };
-        let scheme_path = SchemePath::from_parts(profile.clone(), path);
-        let resolved = self.resolved(&scheme_path)?;
-        self.backends
-            .get_mut(&profile)
-            .ok_or(Error::new(ENOENT))?
-            .metadata(&resolved.remote_path)
-            .map_err(map_backend_error)
+        }
     }
 
     fn directory_snapshot(&self, id: usize) -> Result<DirectorySnapshot> {
@@ -781,6 +784,14 @@ mod tests {
             Err(BackendError::NotFound)
         }
 
+        fn metadata_handle(
+            &mut self,
+            handle: orun_sftp_core::BackendHandle,
+        ) -> std::result::Result<RemoteMetadata, BackendError> {
+            let path = self.handles.get(&handle.0).cloned().ok_or(BackendError::InvalidHandle)?;
+            self.metadata(&path)
+        }
+
         fn read_directory(
             &mut self,
             path: &str,
@@ -837,6 +848,9 @@ mod tests {
                 return Err(BackendError::AlreadyExists);
             }
             self.files.insert(to.to_owned(), data);
+            for path in self.handles.values_mut() {
+                if path == from { *path = to.to_owned(); }
+            }
             Ok(())
         }
 
@@ -1089,6 +1103,13 @@ mod tests {
                 .unwrap(),
             0
         );
+        // An open SFTP handle remains the identity for FSTAT after rename;
+        // querying the original pathname here would incorrectly fail.
+        assert_eq!(scheme.fsize(file, &ctx).unwrap(), 2);
+        let mut renamed_stat = Stat::default();
+        scheme.fstat(file, &mut renamed_stat, &ctx).unwrap();
+        assert_eq!(renamed_stat.st_size, 2);
+
         scheme
             .unlinkat(0, "archive/sub/renamed.txt", 0, &ctx)
             .unwrap();
