@@ -19,7 +19,6 @@ except ImportError as error:
     raise SystemExit("python3-pexpect is required for serial-console interaction") from error
 
 LOGIN = "redox login:"
-WELCOME = "Welcome to Redox OS!"
 PROMPT = re.compile(r"root.*# ")
 
 
@@ -133,7 +132,8 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             child.sendline("root")
             child.expect(re.compile(r"(?i)password:"))
             child.sendline("password")
-            child.expect_exact(WELCOME)
+            # login prints /etc/motd only when the image provides one;
+            # do not assume a particular welcome banner.
             child.expect(PROMPT)
 
             child.sendline("ls /usr/bin/orun-sftp-daemon")
