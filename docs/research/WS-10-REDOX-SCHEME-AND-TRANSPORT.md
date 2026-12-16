@@ -1,0 +1,64 @@
+# WS-10: Redox scheme and SSH/SFTP transport findings
+
+Date: 2026-12-16
+
+## 1. Redox scheme integration
+
+The RedoxFS reference implementation at commit `581378a4d6f4e2750478c1d010a65cdaca24cf03` demonstrates the current userspace filesystem integration:
+
+- It implements `redox_scheme::scheme::SchemeSync`.
+- It creates a `redox_scheme::Socket` with `Socket::create()`.
+- It registers the scheme in the current process namespace with `register_sync_scheme()`.
+- The registration helper obtains the scheme root handle and registers the capability into the current namespace.
+- The scheme receives openat, read, write, getdents, stat, rename, unlink, truncate and related operations through the provider trait.
+- The RedoxFS mount lifecycle then services requests from the socket and invokes the scheme implementation.
+
+Relevant upstream references:
+- [RedoxFS scheme adapter](https://github.com/redox-os/redoxfs/blob/581378a4d6f4e2750478c1d010a65cdaca24cf03/src/mount/redox/scheme.rs)
+- [RedoxFS registration and request loop](https://github.com/redox-os/redoxfs/blob/581378a4d6f4e2750478c1d010a65cdaca24cf03/src/mount/redox/mod.rs)
+- [redox-scheme registration helper](https://github.com/redox-unofficial-mirrors/redox-scheme/blob/master/src/scheme.rs)
+
+The RedoxFS Cargo.lock at that commit resolves:
+- `redox-scheme 0.12.0`
+- `redox_syscall 0.9.5`
+- `libredox 0.1.25`
+
+This is the preferred adapter reference. Do not base a new daemon on the old `SchemeMut` example without first verifying that the image actually uses the old ABI.
+
+### Reproducibility caveat
+
+Ọ̀run pins the top-level Redox source revision, but the pinned source's `recipes/core/kernel/recipe.toml` fetches the kernel from the GitLab repository without a commit pin. The RedoxFS cookbook recipe also fetches its source from a moving GitLab repository. Consequently the top-level Redox revision does not, by itself, identify the complete kernel and userspace scheme ABI used by the resulting image.
+
+Before implementation is declared target-compatible, capture the actual resolved kernel commit and the resolved RedoxFS/scheme crate versions from the build. Prefer pinning the kernel source in the build inputs rather than allowing an unrecorded moving dependency.
+
+## 2. russh candidate evaluation
+
+The pinned Redox source contains a WIP recipe for `jackpot51/russh`. The inspected repository HEAD is commit `b189dd2d9d1f05cbf6144c8fe5773c606fbb1326` (2025-05-02), with `russh 0.52.0`.
+
+The recipe is not sufficient to approve this transport:
+
+1. The recipe shallow-clones a moving branch; it does not pin the inspected commit.
+2. The SFTP client example imports `russh_sftp`, but the inspected `russh` crate manifest declares `russh-sftp` as a dev-dependency, not a normal library dependency. A production daemon would need to declare and validate the SFTP client crate separately.
+3. The example's `check_server_key` implementation returns `Ok(true)` unconditionally. It accepts any server key and MUST NOT be copied into production.
+4. The example is Tokio-based. The crate enables Tokio networking and a multithreaded runtime on non-WASM targets. Compatibility of those facilities with the actual Redox target has not been demonstrated.
+5. The repository's workspace patches `nix` to a custom Redox branch for `cryptovec`; that is another moving dependency unless pinned and audited.
+6. The cookbook recipe builds both `sftp_client` and `sftp_server` examples. WS-10 needs only the client. The server example is out of scope and must not be packaged or run as part of this workstream.
+
+Therefore russh remains an experimental candidate, not the selected production transport. A minimal client must first cross-compile and run in the guest, with strict known-host verification and the SFTP client crate treated as an explicit dependency.
+
+## 3. Open transport gates
+
+- Confirm a Redox-compatible TCP stream implementation that can be adapted to the SSH client's async I/O traits.
+- Confirm DNS resolution and entropy availability in the guest.
+- Confirm supported cryptographic algorithms and host-key parsing/verification.
+- Confirm key-based authentication can use protected runtime key material.
+- Build a minimal SFTP client against the resolved Redox target and exercise handshake, host-key verification, authentication, subsystem negotiation, stat and directory listing against an external test server.
+- Only then choose and pin the SSH/SFTP dependencies in an ADR.
+
+## 4. Immediate implementation sequence
+
+1. Lock down the actual kernel and scheme API inputs used by the Redox build.
+2. Add the smallest `sftp` scheme daemon using the RedoxFS-proven `redox-scheme` interface, initially backed by a deterministic in-memory test backend.
+3. Test path-to-profile routing and scheme operations independently of SSH.
+4. Add the outbound SFTP transport only after the guest networking/runtime gates pass.
+5. Keep all server-side SSH/SFTP functionality absent.
