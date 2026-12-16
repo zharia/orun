@@ -101,7 +101,6 @@ impl RemotePath {
     pub fn file_name(&self) -> Option<&str> {
         self.components.last().map(String::as_str)
     }
-
 }
 
 /// A validated absolute remote root. This is a remote SFTP path, never a path
@@ -282,7 +281,7 @@ mod tests {
         assert_eq!(base.join("../secrets"), Err(PathError::PathTraversal));
         assert_eq!(base.join("./child"), Err(PathError::PathTraversal));
         assert_eq!(
-            base.join("child\\0name"),
+            base.join("child\0name"),
             Err(PathError::InvalidPath)
         );
     }
