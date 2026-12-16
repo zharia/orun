@@ -13,7 +13,7 @@ use orun_sftp_core::{
     AccessMode, BackendError, DirectorySnapshot, HandleError, HandleTable, OpenDirectoryRecord,
     OpenFileRecord, OpenOptions, OpenResourceRecord, ProfileError, ProfileMount, ProfileName,
     ProfileTable, RemoteDirectoryEntry, RemoteFileSystem, RemoteMetadata, RemoteObjectKind,
-    RemotePath, SchemePath,
+    SchemePath,
 };
 use redox_scheme::{CallerCtx, OpenResult};
 use redox_scheme::scheme::SchemeSync;
@@ -841,7 +841,8 @@ mod tests {
         let entries: Vec<_> = DirentIter::new(&bytes[..written])
             .map(|entry| {
                 let (_, name) = entry.unwrap();
-                std::str::from_utf8(name).unwrap().to_owned()
+                let nul = name.iter().position(|byte| *byte == 0).unwrap_or(name.len());
+                std::str::from_utf8(&name[..nul]).unwrap().to_owned()
             })
             .collect();
         assert_eq!(entries, vec!["file.txt"]);
