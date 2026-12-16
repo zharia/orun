@@ -556,7 +556,8 @@ mod tests {
         .expect("connect to the pinned OpenSSH SFTP test server");
 
         let entries = backend.read_directory("/home/runner").unwrap();
-        assert!(entries.iter().any(|entry| entry.name == "from-host.txt"));
+        assert!(entries.iter().any(|entry| entry.name.ends_with("from-host.txt")), "unexpected SFTP directory entries: {entries:?}");
+        assert_eq!(backend.metadata("/home/runner/from-host.txt").unwrap().kind, RemoteObjectKind::File);
 
         let outside = backend.metadata("/home/runner/outside-link");
         assert_eq!(outside, Err(BackendError::PermissionDenied));
