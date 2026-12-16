@@ -203,24 +203,38 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
 
             run_command(child, config_command)
             run_command(child, "export ORUN_SFTP_DEBUG=1")
-            # Redox Ion does not provide POSIX-compatible file-descriptor
-            # redirection. Keep daemon diagnostics on the serial console and
-            # inspect the host-side pexpect capture instead.
+            # Ion backgrounds the daemon with detached console streams, so
+            # its stderr is not a reliable readiness signal. Probe the actual
+            # scheme endpoint instead: listing the mounted remote directory
+            # proves daemon startup, SSH authentication, SFTP initialisation,
+            # and scheme registration in one end-to-end operation.
             run_command(
                 child,
                 "/usr/bin/orun-sftp-daemon /home/root/sftp.toml &",
             )
-            time.sleep(12)
-            daemon_log = log_path.read_text(encoding="utf-8", errors="replace")
-            if "registered outbound SFTP profile: archive" not in daemon_log:
-                raise RuntimeError(
-                    "SFTP daemon did not register the archive profile; "
-                    f"serial diagnostics: {daemon_log[-4000:]!r}"
+            output = ""
+            last_probe_error = ""
+            for attempt in range(30):
+                try:
+                    output = run_command(
+                        child, "ls /scheme/sftp/archive", timeout=20
+                    )
+                except RuntimeError as error:
+                    last_probe_error = str(error)
+                if "from-host.txt" in output:
+                    break
+                time.sleep(1)
+            else:
+                serial_log = log_path.read_text(
+                    encoding="utf-8", errors="replace"
                 )
-
-            output = run_command(child, "ls /scheme/sftp/archive", timeout=30)
-            if "from-host.txt" not in output:
-                raise RuntimeError("remote directory listing omitted from-host.txt")
+                raise RuntimeError(
+                    "SFTP scheme did not expose the remote directory after "
+                    "30 readiness probes; "
+                    f"last output: {output[-2000:]!r}; "
+                    f"last probe error: {last_probe_error!r}; "
+                    f"serial diagnostics: {serial_log[-4000:]!r}"
+                )
 
             output = run_command(child, "cat /scheme/sftp/archive/outside-link", timeout=30)
             if "Permission denied" not in output:
