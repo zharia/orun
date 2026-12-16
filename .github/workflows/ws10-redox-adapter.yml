@@ -97,8 +97,10 @@ jobs:
       - name: Publish resolved transport dependency lockfile
         uses: actions/upload-artifact@v4
         with:
-          name: orun-sftp-transport-lockfile-${{ github.sha }}
-          path: crates/orun-sftp-transport-probe/Cargo.lock
+          name: orun-sftp-lockfiles-${{ github.sha }}
+          path: |
+            crates/orun-sftp-transport-probe/Cargo.lock
+            crates/orun-sftp-daemon/Cargo.lock
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
