@@ -20,7 +20,7 @@ except ImportError as error:
 
 LOGIN = "redox login:"
 WELCOME = "Welcome to Redox OS!"
-PROMPT = re.compile(r"user.*\\$ ")
+PROMPT = re.compile(r"user.*\$ ")
 
 
 def qemu_command(checkout: Path, build_dir: Path, image: Path, extra_disk: Path) -> list[str]:
@@ -161,7 +161,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             if privilege == 1:
                 repo_config = "sudo sh -c " + shlex.quote(repo_config)
             child.sendline(repo_config)
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
             child.sendline(pkg_prefix + "pkg test")
             child.expect(PROMPT, timeout=90)
             child.sendline(pkg_prefix + "pkg install orun-sftp-daemon")
@@ -171,86 +171,86 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             )
             if install_result == 1:
                 child.sendline("y")
-                child.expect_exact(PROMPT, timeout=180)
+                child.expect(PROMPT, timeout=180)
             child.sendline(pkg_prefix + "pkg info orun-sftp-daemon")
             child.expect_exact("orun-sftp-daemon", timeout=30)
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
             child.sendline("ls /usr/bin/orun-sftp-daemon")
             child.expect_exact("/usr/bin/orun-sftp-daemon")
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             child.sendline(
                 "printf '%s' " + shlex.quote(password)
                 + " > /home/user/sftp-password && chmod 600 /home/user/sftp-password"
             )
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             child.sendline(wrong_key_config_command)
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
             child.sendline(
                 "( /usr/bin/orun-sftp-daemon /home/user/sftp-wrong-key.toml "
                 ">/tmp/orun-sftp-wrong-key.log 2>&1; "
                 "echo $? >/tmp/orun-sftp-wrong-key.status ) &"
             )
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
             child.sendline("sleep 5; cat /tmp/orun-sftp-wrong-key.status")
             child.expect_exact("1", timeout=15)
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
             child.sendline("cat /tmp/orun-sftp-wrong-key.log")
             child.expect_exact("could not connect SFTP profile archive", timeout=10)
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             child.sendline(config_command)
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
             child.sendline("export ORUN_SFTP_DEBUG=1")
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             child.sendline(
                 "/usr/bin/orun-sftp-daemon /home/user/sftp.toml "
                 ">/tmp/orun-sftp-daemon.log 2>&1 &"
             )
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
             time.sleep(12)
 
             child.sendline("ls /scheme/sftp/archive")
             child.expect_exact("from-host.txt", timeout=30)
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             child.sendline("cat /scheme/sftp/archive/outside-link")
             child.expect_exact("Permission denied", timeout=30)
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             child.sendline("cat /scheme/sftp/archive/dangling-link")
             child.expect_exact("No such file or directory", timeout=30)
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             child.sendline("cat /scheme/sftp/archive/from-host.txt")
             child.expect_exact("ORUN_FROM_HOST")
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             child.sendline("echo ORUN_FROM_REDOX > /scheme/sftp/archive/from-redox.txt")
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
             child.sendline("cat /scheme/sftp/archive/from-redox.txt")
             child.expect_exact("ORUN_FROM_REDOX")
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             child.sendline(
                 "mv /scheme/sftp/archive/from-redox.txt "
                 "/scheme/sftp/archive/renamed-from-redox.txt"
             )
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
             child.sendline("cat /scheme/sftp/archive/renamed-from-redox.txt")
             child.expect_exact("ORUN_FROM_REDOX")
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             child.sendline("echo DELETE_ME > /scheme/sftp/archive/delete-me.txt")
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
             child.sendline("rm /scheme/sftp/archive/delete-me.txt")
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
             child.sendline("mkdir /scheme/sftp/archive/guest-dir")
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
             child.sendline("rmdir /scheme/sftp/archive/guest-dir")
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             child.sendcontrol("a")
             child.send("x")
