@@ -388,6 +388,11 @@ impl SchemeHandle {
         self.0
     }
 }
+impl SchemeHandle {
+    pub fn from_raw(raw: u64) -> Self {
+        Self(raw)
+    }
+}
 
 /// The object kind returned by remote SFTP metadata.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -618,6 +623,13 @@ impl HandleTable {
         let handle = SchemeHandle(id);
         self.records.insert(handle, record);
         Ok(handle)
+    }
+
+    pub fn get_resource(
+        &self,
+        handle: SchemeHandle,
+    ) -> Result<&OpenResourceRecord, HandleError> {
+        self.records.get(&handle).ok_or(HandleError::Invalid)
     }
 
     pub fn get(&self, handle: SchemeHandle) -> Result<&OpenFileRecord, HandleError> {
