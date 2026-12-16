@@ -33,7 +33,7 @@ new file mode 100644
 diff --git a/config/base.toml b/config/base.toml
 --- a/config/base.toml
 +++ b/config/base.toml
-@@ -86,6 +86,7 @@
+@@ -86,4 +86,5 @@
    "sudo",
    "audio",
    "orbital",
