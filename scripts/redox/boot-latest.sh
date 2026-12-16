@@ -64,7 +64,7 @@ done
 [[ "$CPU_COUNT" =~ ^[1-9][0-9]*$ ]] || die "guest CPU count must be a positive integer"
 [[ "$NETWORK_DEVICE" == e1000 || "$NETWORK_DEVICE" == virtio ]] || die "network device must be e1000 or virtio"
 
-for tool in gh jq git make qemu-system-x86_64 sha256sum unzip find awk base64; do need "$tool"; done
+for tool in gh jq git make qemu-system-x86_64 sha256sum unzip find awk base64 curl stat; do need "$tool"; done
 gh auth status >/dev/null 2>&1 || die "GitHub CLI is not authenticated; run: gh auth login"
 
 mkdir -p "$CACHE_ROOT" "$EVIDENCE_ROOT"
@@ -131,21 +131,47 @@ elif [[ -e "$image" && -z "$cached_run_id" ]]; then
   die "an unmanaged disk image already exists at $image; move it aside before using this launcher"
 fi
 
+download_artifact() {
+  local artifact_id="$1" artifact_name_local="$2" destination="$3" size_bytes="$4"
+  local archive="$CACHE_ROOT/$artifact_name_local.zip"
+  local token
+  token="$(gh auth token --hostname github.com)" || die "could not obtain GitHub CLI authentication token"
+  [[ -n "$token" ]] || die "GitHub CLI returned an empty authentication token"
+  printf 'Downloading %s (%s bytes)...\\n' "$artifact_name_local" "$size_bytes"
+  # GitHub redirects the artifact request to short-lived object storage.
+  # curl strips Authorization on cross-host redirects and displays byte progress.
+  if ! GH_DOWNLOAD_TOKEN="$token" curl --fail --location --show-error --progress-bar \
+      --retry 3 --retry-delay 2 --connect-timeout 20 --max-time 0 \
+      --header "Authorization: Bearer $GH_DOWNLOAD_TOKEN" \
+      --header "Accept: application/vnd.github+json" \
+      "https://api.github.com/repos/$REPO/actions/artifacts/$artifact_id/zip" \
+      --output "$archive"; then
+    rm -f "$archive"
+    die "artifact download failed: $artifact_name_local"
+  fi
+  printf 'Extracting %s...\\n' "$artifact_name_local"
+  unzip -oq "$archive" -d "$destination" || die "could not extract artifact: $artifact_name_local"
+  rm -f "$archive"
+}
+
 if [[ "$download_image" == true ]]; then
   artifact_json="$(gh api "repos/$REPO/actions/runs/$run_id/artifacts")"
-  jq -e --arg name "$artifact_name" '.artifacts[] | select(.name == $name and .expired == false)' <<<"$artifact_json" >/dev/null ||
+  artifact_id="$(jq -er --arg name "$artifact_name" '.artifacts[] | select(.name == $name and .expired == false) | .id' <<<"$artifact_json")" ||
     die "latest successful build has no unexpired image artifact: $artifact_name"
+  artifact_size="$(jq -er --arg name "$artifact_name" '.artifacts[] | select(.name == $name and .expired == false) | .size_in_bytes' <<<"$artifact_json")"
   tmp_image="$CACHE_ROOT/redox-image-download"
   tmp_evidence="$CACHE_ROOT/redox-evidence-download"
   rm -rf "$tmp_image" "$tmp_evidence"
   mkdir -p "$tmp_image" "$tmp_evidence"
-  printf 'Downloading disk image artifact %s...\\n' "$artifact_name"
-  gh run download "$run_id" --repo "$REPO" --name "$artifact_name" --dir "$tmp_image"
+  download_artifact "$artifact_id" "$artifact_name" "$tmp_image" "$artifact_size"
   downloaded_image="$(find "$tmp_image" -type f -name harddrive.img -print -quit)"
   [[ -n "$downloaded_image" && -s "$downloaded_image" ]] || die "downloaded artifact does not contain harddrive.img"
 
   printf 'Downloading build checksum evidence...\\n'
-  if gh run download "$run_id" --repo "$REPO" --name "$evidence_name" --dir "$tmp_evidence" >/dev/null 2>&1; then
+  evidence_id="$(jq -r --arg name "$evidence_name" '[.artifacts[] | select(.name == $name and .expired == false) | .id][0] // empty' <<<"$artifact_json")"
+  if [[ -n "$evidence_id" ]]; then
+    evidence_size="$(jq -r --arg name "$evidence_name" '[.artifacts[] | select(.name == $name and .expired == false) | .size_in_bytes][0] // 0' <<<"$artifact_json")"
+    download_artifact "$evidence_id" "$evidence_name" "$tmp_evidence" "$evidence_size"
     checksum_file="$(find "$tmp_evidence" -type f -name image.sha256 -print -quit)"
     if [[ -n "$checksum_file" ]]; then
       expected_sha="$(awk 'NR==1 {print $1}' "$checksum_file")"
