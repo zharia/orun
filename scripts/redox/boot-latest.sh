@@ -9,7 +9,7 @@ source "$ROOT/config/redox.env"
 
 REPO="${ORUN_GITHUB_REPOSITORY:-zharia/orun}"
 CACHE_ROOT="${ORUN_CACHE_DIR:-$ROOT/.cache}"
-GUEST_ROOT="$CACHE_ROOT/redox"
+GUEST_ROOT="$CACHE_ROOT/redox-runtime"
 BUILD_ROOT="$GUEST_ROOT/build/$REDOX_ARCH/$REDOX_CONFIG"
 EVIDENCE_ROOT="${ORUN_EVIDENCE_DIR:-$ROOT/.orun/evidence}"
 RUN_METADATA="$CACHE_ROOT/latest-redox-build.env"
@@ -64,10 +64,10 @@ done
 for tool in gh jq git make qemu-system-x86_64 sha256sum unzip find awk; do need "$tool"; done
 gh auth status >/dev/null 2>&1 || die "GitHub CLI is not authenticated; run: gh auth login"
 
-mkdir -p "$CACHE_ROOT" "$BUILD_ROOT" "$EVIDENCE_ROOT"
+mkdir -p "$CACHE_ROOT" "$EVIDENCE_ROOT"
 
 printf 'Finding the latest successful Redox image build on main...\n'
-runs_json="$(gh api "repos/$REPO/actions/workflows/build-redox.yml/runs?branch=main&status=success&per_page=30")"
+runs_json="$(gh api "repos/$REPO/actions/workflows/build-redox.yml/runs?branch=main&status=completed&per_page=30")"
 run_json="$(jq -ce '[.workflow_runs[] | select(.conclusion == "success" and .head_branch == "main")] | sort_by(.run_number) | last' <<<"$runs_json")" ||
   die "no successful Build Redox run was found on main"
 run_id="$(jq -r '.id' <<<"$run_json")"
@@ -129,6 +129,21 @@ fi
 
 [[ -s "$image" ]] || die "Redox image is missing or empty: $image"
 actual_sha="$(sha256sum "$image" | awk '{print $1}')"
+if [[ ! -d "$GUEST_ROOT/.git" ]]; then
+  [[ ! -e "$GUEST_ROOT" ]] || [[ -z "$(find "$GUEST_ROOT" -mindepth 1 -maxdepth 1 -print -quit)" ]] ||
+    die "runtime directory exists but is not an empty Redox checkout: $GUEST_ROOT"
+  mkdir -p "$GUEST_ROOT"
+  git -C "$GUEST_ROOT" init
+  git -C "$GUEST_ROOT" remote add origin "$REDOX_SOURCE_URL"
+fi
+origin="$(git -C "$GUEST_ROOT" remote get-url origin)"
+[[ "$origin" == "$REDOX_SOURCE_URL" ]] || die "cached Redox runtime checkout has unexpected origin: $origin"
+git -C "$GUEST_ROOT" fetch --no-tags --depth=1 origin "$REDOX_REVISION"
+git -C "$GUEST_ROOT" checkout --detach -f FETCH_HEAD
+[[ "$(git -C "$GUEST_ROOT" rev-parse HEAD)" == "$REDOX_REVISION" ]] ||
+  die "runtime checkout did not resolve to the pinned Redox revision"
+
+mkdir -p "$BUILD_ROOT"
 printf 'Disk image: %s (%s bytes)\n' "$image" "$(stat -c %s "$image")"
 printf 'SHA-256: %s\n' "$actual_sha"
 
