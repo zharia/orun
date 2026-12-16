@@ -340,3 +340,29 @@ The current Redox libc mirror provides direct evidence that the OS exposes outbo
 - These are source-level findings in the current public mirror. They do not prove that the exact Ọ̀run guest image starts the network stack, has a configured interface/DNS server, or supports the precise Rust standard-library/Tokio APIs required by a selected client.
 
 Transport-selection consequence: do not treat “Redox has TCP” as equivalent to “Tokio + russh works on the target.” The next gate should be a small, isolated target probe that exercises `std::net::TcpStream`, `ToSocketAddrs`, bounded connect/read/write timeouts, and the entropy/crypto dependency selected by the SSH implementation. Only after that probe compiles and runs in a guest should the SSH client be selected. No inbound socket/listener is required by this client-only design.
+
+
+## 18. Candidate SSH/SFTP stack and entropy path
+
+Further source inspection strengthens the Redox platform case:
+
+- relibc's Redox socket backend creates IPv4 stream sockets by opening `/scheme/tcp`, then connects by duplicating the descriptor with the peer address and port.
+- relibc's Redox DNS backend reads `/etc/net/dns`.
+- relibc implements libc `getrandom()` by reading from `/scheme/rand`, with blocking and non-blocking descriptors cached separately. The current getrandom crate's Redox backend calls libc `getrandom()`. This establishes a concrete entropy-provider path in the current source mirrors; it does not prove that the exact guest image has its random scheme running and ready at daemon startup.
+
+The isolated compatibility probe now pins the candidate high-level crates:
+- `russh = 0.66.1`, with default features disabled and the pure-Rust `ring` crypto backend enabled;
+- `russh-sftp = 4.0.0`;
+- `getrandom = 0.4.4`;
+- Tokio with networking, runtime, timer, synchronization and I/O utility features.
+
+The probe deliberately performs no network connection and opens no listener. It compile-checks:
+- `std::net::ToSocketAddrs` and `TcpStream::connect_timeout`;
+- TCP read/write deadlines;
+- Tokio TCP and timer APIs used by Russh;
+- secure random byte acquisition;
+- the Russh client configuration and SFTP raw-session type surfaces.
+
+This is a candidate stack, not an accepted transport decision. The target compile must pass first; then a guest test must prove TCP connectivity, DNS resolution and entropy readiness in the actual Ọ̀run image. Host-key verification must be implemented with an explicit known-host trust store and tests for unknown/changed keys before any real connection is accepted. The scheme daemon will instantiate only the SSH client and SFTP client APIs; no server or listener code is to be integrated.
+
+The first probe workflow run #26 stopped before compilation because the standalone probe had not yet declared its own empty Cargo workspace. The package boundary was corrected. Run #27 is validating the corrected probe against the current branch head; its result is pending.
