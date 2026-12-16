@@ -91,6 +91,8 @@ def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int) -> None
                 "export ORUN_SFTP_ARCHIVE_PASSWORD=" + shlex.quote(password)
             )
             child.expect_exact(PROMPT)
+            child.sendline("export ORUN_SFTP_DEBUG=1")
+            child.expect_exact(PROMPT)
 
             child.sendline(
                 "/usr/bin/orun-sftp-daemon /home/user/sftp.toml "
