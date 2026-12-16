@@ -166,3 +166,37 @@ Basic Testing run #187 completed successfully against
 - all 22 workspace library tests passed.
 
 The fake backend is test infrastructure, not a production SFTP implementation. The core still has no Redox scheme daemon and no SSH transport.
+
+
+## 10. Exact SchemeSync adapter contract and directory enumeration
+
+The tagged redox-scheme 0.12.0 source was inspected directly, rather than relying only on the RedoxFS call sites.
+
+- SchemeSync::scheme_root(&mut self) -> Result<usize> returns the provider's root resource ID. The SFTP provider should use this root to enumerate configured profiles locally; it must not initiate network traffic merely because the scheme root is opened.
+- SchemeSync::openat(&mut self, fd, path, flags, fcntl_flags, ctx) -> Result<OpenResult> receives path-open flags and descriptor flags separately. A successful resource opened by this provider is returned as OpenResult::ThisScheme { number, flags }; returning an unrelated scheme descriptor would be the wrong ownership model.
+- Socket::create() opens /scheme/namespace/scheme-creation-cap and creates the scheme socket. Registration therefore depends on the process having that capability.
+- register_sync_scheme() calls scheme_root(), creates the scheme capability from the socket, obtains the current namespace, and registers the name there. The path /scheme/sftp/... becomes available only in that namespace.
+- read and write receive explicit u64 offsets. The adapter must preserve them rather than emulate a mutable stream cursor.
+- getdents receives an opaque u64 offset. SFTP READDIR is response-sequence based, so the adapter needs a stable per-open directory snapshot and an index/cookie mapping. It must not restart the remote listing for every call.
+- on_close is a notification callback, not a fallible close syscall. Backend close errors can be logged/recorded, but cannot be returned to the process that closed the descriptor.
+
+### Defaults that must be overridden deliberately
+
+The trait's default methods are not uniformly fail-closed. In particular, fsync defaults to Ok(()), which would report success without requesting any remote durability operation. The SFTP adapter must override it and either invoke a supported server extension or return an explicit unsupported/durability error. The default fevent reports an empty event set; this is not a substitute for a real readiness model. Unsupported metadata, mapping, ownership, permission and link operations should likewise be overridden where needed to return deliberate errno values.
+
+### Core implementation slice
+
+crates/orun-sftp-core now provides:
+
+- deterministic lexical enumeration of configured profile names for the scheme root;
+- DirectorySnapshot, an immutable validated listing with stable index cookies and bounded pages;
+- filtering of server-supplied . and .. entries so the adapter can synthesize the local directory entries consistently;
+- rejection of empty names, NUL bytes, slash-containing names and duplicate names;
+- tests for stable pagination, end-of-directory behaviour, invalid cookies, malformed/duplicate names and deterministic profile ordering.
+
+Basic Testing run #194 passed against commit d22696ace716bfb8efb3b179aa8d946f33410a5f:
+- patch hygiene and shell automation passed;
+- cargo fmt --all -- --check passed;
+- cargo test --workspace --lib passed: 27 tests.
+
+This remains host-side contract validation. It does not yet compile a Redox-target daemon, register a scheme in a guest, or perform SSH/SFTP I/O.
