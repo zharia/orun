@@ -178,7 +178,7 @@ def main() -> int:
     run_guest(checkout, image, evidence / "sftp-guest.console.log", args.timeout)
     finished = time.time()
     (evidence / "sftp-guest.env").write_text(
-        "\\n".join(
+        "\n".join(
             [
                 f"redox_revision={os.environ.get('REDOX_REVISION', 'unknown')}",
                 f"image_path={image}",
