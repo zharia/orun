@@ -685,3 +685,231 @@ mod profile_tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod backend_contract_tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    #[derive(Default)]
+    struct FakeRemoteFileSystem {
+        files: HashMap<String, Vec<u8>>,
+        handles: HashMap<BackendHandle, (String, AccessMode)>,
+        next_handle: u64,
+    }
+
+    impl RemoteFileSystem for FakeRemoteFileSystem {
+        fn open(
+            &mut self,
+            path: &str,
+            access: AccessMode,
+            options: OpenOptions,
+        ) -> Result<BackendHandle, BackendError> {
+            let exists = self.files.contains_key(path);
+            if exists && options.create && options.exclusive {
+                return Err(BackendError::AlreadyExists);
+            }
+            if !exists && !options.create {
+                return Err(BackendError::NotFound);
+            }
+            if options.truncate && !access.can_write() {
+                return Err(BackendError::PermissionDenied);
+            }
+            let file = self.files.entry(path.to_owned()).or_default();
+            if options.truncate {
+                file.clear();
+            }
+
+            self.next_handle = self
+                .next_handle
+                .checked_add(1)
+                .ok_or(BackendError::Other)?;
+            let handle = BackendHandle(self.next_handle);
+            self.handles.insert(handle, (path.to_owned(), access));
+            Ok(handle)
+        }
+
+        fn close(&mut self, handle: BackendHandle) -> Result<(), BackendError> {
+            self.handles
+                .remove(&handle)
+                .map(|_| ())
+                .ok_or(BackendError::InvalidHandle)
+        }
+
+        fn read(
+            &mut self,
+            handle: BackendHandle,
+            offset: u64,
+            buffer: &mut [u8],
+        ) -> Result<usize, BackendError> {
+            let (path, access) = self
+                .handles
+                .get(&handle)
+                .ok_or(BackendError::InvalidHandle)?;
+            if !access.can_read() {
+                return Err(BackendError::PermissionDenied);
+            }
+            let file = self.files.get(path).ok_or(BackendError::NotFound)?;
+            let start = usize::try_from(offset).map_err(|_| BackendError::InvalidInput)?;
+            if start >= file.len() {
+                return Ok(0);
+            }
+            let count = buffer.len().min(file.len() - start);
+            buffer[..count].copy_from_slice(&file[start..start + count]);
+            Ok(count)
+        }
+
+        fn write(
+            &mut self,
+            handle: BackendHandle,
+            offset: u64,
+            buffer: &[u8],
+        ) -> Result<usize, BackendError> {
+            let (path, access) = self
+                .handles
+                .get(&handle)
+                .cloned()
+                .ok_or(BackendError::InvalidHandle)?;
+            if !access.can_write() {
+                return Err(BackendError::PermissionDenied);
+            }
+            let start = usize::try_from(offset).map_err(|_| BackendError::InvalidInput)?;
+            let end = start
+                .checked_add(buffer.len())
+                .ok_or(BackendError::InvalidInput)?;
+            let file = self.files.get_mut(&path).ok_or(BackendError::NotFound)?;
+            if end > file.len() {
+                file.resize(end, 0);
+            }
+            file[start..end].copy_from_slice(buffer);
+            Ok(buffer.len())
+        }
+
+        fn metadata(&mut self, path: &str) -> Result<RemoteMetadata, BackendError> {
+            let file = self.files.get(path).ok_or(BackendError::NotFound)?;
+            Ok(RemoteMetadata {
+                kind: RemoteObjectKind::File,
+                size: file.len() as u64,
+                mode: 0o600,
+            })
+        }
+
+        fn read_directory(
+            &mut self,
+            _path: &str,
+        ) -> Result<Vec<RemoteDirectoryEntry>, BackendError> {
+            Err(BackendError::NotDirectory)
+        }
+
+        fn remove_file(&mut self, path: &str) -> Result<(), BackendError> {
+            self.files
+                .remove(path)
+                .map(|_| ())
+                .ok_or(BackendError::NotFound)
+        }
+
+        fn create_directory(&mut self, _path: &str) -> Result<(), BackendError> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn remove_directory(&mut self, _path: &str) -> Result<(), BackendError> {
+            Err(BackendError::Unsupported)
+        }
+
+        fn rename(&mut self, from: &str, to: &str) -> Result<(), BackendError> {
+            if self.files.contains_key(to) {
+                return Err(BackendError::AlreadyExists);
+            }
+            let contents = self.files.remove(from).ok_or(BackendError::NotFound)?;
+            self.files.insert(to.to_owned(), contents);
+            Ok(())
+        }
+
+        fn set_len(&mut self, handle: BackendHandle, len: u64) -> Result<(), BackendError> {
+            let (path, access) = self
+                .handles
+                .get(&handle)
+                .cloned()
+                .ok_or(BackendError::InvalidHandle)?;
+            if !access.can_write() {
+                return Err(BackendError::PermissionDenied);
+            }
+            let len = usize::try_from(len).map_err(|_| BackendError::InvalidInput)?;
+            self.files
+                .get_mut(&path)
+                .ok_or(BackendError::NotFound)?
+                .resize(len, 0);
+            Ok(())
+        }
+
+        fn sync(&mut self, handle: BackendHandle) -> Result<(), BackendError> {
+            self.handles
+                .contains_key(&handle)
+                .then_some(())
+                .ok_or(BackendError::InvalidHandle)
+        }
+    }
+
+    #[test]
+    fn backend_supports_offset_reads_and_writes() {
+        let mut backend = FakeRemoteFileSystem::default();
+        let handle = backend
+            .open(
+                "/remote/file",
+                AccessMode::ReadWrite,
+                OpenOptions {
+                    create: true,
+                    ..OpenOptions::default()
+                },
+            )
+            .unwrap();
+
+        assert_eq!(backend.write(handle, 2, b"x").unwrap(), 1);
+        let mut buffer = [0xff; 3];
+        assert_eq!(backend.read(handle, 0, &mut buffer).unwrap(), 3);
+        assert_eq!(buffer, [0, 0, b'x']);
+        assert_eq!(backend.metadata("/remote/file").unwrap().size, 3);
+    }
+
+    #[test]
+    fn backend_enforces_open_access_and_handle_lifecycle() {
+        let mut backend = FakeRemoteFileSystem::default();
+        backend.files.insert("/remote/read-only".into(), b"data".to_vec());
+        let handle = backend
+            .open(
+                "/remote/read-only",
+                AccessMode::ReadOnly,
+                OpenOptions::default(),
+            )
+            .unwrap();
+
+        assert_eq!(
+            backend.write(handle, 0, b"x"),
+            Err(BackendError::PermissionDenied)
+        );
+        assert_eq!(backend.close(handle), Ok(()));
+        assert_eq!(
+            backend.read(handle, 0, &mut [0; 1]),
+            Err(BackendError::InvalidHandle)
+        );
+    }
+
+    #[test]
+    fn backend_rejects_exclusive_create_for_existing_file() {
+        let mut backend = FakeRemoteFileSystem::default();
+        backend.files.insert("/remote/existing".into(), Vec::new());
+        assert_eq!(
+            backend.open(
+                "/remote/existing",
+                AccessMode::ReadWrite,
+                OpenOptions {
+                    create: true,
+                    exclusive: true,
+                    ..OpenOptions::default()
+                }
+            ),
+            Err(BackendError::AlreadyExists)
+        );
+    }
+}
