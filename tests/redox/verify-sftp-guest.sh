@@ -12,7 +12,16 @@ mkdir -p "$tmp_root"
 checkout="$tmp_root/redox"
 image_dir="$tmp_root/image"
 evidence="$tmp_root/evidence"
-mkdir -p "$image_dir" "$evidence"
+mkdir -p "$image_dir" "$evidence" .orun/evidence
+copy_evidence() {
+  if [[ -d "$evidence" ]]; then
+    cp -a "$evidence/." .orun/evidence/ 2>/dev/null || true
+  fi
+  if [[ -f /tmp/orun-ws10-guest-sshd.log ]]; then
+    sudo cp /tmp/orun-ws10-guest-sshd.log .orun/evidence/sshd.log 2>/dev/null || true
+  fi
+}
+trap copy_evidence EXIT
 
 git clone --filter=blob:none --no-checkout "$REDOX_SOURCE_URL" "$checkout"
 git -C "$checkout" fetch --no-tags --depth 1 origin "$REDOX_REVISION"
