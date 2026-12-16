@@ -103,7 +103,11 @@ def main() -> int:
     if not image.is_file() or image.stat().st_size == 0:
         raise SystemExit(f"Redox disk image is missing or empty: {image}")
 
-    digest = hashlib.sha256(image.read_bytes()).hexdigest()
+    digest_hash = hashlib.sha256()
+    with image.open("rb") as image_stream:
+        for chunk in iter(lambda: image_stream.read(1024 * 1024), b""):
+            digest_hash.update(chunk)
+    digest = digest_hash.hexdigest()
     qemu_version = subprocess.check_output(
         ["qemu-system-x86_64", "--version"], text=True
     ).splitlines()[0]
