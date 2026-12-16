@@ -65,6 +65,10 @@ grep -q 'restore-keys:' .github/workflows/build-redox.yml
 grep -q "patches/redox/\\*.patch" .github/workflows/build-redox.yml
 grep -q 'upload-artifact@v4' .github/workflows/build-redox.yml
 grep -q 'redox-x86_64-desktop-' .github/workflows/build-redox.yml
+grep -q '^  workflow_dispatch:' .github/workflows/ws10-redox-guest-integration.yml
+grep -q 'actions/download-artifact@v4' .github/workflows/ws10-redox-guest-integration.yml
+grep -q 'update-sftp-image.sh' .github/workflows/ws10-redox-guest-integration.yml
+grep -q 'verify-sftp-guest.py' .github/workflows/ws10-redox-guest-integration.yml
 
 if grep -REn 'make (pull|clean|distclean)|podman_bootstrap\.sh|git pull' scripts/redox; then
   echo "Unsafe or non-pinned upstream operation found in Redox automation." >&2
