@@ -1,0 +1,28 @@
+name: WS-10 Redox adapter API check
+
+on:
+  push:
+    branches:
+      - workstream/ws-10-redox-sftp
+    paths:
+      - "crates/orun-sftp-core/**"
+      - "crates/orun-sftp-redox/**"
+      - ".github/workflows/ws10-redox-adapter.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  redox-adapter:
+    name: Compile against redox-scheme 0.12.0
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install nightly Rust
+        uses: dtolnay/rust-toolchain@nightly
+
+      - name: Check native adapter API integration
+        run: cargo check --manifest-path crates/orun-sftp-redox/Cargo.toml --all-targets
