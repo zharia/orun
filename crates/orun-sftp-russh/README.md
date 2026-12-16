@@ -11,4 +11,4 @@ Security and scope:
 - fsync returns Unsupported unless the server advertises fsync@openssh.com v1; no false-success fallback;
 - each profile owns a single-thread Tokio runtime and all requests have bounded timeouts.
 
-This is an initial backend implementation. It has not yet been validated against a live OpenSSH server or in a booted Redox guest. The target compile probe checks the dependency stack; it does not substitute for interoperability testing.
+This backend passes a live chrooted OpenSSH host integration suite covering file and directory operations, host-key rejection, invalid-password rejection, and remote-root/symlink confinement. The complete backend and daemon dependency graph also cross-compiles for x86_64-unknown-redox. A live SFTP connection from a booted Redox guest remains the outstanding interoperability gate.
