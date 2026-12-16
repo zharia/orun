@@ -108,3 +108,29 @@ A dependency-free Rust workspace has now been introduced with `crates/orun-sftp-
 This is deliberately only the transport-independent path core. It does not yet register a Redox scheme, connect to SSH, implement SFTP file operations, or claim symlink confinement. The latter cannot be guaranteed by lexical normalization alone: the eventual SFTP backend must enforce the remote-root policy when resolving remote symlinks.
 
 A push triggered Basic Testing run `49710806299` (run #176) for this branch. Its result has not yet been returned, so the new crate is not yet reported as tested.
+
+
+## 7. Scheme adapter operation mapping
+
+The 0.12.0 `SchemeSync` contract has now been inspected against the RedoxFS implementation. The first adapter milestone should implement only operations that map cleanly to SFTP:
+
+| Redox scheme operation | SFTP/backend operation | Notes |
+|---|---|---|
+| `scheme_root` | local root resource | Enumerates configured profiles; does not contact a server |
+| `openat` | profile resolution + `open` / `opendir` | Reject unknown profiles and unsupported flags |
+| `read` / `write` | `READ` / `WRITE` | Preserve explicit offsets; check handle access mode |
+| `fsize` / `fstat` | `stat` / handle metadata | SFTP metadata is not a full POSIX stat record |
+| `getdents` | `READDIR` | Directory cursor and cookie semantics need an adapter-owned stable snapshot |
+| `unlinkat` | `REMOVE` or `RMDIR` | Distinguish file and directory |
+| `frenameat` | `RENAME` | Respect server extension support and no-overwrite semantics |
+| `ftruncate` | `FSETSTAT` size | Requires writable handle and server support |
+| `fsync` | SFTP extension if available | Otherwise report the documented durability limitation; do not claim remote disk flush |
+| `on_close` | close remote handle | Best-effort cleanup after local descriptor close |
+
+Memory mapping, hard links, ownership changes, device nodes, and full POSIX permission semantics are not part of the initial SFTP contract. Unsupported operations should return a deliberate errno rather than simulate success.
+
+The current code now contains the transport-independent pieces required before that adapter: `ProfileTable` routes a validated first path component to a configured `RemoteRoot`; `ResolvedRemotePath` carries both profile identity and the absolute remote path; `RemoteFileSystem` defines the backend boundary; `HandleTable` allocates monotonic scheme resource IDs and rejects stale/closed IDs. These are contracts only; no network backend or `SchemeSync` implementation exists yet.
+
+### CI status
+
+Basic Testing run #176 remains reported as in progress without a fresh update from GitHub. Run #178 was cancelled when a subsequent push superseded its commit. The latest profile-routing and handle-table commits have not yet produced a completed CI result. Therefore the Rust changes remain **unverified by CI**; do not treat the tests as passing until a run against the current branch head completes.
