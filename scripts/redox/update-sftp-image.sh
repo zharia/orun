@@ -1,100 +1,84 @@
 #!/usr/bin/env bash
-# Incrementally install the Ọ̀run SFTP package into an existing Redox image.
-# This intentionally does not run make all or rebuild the kernel/base image.
+# Stage the latest CI-built Redox SFTP package repository and serve it to a running guest.
 set -Eeuo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 
-validate_pin
-need bash
-need cp
-need date
-need make
-need pgrep
-need sha256sum
-need stat
+PORT="${ORUN_SFTP_REPO_PORT:-8765}"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/orun-sftp-repo"
+PID_FILE="$STATE_DIR/http.pid"
+LOG_FILE="$STATE_DIR/http.log"
+REPO_DIR="$ORUN_CACHE_DIR/redox-sftp-repo"
+ARTIFACT_PREFIX="orun-sftp-package-repo-"
 
-bash "$(dirname -- "${BASH_SOURCE[0]}")/prepare.sh"
-validate_checkout
-
-image="$REDOX_CHECKOUT/build/$REDOX_ARCH/$REDOX_CONFIG/harddrive.img"
-if [[ ! -s "$image" ]]; then
-  # boot-latest.sh keeps the user's persistent downloaded guest disk here.
-  # Link it into the pinned Redox checkout so upstream's mount/push targets
-  # operate on that same image without making another multi-gigabyte copy.
-  runtime_image="$ORUN_CACHE_DIR/redox-runtime/build/$REDOX_ARCH/$REDOX_CONFIG/harddrive.img"
-  if [[ -s "$runtime_image" ]]; then
-    mkdir -p "$(dirname "$image")"
-    ln -s "$runtime_image" "$image"
-    printf 'Using the existing boot-latest guest image: %s\n' "$runtime_image"
+stop_server() {
+  if [[ -s "$PID_FILE" ]]; then
+    pid="$(cat "$PID_FILE")"
+    if kill -0 "$pid" 2>/dev/null; then
+      kill "$pid"
+      for _ in $(seq 1 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.25; done
+    fi
+    rm -f "$PID_FILE"
   fi
-fi
-[[ -s "$image" ]] || die "reusable Redox disk image is missing. Run scripts/redox/boot-latest.sh --download-only first, or place harddrive.img at $image"
-
-if pgrep -af '[q]emu-system[^ ]*.*harddrive\.img' >/dev/null; then
-  die "a QEMU process appears to be using a Redox harddrive image; shut down the guest before updating it"
-fi
-
-stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-evidence="$ORUN_EVIDENCE_DIR/$stamp"
-mkdir -p "$evidence"
-backup="$evidence/harddrive.before.img"
-cp --reflink=auto --sparse=always -- "$image" "$backup"
-before_sha="$(sha256sum "$backup" | awk '{print $1}')"
-printf '%s  %s\n' "$before_sha" "$image" > "$evidence/image-before.sha256"
-
-updated=false
-rollback() {
-  status=$?
-  if [[ "$status" -ne 0 && "$updated" != true && -s "$backup" ]]; then
-    printf 'Incremental image update failed; restoring the original disk image.\n' >&2
-    cp --reflink=auto --sparse=always -- "$backup" "$image"
-  fi
+  printf 'Stopped Ọ̀run SFTP package repository server.\n'
 }
-trap rollback EXIT
 
-printf 'Updating existing Redox image in place.\n'
-printf 'Redox source: %s\n' "$REDOX_REVISION"
-printf 'Image: %s (%s bytes)\n' "$image" "$(stat -c %s "$image")"
-printf 'Backup: %s\n' "$backup"
+if [[ "${1:-}" == "--stop" ]]; then stop_server; exit 0; fi
+[[ $# -eq 0 ]] || die "usage: $0 [--stop]"
+need gh
+need python3
+need sha256sum
+need find
+need tar
+need date
 
+if [[ -s "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
+  die "repository server is already running (PID $(cat "$PID_FILE")); use --stop first"
+fi
+mkdir -p "$STATE_DIR" "$ORUN_CACHE_DIR"
+rm -rf "$REPO_DIR"
+mkdir -p "$REPO_DIR"
+
+workflow="ws10-redox-guest-integration.yml"
+run_id="$(gh run list --repo "$(git -C "$ORUN_ROOT" remote get-url origin | sed -E 's#.*github.com[:/]([^/]+/[^/.]+)(\.git)?$#\1#')" --workflow "$workflow" --branch workstream/ws-10-redox-sftp --status success --limit 20 --json databaseId --jq '.[0].databaseId')"
+[[ -n "$run_id" && "$run_id" != null ]] || die "no successful package repository workflow run found"
+repo_full="$(git -C "$ORUN_ROOT" remote get-url origin | sed -E 's#.*github.com[:/]([^/]+/[^/.]+)(\.git)?$#\1#')"
+artifact_name="${ARTIFACT_PREFIX}${run_id}"
+work_dir="$(mktemp -d)"
+trap 'rm -rf "$work_dir"' EXIT
+gh run download "$run_id" --repo "$repo_full" --name "$artifact_name" --dir "$work_dir"
+
+# Artifact is expected to contain the repository root directly.
+if [[ -d "$work_dir/repo" ]]; then cp -a "$work_dir/repo/." "$REPO_DIR/"; else cp -a "$work_dir/." "$REPO_DIR/"; fi
+[[ -s "$REPO_DIR/id_ed25519.pub.toml" ]] || die "artifact is missing repository signing public key"
+arch_dir="$REPO_DIR/$REDOX_ARCH-unknown-redox"
+[[ -s "$arch_dir/repo.toml" ]] || die "artifact is missing architecture repository index"
+python3 - "$arch_dir" <<'PY'
+import pathlib, sys, tomllib
+root = pathlib.Path(sys.argv[1])
+index = tomllib.loads((root / 'repo.toml').read_text())
+packages = index.get('packages', {})
+if not packages:
+    raise SystemExit('repository index contains no packages')
+missing = [str(root / f'{name}{suffix}') for name in packages for suffix in ('.toml', '.pkgar') if not (root / f'{name}{suffix}').is_file() or (root / f'{name}{suffix}').stat().st_size == 0]
+if missing:
+    raise SystemExit('incomplete repository:\n' + '\n'.join(missing))
+print(f'Validated {len(packages)} indexed packages')
+PY
 (
-  cd "$REDOX_CHECKOUT"
-  # rp.<recipe> rebuilds only the named cookbook package (and its declared
-  # dependencies), then mounts the existing image and pushes that package.
-  # PODMAN_BUILD=0 keeps the FUSE mount on the host; no full OS image target
-  # (make all) is invoked.
-  make "rp.orun-sftp-daemon" \
-    "ARCH=$REDOX_ARCH" \
-    "CONFIG_NAME=$REDOX_CONFIG" \
-    PODMAN_BUILD=0 \
-    ALLOW_FSTOOLS=1 \
-    "PREFIX_BINARY=$REDOX_PREFIX_BINARY" \
-    "PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER" \
-    "REPO_BINARY=$REDOX_REPO_BINARY" \
-    "USE_SELINUX=$REDOX_USE_SELINUX"
+  cd "$REPO_DIR"
+  find . -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
 )
-
-[[ -s "$image" ]] || die "make push removed or emptied the Redox disk image"
-after_sha="$(sha256sum "$image" | awk '{print $1}')"
-[[ "$after_sha" != "$before_sha" ]] || die "make push completed without changing the disk image"
-
-printf 'Booting the updated image and checking the SFTP package.\n'
-bash "$(dirname -- "${BASH_SOURCE[0]}")/verify-boot.sh"
-
-updated=true
-{
-  printf 'redox_revision=%s\n' "$REDOX_REVISION"
-  printf 'redox_arch=%s\n' "$REDOX_ARCH"
-  printf 'redox_config=%s\n' "$REDOX_CONFIG"
-  printf 'image_path=%s\n' "$image"
-  printf 'image_size_bytes=%s\n' "$(stat -c %s "$image")"
-  printf 'image_before_sha256=%s\n' "$before_sha"
-  printf 'image_after_sha256=%s\n' "$after_sha"
-  printf 'update_method=make rp.orun-sftp-daemon (targeted cookbook rebuild and image push)'
-  printf 'kernel_rebuild=not_requested\n'
-  printf 'guest_package_presence=passed\n'
-  printf 'result=passed\n'
-} > "$evidence/run.env"
-rm -f "$backup"
-trap - EXIT
-printf 'Incremental Redox SFTP image update passed; evidence: %s\n' "$evidence"
+python3 -m http.server "$PORT" --bind 0.0.0.0 --directory "$REPO_DIR" >"$LOG_FILE" 2>&1 &
+echo $! > "$PID_FILE"
+sleep 1
+kill -0 "$(cat "$PID_FILE")" || die "HTTP server failed to start; inspect $LOG_FILE"
+printf '\nPackage repository staged from workflow run %s.\n' "$run_id"
+printf 'HTTP endpoint for the Redox guest: http://10.0.2.2:%s\n' "$PORT"
+printf '\nRun these commands inside the already-booted Redox guest:\n'
+printf 'mkdir -p /etc/pkg.d\n'
+printf "printf 'http://10.0.2.2:%s\\n' > /etc/pkg.d/50_orun\n" "$PORT"
+printf 'pkg test\n'
+printf 'pkg info orun-sftp-daemon\n'
+printf 'pkg install orun-sftp-daemon\n'
+printf '\nStop the host server with: bash scripts/redox/update-sftp-image.sh --stop\n'
+printf 'Server log: %s\n' "$LOG_FILE"
