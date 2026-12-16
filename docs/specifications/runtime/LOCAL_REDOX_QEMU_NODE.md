@@ -75,8 +75,10 @@ The guest is self-contained with respect to its operating-system disk and does n
 ORUN_QEMU_MEMORY_MIB=4096 bash scripts/redox/boot-latest.sh
 ORUN_QEMU_CPUS=2 bash scripts/redox/boot-latest.sh
 ORUN_QEMU_NETWORK_DEVICE=virtio bash scripts/redox/boot-latest.sh
-ORUN_QEMU_FIRMWARE=/path/to/OVMF_CODE.fd bash scripts/redox/boot-latest.sh
+ORUN_QEMU_FIRMWARE=/path/to/OVMF_CODE.fd ORUN_QEMU_VARS=/path/to/OVMF_VARS.fd bash scripts/redox/boot-latest.sh
 ```
+
+OVMF is loaded as read-only code plus a writable per-guest variable store (QEMU pflash), not via `-bios`. The launcher discovers matching `OVMF_CODE` and `OVMF_VARS` files in common Arch paths. Set both overrides when your distribution uses another location. The writable copy is retained beside the guest disk so UEFI variables persist across restarts.
 
 Memory is constrained to at least 2048 MiB. The default is exactly 2048 MiB.
 
