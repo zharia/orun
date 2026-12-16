@@ -433,14 +433,10 @@ impl SchemeSync for SftpScheme {
         if !record.access.can_write() {
             return Err(Error::new(EACCES));
         }
-        let resolved = self.resolved(&SchemePath::from_parts(
-            record.profile.clone(),
-            record.path.clone(),
-        ))?;
         let backend = self.backends.get_mut(&record.profile).ok_or(Error::new(ENOENT))?;
         let write_offset = if record.append {
             backend
-                .metadata(&resolved.remote_path)
+                .metadata_handle(record.backend_handle)
                 .map_err(map_backend_error)?
                 .size
         } else {
@@ -1034,6 +1030,19 @@ mod tests {
                 .unwrap(),
         );
 
+        scheme
+            .frenameat(
+                0,
+                "archive/sub/file.txt",
+                0,
+                "archive/sub/renamed-append.txt",
+                0,
+                &ctx,
+            )
+            .unwrap();
+
+        // Append must obtain EOF from the still-open remote handle, not the
+        // pathname captured at open time (which no longer exists after rename).
         assert_eq!(scheme.write(file, b"!", 0, 0, &ctx).unwrap(), 1);
         scheme.fsync(file, &ctx).unwrap();
 
