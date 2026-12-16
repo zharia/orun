@@ -114,18 +114,18 @@ fi
 download_image=true
 if [[ -s "$image" && -n "$cached_run_id" ]]; then
   if [[ "$cached_run_id" == "$run_id" ]]; then
-    printf 'The latest build image is already downloaded.\\n'
+    printf 'The latest build image is already downloaded.\n'
     download_image=false
   elif [[ "$update_image" != true ]]; then
-    printf 'A newer build is available, but preserving the existing persistent guest disk from run %s.\\n' "$cached_run_id"
-    printf 'Use --update-image to archive that disk and install the latest image.\\n'
+    printf 'A newer build is available, but preserving the existing persistent guest disk from run %s.\n' "$cached_run_id"
+    printf 'Use --update-image to archive that disk and install the latest image.\n'
     download_image=false
   else
     archive="$CACHE_ROOT/redox-images/$cached_run_id"
     mkdir -p "$archive"
     cp -n "$image" "$archive/harddrive.img" || die "could not archive previous guest disk"
     cp -f "$RUN_METADATA" "$archive/build.env"
-    printf 'Previous guest disk archived at %s\\n' "$archive"
+    printf 'Previous guest disk archived at %s\n' "$archive"
   fi
 elif [[ -e "$image" && -z "$cached_run_id" ]]; then
   die "an unmanaged disk image already exists at $image; move it aside before using this launcher"
@@ -137,19 +137,22 @@ download_artifact() {
   local token
   token="$(gh auth token --hostname github.com)" || die "could not obtain GitHub CLI authentication token"
   [[ -n "$token" ]] || die "GitHub CLI returned an empty authentication token"
-  printf 'Downloading %s (%s bytes)...\\n' "$artifact_name_local" "$size_bytes"
+  printf 'Downloading %s (%s bytes)...\n' "$artifact_name_local" "$size_bytes"
   # GitHub redirects the artifact request to short-lived object storage.
   # curl strips Authorization on cross-host redirects and displays byte progress.
-  if ! GH_DOWNLOAD_TOKEN="$token" curl --fail --location --show-error --progress-bar \
+  export GH_DOWNLOAD_TOKEN="$token"
+  if ! curl --fail --location --show-error --progress-bar \
       --retry 3 --retry-delay 2 --connect-timeout 20 --max-time 0 \
       --header "Authorization: Bearer $GH_DOWNLOAD_TOKEN" \
       --header "Accept: application/vnd.github+json" \
       "https://api.github.com/repos/$REPO/actions/artifacts/$artifact_id/zip" \
       --output "$archive"; then
     rm -f "$archive"
+    unset GH_DOWNLOAD_TOKEN
     die "artifact download failed: $artifact_name_local"
   fi
-  printf 'Extracting %s...\\n' "$artifact_name_local"
+  unset GH_DOWNLOAD_TOKEN
+  printf 'Extracting %s...\n' "$artifact_name_local"
   unzip -oq "$archive" -d "$destination" || die "could not extract artifact: $artifact_name_local"
   rm -f "$archive"
 }
@@ -167,7 +170,7 @@ if [[ "$download_image" == true ]]; then
   downloaded_image="$(find "$tmp_image" -type f -name harddrive.img -print -quit)"
   [[ -n "$downloaded_image" && -s "$downloaded_image" ]] || die "downloaded artifact does not contain harddrive.img"
 
-  printf 'Downloading build checksum evidence...\\n'
+  printf 'Downloading build checksum evidence...\n'
   evidence_id="$(jq -r --arg name "$evidence_name" '[.artifacts[] | select(.name == $name and .expired == false) | .id][0] // empty' <<<"$artifact_json")"
   if [[ -n "$evidence_id" ]]; then
     evidence_size="$(jq -r --arg name "$evidence_name" '[.artifacts[] | select(.name == $name and .expired == false) | .size_in_bytes][0] // 0' <<<"$artifact_json")"
@@ -178,12 +181,12 @@ if [[ "$download_image" == true ]]; then
       downloaded_sha="$(sha256sum "$downloaded_image" | awk '{print $1}')"
       [[ "$expected_sha" =~ ^[0-9a-f]{64}$ ]] || die "build evidence contains an invalid SHA-256"
       [[ "$downloaded_sha" == "$expected_sha" ]] || die "downloaded disk image SHA-256 does not match build evidence"
-      printf 'Image SHA-256 verified: %s\\n' "$downloaded_sha"
+      printf 'Image SHA-256 verified: %s\n' "$downloaded_sha"
     else
-      printf 'warning: no image.sha256 in build evidence; relying on GitHub artifact transport integrity.\\n' >&2
+      printf 'warning: no image.sha256 in build evidence; relying on GitHub artifact transport integrity.\n' >&2
     fi
   else
-    printf 'warning: build-evidence artifact unavailable; relying on GitHub artifact transport integrity.\\n' >&2
+    printf 'warning: build-evidence artifact unavailable; relying on GitHub artifact transport integrity.\n' >&2
   fi
 
   install -m 0644 "$downloaded_image" "$image.new"
