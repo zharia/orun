@@ -84,7 +84,7 @@ Memory is constrained to at least 2048 MiB. The default is exactly 2048 MiB.
 
 ## Limitations
 
-- A successful image build is not proof that Redox reaches a usable desktop or has working internet connectivity. The guest's actual state remains subject to the QEMU boot-verification gate.
+- Local Redox userspace operation and persistence across a QEMU restart have been confirmed by the operator. This does not yet establish guest internet connectivity, a reproducible evidence bundle, or independent clean-host reproduction.
 - QEMU user-mode networking provides NAT; it is not a bridged LAN node.
 - The current launcher does not install Redox updates, create snapshots, migrate guest data between image versions, or configure inbound port forwarding.
 - The first launch requires internet access only to retrieve the GitHub Actions artifact. It does not clone Redox sources or run a build. Packet capture is disabled by default; set `ORUN_QEMU_PACKET_CAPTURE=1` to write `.cache/redox-runtime/build/x86_64/desktop/network.pcap` for network diagnostics.
