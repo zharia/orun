@@ -7,13 +7,13 @@ diff --git a/mk/fstools.mk b/mk/fstools.mk
  	mkdir -p $@.partial
 +	# Keep Cargo from discovering the unrelated Ọ̀run workspace above the
 +	# extracted Redox source tree when installing standalone host tools.
-+	printf '[workspace]\\n' > $@.partial/Cargo.toml
++	printf '[workspace]\n' > $@.partial/Cargo.toml
  	ln -s ../../recipes $@.partial/recipes
  	$(MAKE) fstools_fetch PODMAN_BUILD=$(GOING_TO_PODMAN_AGAIN)
  
 @@ -24,6 +27,7 @@
- 		export CARGO_TARGET_DIR=../$@-target && \\
- 		$(HOST_CARGO) install --root . --path recipes/core/installer/source --locked $(INSTALLER_FEATURES) && \\
+ 		export CARGO_TARGET_DIR=../$@-target && \
+ 		$(HOST_CARGO) install --root . --path recipes/core/installer/source --locked $(INSTALLER_FEATURES) && \
  		$(HOST_CARGO) install --root . --path recipes/core/redoxfs/source --locked $(REDOXFS_FEATURES)
 +	rm -f $@.partial/Cargo.toml
  
