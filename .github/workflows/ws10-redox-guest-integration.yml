@@ -102,7 +102,9 @@ jobs:
             artifacts="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/runs/$run_id/artifacts")" || continue
             artifact_name="redox-x86_64-desktop-$run_id"
             artifact_id="$(jq -r --arg name "$artifact_name" '[.artifacts[] | select(.name == $name and .expired == false) | .id][0] // empty' <<<"$artifacts")"
-            [[ -n "$artifact_id" ]] || continue
+            evidence_name="redox-build-evidence-$run_id"
+            evidence_id="$(jq -r --arg name "$evidence_name" '[.artifacts[] | select(.name == $name and .expired == false) | .id][0] // empty' <<<"$artifacts")"
+            [[ -n "$artifact_id" && -n "$evidence_id" ]] || continue
             selected="$run_id"
             break
           done <<<"$candidates"
@@ -128,9 +130,9 @@ jobs:
       - name: Download and verify the base image checksum evidence
         uses: actions/download-artifact@v4
         with:
-          name: \${{ steps.base.outputs.evidence_name }}
+          name: ${{ steps.base.outputs.evidence_name }}
           repository: \${{ github.repository }}
-          run-id: \${{ steps.base.outputs.run_id }}
+          run-id: ${{ steps.base.outputs.run_id }}
           github-token: \${{ secrets.GITHUB_TOKEN }}
           path: .cache/redox-base-evidence
 
@@ -228,6 +230,16 @@ jobs:
             --checkout .cache/redox \
             --image .cache/redox/build/x86_64/desktop/harddrive.img \
             --evidence .orun/evidence/ws10-guest
+
+      - name: Preserve OpenSSH server diagnostics
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p .orun/evidence/ws10-guest
+          if [[ -f /tmp/orun-ws10-sshd.log ]]; then
+            sudo cp /tmp/orun-ws10-sshd.log .orun/evidence/ws10-guest/sshd.log
+            sudo chown "$(id -u):$(id -g)" .orun/evidence/ws10-guest/sshd.log
+          fi
 
       - name: Upload guest integration evidence
         if: always()
