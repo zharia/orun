@@ -313,3 +313,18 @@ Dedicated workflow #19 passed against commit `54f69d093bff0e1a004b0a26a322ed838e
 - `x86_64-unknown-redox` cross-compilation passed.
 
 Basic Testing #239 passed patch hygiene, shell automation, formatting and all 31 core library tests.
+
+
+## 16. Open-file metadata must use SFTP handle identity
+
+A semantic audit found that the adapter's fstat and file fsize path was querying metadata by the pathname retained at open time. That is incorrect after a successful rename: an open SFTP handle identifies the opened object, while its former pathname no longer resolves. It also creates a race between pathname metadata lookup and operations on the open handle.
+
+The backend contract now distinguishes:
+- metadata(path): path-based STAT/LSTAT-style lookup, used for path resolution and directory resources;
+- metadata_handle(handle): handle-based FSTAT-style lookup, used for open file fstat and fsize.
+
+The adapter's metadata_for_resource now uses the backend handle for files and retains path metadata for directories. Both deterministic fake backends implement the new operation. Their rename fixtures update the path associated with existing handles, modelling the continued identity of an open file across rename.
+
+A regression was added to the adapter's rename/stat test: open a file, rename it through the scheme, then verify fsize and fstat still succeed on the original open descriptor before unlinking the renamed path. This test is specifically intended to catch a regression to pathname-based metadata.
+
+Validation for this change is pending on the latest branch head. The previous green adapter run #19 and Basic Testing #240 predate this change; they do not validate it.
