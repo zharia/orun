@@ -1,0 +1,31 @@
+diff --git a/config/desktop.toml b/config/desktop.toml
+--- a/config/desktop.toml
++++ b/config/desktop.toml
+@@ -17,4 +17,5 @@
+ pop-icon-theme = {}
+ shared-mime-info = {}
+ # orbterm from desktop-minimal should be ignored
+ orbterm = "ignore"
++orun-sftp-daemon = {}
+diff --git a/recipes/core/orun-sftp-daemon/recipe.toml b/recipes/core/orun-sftp-daemon/recipe.toml
+new file mode 100644
+--- /dev/null
++++ b/recipes/core/orun-sftp-daemon/recipe.toml
+@@ -0,0 +1,18 @@
++[package]
++description = "Outbound SFTP filesystem scheme client for Redox OS"
++
++[source]
++git = "https://github.com/zharia/orun.git"
++rev = "b17b84afe3ba63e646c1ae6ee3b445fb825eccb2"
++shallow_clone = true
++
++[build]
++template = "custom"
++script = """
++DYNAMIC_INIT
++COOKBOOK_CARGO_PATH=crates/orun-sftp-daemon
++COOKBOOK_CARGO_FLAGS+=(--release)
++cookbook_cargo
++install -Dm644 "${COOKBOOK_SOURCE}/config/orun-sftp.example.toml" "${COOKBOOK_STAGE}/etc/orun/sftp.toml.example"
++"""
