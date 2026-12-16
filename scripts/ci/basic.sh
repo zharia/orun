@@ -35,10 +35,10 @@ grep -q 'actions/cache/save@v4' .github/workflows/build-redox.yml
 grep -q 'checkout --detach "$REDOX_REVISION"' scripts/redox/prepare.sh
 grep -q 'Rootless' scripts/redox/prepare.sh
 grep -q 'script -qefc' scripts/redox/run.sh
-grep -q 'persistence-across' .github/workflows/redox-boot-verification.yml
+grep -q 'persistent guest state' .github/workflows/redox-boot-verification.yml
 grep -q 'workflow_run:' .github/workflows/redox-boot-verification.yml
 grep -q 'actions/download-artifact@v4' .github/workflows/redox-boot-verification.yml
-grep -q 'persistence-across' scripts/redox/verify-boot.py || grep -q 'PROBE_PATH' scripts/redox/verify-boot.py
+grep -q 'persistence_across_qemu_restart' scripts/redox/verify-boot.py
 
 # The expensive image build is manual; keep its entrypoint and artifacts coupled.
 grep -q 'workflow_dispatch:' .github/workflows/build-redox.yml
