@@ -348,7 +348,7 @@ impl DirectorySnapshot {
                 || entry.name == "."
                 || entry.name == ".."
                 || entry.name.contains('/')
-                || entry.name.contains('\\0')
+                || entry.name.contains('\0')
             {
                 return Err(BackendError::InvalidInput);
             }
@@ -814,7 +814,7 @@ mod directory_snapshot_tests {
             vec![entry("." )],
             vec![entry("..")],
             vec![entry("nested/name")],
-            vec![entry("nul\\0name")],
+            vec![entry("nul\0name")],
             vec![entry("duplicate"), entry("duplicate")],
         ] {
             assert_eq!(
