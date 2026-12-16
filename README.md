@@ -22,6 +22,19 @@ The project is not simply another virtual-machine manager, cloud desktop or cont
 
 The first golden path is a usable Redox OS instance running under QEMU on x86-64. Success means reaching functioning Redox userspace, accessing a console or terminal, executing guest commands and demonstrating basic filesystem operation. A build artefact, QEMU process or early boot message is not enough. Ọ̀run machine identity, persistent-state ownership, recovery and host migration are subsequent capabilities, each with its own acceptance gate.
 
+## Run the latest Redox image locally
+
+On CachyOS/Arch Linux x86-64, install `github-cli`, `jq`, `git`, `make`, `qemu-desktop` and `edk2-ovmf`, authenticate with `gh auth login`, then run:
+
+```sh
+bash scripts/redox/boot-latest.sh --download-only
+bash scripts/redox/boot-latest.sh
+```
+
+The launcher uses 2 GiB RAM, four virtual CPUs, UEFI, a graphical VGA display and E1000 networking through QEMU user-mode NAT. The guest disk is persistent; newer builds do not silently replace it. Use `--update-image` to archive the existing disk and explicitly install a newer image.
+
+See [Local Redox QEMU node](docs/specifications/runtime/LOCAL_REDOX_QEMU_NODE.md) for installation, networking, persistence and operational details.
+
 ## Why the name Ọ̀run?
 
 **Ọ̀run** is a Yoruba word commonly translated as *heaven* or *the spiritual/invisible realm*, with meanings and usage that are richer than a single English gloss. The name is chosen for its resonance with a realm of existence that is not reducible to the immediately visible or physical.
