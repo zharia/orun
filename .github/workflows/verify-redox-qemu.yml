@@ -1,0 +1,79 @@
+name: Verify Redox QEMU boot
+
+on:
+  workflow_run:
+    workflows: ["Build Redox"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Build Redox workflow run ID
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  capture:
+    name: Capture Redox x86_64 QEMU serial boot
+    if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      BUILD_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.build_run_id }}
+    steps:
+      - name: Check out Ọ̀run
+        uses: actions/checkout@v4
+
+      - name: Check out pinned Redox build system
+        uses: actions/checkout@v4
+        with:
+          repository: redox-os/redox
+          ref: 099f7e44f8a2c97f491c6de1acb9621e9c9db035
+          path: .cache/redox
+
+      - name: Install QEMU and UEFI firmware
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes qemu-system-x86 ovmf
+          qemu-system-x86_64 --version
+          test -e /usr/share/OVMF/OVMF_CODE.fd || test -e /usr/share/ovmf/OVMF.fd
+
+      - name: Download built Redox image
+        uses: actions/download-artifact@v4
+        with:
+          name: redox-x86_64-desktop-${{ env.BUILD_RUN_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ env.BUILD_RUN_ID }}
+          path: .cache/redox/build/x86_64/desktop
+
+      - name: Capture QEMU serial boot
+        shell: bash
+        run: bash scripts/redox/capture-qemu.sh
+
+      - name: Summarise boot capture
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## Redox QEMU boot capture'
+            printf -- '- Build workflow run: %s\n' "$BUILD_RUN_ID"
+            echo '- QEMU capture window: up to 120 seconds'
+            echo '- This workflow collects serial evidence only; it does not yet assert successful userspace or interactive command execution.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload QEMU boot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: redox-qemu-boot-evidence-${{ env.BUILD_RUN_ID }}
+          path: .orun/evidence/qemu-capture-*/
+          if-no-files-found: warn
+          retention-days: 14
+          compression-level: 6
