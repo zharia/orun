@@ -1,0 +1,225 @@
+name: WS-10 Redox guest SFTP integration
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_run_id:
+        description: Optional successful Build Redox run ID (defaults to latest compatible main image)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ws10-redox-guest-sftp
+  cancel-in-progress: false
+
+jobs:
+  guest-sftp:
+    name: Incrementally update a reusable Redox image and test SFTP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Check out WS-10
+        uses: actions/checkout@v4
+
+      - name: Restore compatible Redox build cache
+        id: redox-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .cache/redox
+            .cache/redox-base.oci.tar
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-ws10-guest-${{ github.run_id }}
+          restore-keys: |
+            redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
+            redox-build-${{ runner.os }}-
+
+      - name: Install host image and guest-test prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes \
+            cargo rustc pkg-config libfuse3-dev fuse3 fuse-overlayfs \
+            slirp4netns podman make git qemu-system-x86 python3-pexpect \
+            openssh-server jq curl
+          sudo modprobe fuse
+          sudo chmod 0666 /dev/fuse
+          podman info --format 'rootless={{.Host.Security.Rootless}}'
+          [[ "$(podman info --format '{{.Host.Security.Rootless}}')" == true ]]
+
+      - name: Require a compatible cached Redox toolchain
+        shell: bash
+        env:
+          CACHE_MATCHED_KEY: ${{ steps.redox-cache.outputs.cache-matched-key }}
+        run: |
+          set -euo pipefail
+          [[ -n "$CACHE_MATCHED_KEY" ]] || {
+            echo "No compatible Redox build cache was restored; refusing to bootstrap a full OS toolchain in this guest-test job." >&2
+            exit 1
+          }
+          [[ -d .cache/redox/.git ]] || {
+            echo "The restored cache does not contain the pinned Redox source checkout." >&2
+            exit 1
+          }
+          if [[ -s .cache/redox-base.oci.tar ]]; then
+            podman load --input .cache/redox-base.oci.tar
+          fi
+
+      - name: Resolve latest successful compatible Redox base image
+        id: base
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUESTED_RUN_ID: ${{ inputs.base_run_id }}
+        run: |
+          set -euo pipefail
+          api="https://api.github.com/repos/${GITHUB_REPOSITORY}"
+          auth=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
+          if [[ -n "$REQUESTED_RUN_ID" ]]; then
+            candidates="$REQUESTED_RUN_ID"
+          else
+            runs="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/runs?branch=main&status=completed&per_page=50")"
+            candidates="$(jq -r '[.workflow_runs[] | select(.name == "Build Redox" and .conclusion == "success" and .head_branch == "main")] | sort_by(.run_number) | reverse | .[].id' <<<"$runs")"
+          fi
+
+          selected=""
+          while IFS= read -r run_id; do
+            [[ -n "$run_id" ]] || continue
+            run="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/runs/$run_id")" || continue
+            [[ "$(jq -r '.conclusion' <<<"$run")" == success ]] || continue
+            sha="$(jq -r '.head_sha' <<<"$run")"
+            config_json="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/contents/config/redox.env?ref=$sha")" || continue
+            jq -r '.content' <<<"$config_json" | base64 --decode > /tmp/redox-base-config.env
+            cmp -s config/redox.env /tmp/redox-base-config.env || continue
+
+            artifacts="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/runs/$run_id/artifacts")" || continue
+            artifact_name="redox-x86_64-desktop-$run_id"
+            artifact_id="$(jq -r --arg name "$artifact_name" '[.artifacts[] | select(.name == $name and .expired == false) | .id][0] // empty' <<<"$artifacts")"
+            [[ -n "$artifact_id" ]] || continue
+            selected="$run_id"
+            break
+          done <<<"$candidates"
+
+          [[ -n "$selected" ]] || {
+            echo "No unexpired successful Redox image matches config/redox.env." >&2
+            exit 1
+          }
+          echo "run_id=$selected" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=redox-x86_64-desktop-$selected" >> "$GITHUB_OUTPUT"
+          echo "Using compatible Redox base image from run $selected."
+
+      - name: Download the existing Redox disk image
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.base.outputs.artifact_name }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.base.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: .cache/redox-runtime/build/x86_64/desktop
+
+      - name: Prepare the chrooted OpenSSH SFTP server
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /var/lib/orun-sftp-root/home/runner /var/lib/orun-sftp-root/outside /run/sshd
+          sudo chown root:root /var/lib/orun-sftp-root /var/lib/orun-sftp-root/home /var/lib/orun-sftp-root/outside
+          sudo chmod 755 /var/lib/orun-sftp-root /var/lib/orun-sftp-root/home /var/lib/orun-sftp-root/outside
+          sudo chown runner:runner /var/lib/orun-sftp-root/home/runner
+          sudo chmod 755 /var/lib/orun-sftp-root/home/runner
+          printf 'ORUN_FROM_HOST\n' | sudo tee /var/lib/orun-sftp-root/home/runner/from-host.txt >/dev/null
+          sudo chown runner:runner /var/lib/orun-sftp-root/home/runner/from-host.txt
+          sudo chmod 644 /var/lib/orun-sftp-root/home/runner/from-host.txt
+          printf 'OUTSIDE_REMOTE_ROOT\n' | sudo tee /var/lib/orun-sftp-root/outside/secret.txt >/dev/null
+          sudo chmod 644 /var/lib/orun-sftp-root/outside/secret.txt
+          sudo ln -s /outside/secret.txt /var/lib/orun-sftp-root/home/runner/outside-link
+          sudo ln -s /home/runner/does-not-exist /var/lib/orun-sftp-root/home/runner/dangling-link
+          sudo ssh-keygen -q -t ed25519 -N "" -f /tmp/orun-ws10-host-key
+          sudo ssh-keygen -q -t ed25519 -N "" -f /tmp/orun-ws10-wrong-host-key
+          echo "runner:ws10-integration-password" | sudo chpasswd
+          cat > /tmp/orun-ws10-sshd_config <<'EOF'
+          Port 2222
+          ListenAddress 127.0.0.1
+          HostKey /tmp/orun-ws10-host-key
+          PidFile /run/sshd-orun-ws10.pid
+          PasswordAuthentication yes
+          PubkeyAuthentication no
+          KbdInteractiveAuthentication no
+          UsePAM no
+          PermitRootLogin no
+          AllowUsers runner
+          StrictModes yes
+          Subsystem sftp internal-sftp
+          Match User runner
+              ChrootDirectory /var/lib/orun-sftp-root
+              ForceCommand internal-sftp
+              AllowTcpForwarding no
+              X11Forwarding no
+              PermitTunnel no
+              AllowAgentForwarding no
+          EOF
+          sudo /usr/sbin/sshd -t -f /tmp/orun-ws10-sshd_config
+          sudo /usr/sbin/sshd -f /tmp/orun-ws10-sshd_config -E /tmp/orun-ws10-sshd.log
+          for attempt in $(seq 1 30); do
+            if timeout 1 bash -c '</dev/tcp/127.0.0.1/2222' 2>/dev/null; then break; fi
+            sleep 1
+          done
+          timeout 1 bash -c '</dev/tcp/127.0.0.1/2222'
+          {
+            echo "ORUN_SFTP_TEST_HOST_KEY=$(sudo cat /tmp/orun-ws10-host-key.pub)"
+            echo "ORUN_SFTP_TEST_WRONG_HOST_KEY=$(sudo cat /tmp/orun-ws10-wrong-host-key.pub)"
+            echo "ORUN_SFTP_TEST_PASSWORD=ws10-integration-password"
+          } >> "$GITHUB_ENV"
+
+      - name: Prepare cached Redox checkout and select downloaded base disk
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/redox/prepare.sh
+          # The downloaded successful image is authoritative for this test.
+          # Discard only the cache's old disk file; retain all source/toolchain outputs.
+          rm -f .cache/redox/build/x86_64/desktop/harddrive.img
+          test -s .cache/redox-runtime/build/x86_64/desktop/harddrive.img
+
+      - name: Rebuild and push only the Ọ̀run SFTP package
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/redox/update-sftp-image.sh
+
+      - name: Exercise /scheme/sftp against OpenSSH from the Redox guest
+        shell: bash
+        env:
+          REDOX_REVISION: ${{ fromJSON('"' + '099f7e44f8a2c97f491c6de1acb9621e9c9db035' + '"') }}
+        run: |
+          set -euo pipefail
+          python3 tests/redox/verify-sftp-guest.py \
+            --checkout .cache/redox \
+            --image .cache/redox/build/x86_64/desktop/harddrive.img \
+            --evidence .orun/evidence/ws10-guest
+
+      - name: Upload guest integration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws10-redox-sftp-guest-evidence-${{ github.run_id }}
+          path: |
+            .orun/evidence/
+            /tmp/orun-ws10-sshd.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload incrementally updated Redox image
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: redox-sftp-guest-image-${{ github.run_id }}
+          path: .cache/redox-runtime/build/x86_64/desktop/harddrive.img
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
