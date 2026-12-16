@@ -412,3 +412,15 @@ The Build Redox workflow now runs automatically for relevant WS-10 changes. It b
 
 
 A separate guest-network integration harness is now staged under `tests/redox/`. Once the image containing the user-scheme allowlist change has built successfully, its workflow will boot that image with QEMU user networking, run a chrooted OpenSSH server on the host, launch the daemon in the guest, and exercise remote listing, read, write, rename, unlink, mkdir and rmdir through `/scheme/sftp/archive`. It also verifies the resulting file on the host side. This harness has not yet been run; it is deliberately gated on a successful image build.
+
+
+## 21. Cookbook Cargo recipe contract
+
+A review of the pinned cookbook helper exposed a package-path variable mismatch in the first custom recipe draft. The helper `cookbook_cargo` invokes `redoxer install --path "${COOKBOOK_SOURCE}/${PACKAGE_PATH}"`; it does not read `COOKBOOK_CARGO_PATH`. The daemon recipe now sets:
+
+```sh
+PACKAGE_PATH=crates/orun-sftp-daemon
+cookbook_cargo
+```
+
+The patch-validation script has a static guard requiring this exact package path and rejecting the obsolete variable. This is important because the ordinary Rust target-check workflow does not execute the cookbook packaging script; the Redox image build remains the authoritative package-installation check.
