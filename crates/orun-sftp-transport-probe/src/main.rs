@@ -27,9 +27,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let addresses = resolve_addresses(&host, port)?;
     let address = addresses
-        .first()
-        .copied()
-        .ok_or("DNS returned no usable IP addresses")?;
+        .into_iter()
+        .find(|address| address.is_ipv4())
+        .ok_or("DNS returned no IPv4 address; this Redox socket backend currently exposes AF_INET")?;
     println!("dns: {host}:{port} -> {address}");
 
     let timeout = Duration::from_secs(8);
