@@ -27,6 +27,13 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Validate Redox development scripts
+        run: |
+          bash -n scripts/redox/prepare.sh
+          bash -n scripts/redox/check-patches.sh
+          bash -n scripts/redox/update-sftp-image.sh
+          bash -n scripts/redox/verify-boot.sh
+
       - name: Install nightly Rust and source
         uses: dtolnay/rust-toolchain@nightly
         with:
