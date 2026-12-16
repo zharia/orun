@@ -269,10 +269,7 @@ mod tests {
             child.parent().unwrap().as_relative_str(),
             "team/project/src"
         );
-        assert_eq!(
-            RemotePath::parse_relative("").unwrap().parent(),
-            None
-        );
+        assert_eq!(RemotePath::parse_relative("").unwrap().parent(), None);
     }
 
     #[test]
