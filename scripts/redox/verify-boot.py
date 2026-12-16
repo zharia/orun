@@ -60,6 +60,15 @@ def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int, write_p
             child.sendline("ls /")
             child.expect_exact(PROMPT)
 
+            # WS-10 package presence: the image must contain the scheme daemon
+            # and example profile, but the daemon is not started without credentials.
+            child.sendline("ls /usr/bin/orun-sftp-daemon")
+            child.expect_exact("/usr/bin/orun-sftp-daemon")
+            child.expect_exact(PROMPT)
+            child.sendline("ls /etc/orun/sftp.toml.example")
+            child.expect_exact("/etc/orun/sftp.toml.example")
+            child.expect_exact(PROMPT)
+
             if write_probe:
                 child.sendline(f"echo {PROBE_VALUE} > {PROBE_PATH}")
                 child.expect_exact(PROMPT)
