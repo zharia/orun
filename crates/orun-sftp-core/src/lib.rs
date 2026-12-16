@@ -341,12 +341,14 @@ pub struct DirectorySnapshot {
 }
 
 impl DirectorySnapshot {
-    pub fn new(entries: Vec<RemoteDirectoryEntry>) -> Result<Self, BackendError> {
+    pub fn new(mut entries: Vec<RemoteDirectoryEntry>) -> Result<Self, BackendError> {
+        // Some SFTP servers include these conventional entries in READDIR;
+        // the adapter synthesizes them with local directory semantics.
+        entries.retain(|entry| entry.name != "." && entry.name != "..");
+
         let mut names = std::collections::HashSet::with_capacity(entries.len());
         for entry in &entries {
             if entry.name.is_empty()
-                || entry.name == "."
-                || entry.name == ".."
                 || entry.name.contains('/')
                 || entry.name.contains('\0')
             {
@@ -740,6 +742,19 @@ mod profile_tests {
     }
 
     #[test]
+    fn profile_names_are_enumerated_in_stable_order() {
+        let mut profiles = ProfileTable::new();
+        profiles.insert(mount("zeta", "/srv/zeta")).unwrap();
+        profiles.insert(mount("alpha", "/srv/alpha")).unwrap();
+        profiles.insert(mount("middle", "/srv/middle")).unwrap();
+
+        assert_eq!(
+            profiles.names().iter().map(ProfileName::as_str).collect::<Vec<_>>(),
+            vec!["alpha", "middle", "zeta"]
+        );
+    }
+
+    #[test]
     fn rejects_unknown_profiles() {
         let profiles = ProfileTable::new();
         let path = SchemePath::parse("missing/file").unwrap();
@@ -808,13 +823,19 @@ mod directory_snapshot_tests {
     }
 
     #[test]
+    fn directory_snapshot_filters_server_dot_entries() {
+        let snapshot =
+            DirectorySnapshot::new(vec![entry("."), entry(".."), entry("visible")]).unwrap();
+        assert_eq!(snapshot.len(), 1);
+        assert_eq!(snapshot.page(0, 8).unwrap().entries, vec![entry("visible")]);
+    }
+
+    #[test]
     fn directory_snapshot_rejects_invalid_or_duplicate_names() {
         for entries in [
             vec![entry("")],
-            vec![entry("." )],
-            vec![entry("..")],
             vec![entry("nested/name")],
-            vec![entry("nul\0name")],
+            vec![entry("nul\\0name")],
             vec![entry("duplicate"), entry("duplicate")],
         ] {
             assert_eq!(
