@@ -12,7 +12,7 @@ use std::{
 
 /// Exercise Redox std DNS resolution without initiating a connection.
 pub fn resolve_addresses(host: &str, port: u16) -> io::Result<Vec<SocketAddr>> {
-    (host, port).to_socket_addrs().map(Iterator::collect)
+    (host, port).to_socket_addrs().map(|addresses| addresses.collect())
 }
 
 /// Compile-check bounded blocking TCP connection support.
