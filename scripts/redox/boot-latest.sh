@@ -42,7 +42,8 @@ Environment overrides:
   ORUN_QEMU_MEMORY_MIB         Guest RAM in MiB (default: 2048)
   ORUN_QEMU_CPUS               Guest CPU count (default: 4)
   ORUN_QEMU_NETWORK_DEVICE     e1000 or virtio (default: e1000)
-  ORUN_QEMU_FIRMWARE           Explicit OVMF firmware file
+  ORUN_QEMU_FIRMWARE           Explicit OVMF_CODE firmware file
+  ORUN_QEMU_VARS               Explicit matching OVMF_VARS template
 USAGE
 }
 
