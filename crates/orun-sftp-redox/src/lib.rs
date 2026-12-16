@@ -551,3 +551,319 @@ fn map_backend_error(error: BackendError) -> Error {
         BackendError::Other => Error::new(EIO),
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::{HashMap, HashSet};
+    use syscall::dirent::{DirentHeader, DirentIter};
+
+    #[derive(Default)]
+    struct MemoryBackend {
+        files: HashMap<String, Vec<u8>>,
+        directories: HashSet<String>,
+        handles: HashMap<u64, String>,
+        next_handle: u64,
+    }
+
+    impl MemoryBackend {
+        fn fixture() -> Self {
+            let mut backend = Self::default();
+            backend.directories.insert("/srv/root".to_owned());
+            backend.directories.insert("/srv/root/sub".to_owned());
+            backend
+                .files
+                .insert("/srv/root/sub/file.txt".to_owned(), b"hello".to_vec());
+            backend
+        }
+
+        fn entry(name: &str, kind: RemoteObjectKind, size: u64) -> RemoteDirectoryEntry {
+            RemoteDirectoryEntry {
+                name: name.to_owned(),
+                metadata: RemoteMetadata {
+                    kind,
+                    size,
+                    mode: if kind == RemoteObjectKind::Directory {
+                        0o755
+                    } else {
+                        0o644
+                    },
+                },
+            }
+        }
+    }
+
+    impl RemoteFileSystem for MemoryBackend {
+        fn open(
+            &mut self,
+            path: &str,
+            _access: AccessMode,
+            options: OpenOptions,
+        ) -> std::result::Result<orun_sftp_core::BackendHandle, BackendError> {
+            if self.directories.contains(path) {
+                return Err(BackendError::IsDirectory);
+            }
+            if self.files.contains_key(path) && options.create && options.exclusive {
+                return Err(BackendError::AlreadyExists);
+            }
+            if !self.files.contains_key(path) {
+                if !options.create {
+                    return Err(BackendError::NotFound);
+                }
+                self.files.insert(path.to_owned(), Vec::new());
+            }
+            if options.truncate {
+                self.files.get_mut(path).unwrap().clear();
+            }
+            self.next_handle += 1;
+            self.handles.insert(self.next_handle, path.to_owned());
+            Ok(orun_sftp_core::BackendHandle(self.next_handle))
+        }
+
+        fn close(
+            &mut self,
+            handle: orun_sftp_core::BackendHandle,
+        ) -> std::result::Result<(), BackendError> {
+            self.handles
+                .remove(&handle.0)
+                .map(|_| ())
+                .ok_or(BackendError::InvalidHandle)
+        }
+
+        fn read(
+            &mut self,
+            handle: orun_sftp_core::BackendHandle,
+            offset: u64,
+            buffer: &mut [u8],
+        ) -> std::result::Result<usize, BackendError> {
+            let path = self.handles.get(&handle.0).ok_or(BackendError::InvalidHandle)?;
+            let data = self.files.get(path).ok_or(BackendError::NotFound)?;
+            let start = usize::try_from(offset).map_err(|_| BackendError::InvalidInput)?;
+            if start >= data.len() {
+                return Ok(0);
+            }
+            let count = buffer.len().min(data.len() - start);
+            buffer[..count].copy_from_slice(&data[start..start + count]);
+            Ok(count)
+        }
+
+        fn write(
+            &mut self,
+            handle: orun_sftp_core::BackendHandle,
+            offset: u64,
+            buffer: &[u8],
+        ) -> std::result::Result<usize, BackendError> {
+            let path = self.handles.get(&handle.0).cloned().ok_or(BackendError::InvalidHandle)?;
+            let data = self.files.get_mut(&path).ok_or(BackendError::NotFound)?;
+            let start = usize::try_from(offset).map_err(|_| BackendError::InvalidInput)?;
+            let end = start.checked_add(buffer.len()).ok_or(BackendError::NoSpace)?;
+            if data.len() < end {
+                data.resize(end, 0);
+            }
+            data[start..end].copy_from_slice(buffer);
+            Ok(buffer.len())
+        }
+
+        fn metadata(
+            &mut self,
+            path: &str,
+        ) -> std::result::Result<RemoteMetadata, BackendError> {
+            if self.directories.contains(path) {
+                return Ok(Self::entry("", RemoteObjectKind::Directory, 0).metadata);
+            }
+            if let Some(data) = self.files.get(path) {
+                return Ok(Self::entry("", RemoteObjectKind::File, data.len() as u64).metadata);
+            }
+            Err(BackendError::NotFound)
+        }
+
+        fn read_directory(
+            &mut self,
+            path: &str,
+        ) -> std::result::Result<Vec<RemoteDirectoryEntry>, BackendError> {
+            if !self.directories.contains(path) {
+                return Err(BackendError::NotDirectory);
+            }
+            let prefix = format!("{}/", path.trim_end_matches('/'));
+            let mut entries = Vec::new();
+            for directory in &self.directories {
+                if let Some(name) = directory.strip_prefix(&prefix) {
+                    if !name.is_empty() && !name.contains('/') {
+                        entries.push(Self::entry(name, RemoteObjectKind::Directory, 0));
+                    }
+                }
+            }
+            for (file, data) in &self.files {
+                if let Some(name) = file.strip_prefix(&prefix) {
+                    if !name.is_empty() && !name.contains('/') {
+                        entries.push(Self::entry(name, RemoteObjectKind::File, data.len() as u64));
+                    }
+                }
+            }
+            entries.sort_by(|left, right| left.name.cmp(&right.name));
+            Ok(entries)
+        }
+
+        fn remove_file(&mut self, path: &str) -> std::result::Result<(), BackendError> {
+            self.files.remove(path).map(|_| ()).ok_or(BackendError::NotFound)
+        }
+
+        fn create_directory(&mut self, path: &str) -> std::result::Result<(), BackendError> {
+            if self.directories.contains(path) || self.files.contains_key(path) {
+                return Err(BackendError::AlreadyExists);
+            }
+            self.directories.insert(path.to_owned());
+            Ok(())
+        }
+
+        fn remove_directory(&mut self, path: &str) -> std::result::Result<(), BackendError> {
+            let prefix = format!("{}/", path.trim_end_matches('/'));
+            if self.files.keys().any(|item| item.starts_with(&prefix))
+                || self.directories.iter().any(|item| item != path && item.starts_with(&prefix))
+            {
+                return Err(BackendError::Other);
+            }
+            self.directories.remove(path).then_some(()).ok_or(BackendError::NotFound)
+        }
+
+        fn rename(&mut self, from: &str, to: &str) -> std::result::Result<(), BackendError> {
+            let data = self.files.remove(from).ok_or(BackendError::NotFound)?;
+            if self.files.contains_key(to) || self.directories.contains(to) {
+                self.files.insert(from.to_owned(), data);
+                return Err(BackendError::AlreadyExists);
+            }
+            self.files.insert(to.to_owned(), data);
+            Ok(())
+        }
+
+        fn set_len(
+            &mut self,
+            handle: orun_sftp_core::BackendHandle,
+            len: u64,
+        ) -> std::result::Result<(), BackendError> {
+            let path = self.handles.get(&handle.0).cloned().ok_or(BackendError::InvalidHandle)?;
+            let len = usize::try_from(len).map_err(|_| BackendError::NoSpace)?;
+            self.files.get_mut(&path).ok_or(BackendError::NotFound)?.resize(len, 0);
+            Ok(())
+        }
+
+        fn sync(
+            &mut self,
+            handle: orun_sftp_core::BackendHandle,
+        ) -> std::result::Result<(), BackendError> {
+            self.handles
+                .contains_key(&handle.0)
+                .then_some(())
+                .ok_or(BackendError::InvalidHandle)
+        }
+    }
+
+    fn context() -> CallerCtx {
+        // CallerCtx contains only integer identifiers; zero is a valid test
+        // identity and the adapter does not consult its request tag.
+        unsafe { std::mem::zeroed() }
+    }
+
+    fn scheme() -> SftpScheme {
+        let mut scheme = SftpScheme::new();
+        scheme
+            .add_profile(
+                ProfileMount {
+                    name: ProfileName::parse("archive").unwrap(),
+                    remote_root: orun_sftp_core::RemoteRoot::parse("/srv/root").unwrap(),
+                },
+                MemoryBackend::fixture(),
+            )
+            .unwrap();
+        scheme
+    }
+
+    fn opened_id(result: OpenResult) -> usize {
+        match result {
+            OpenResult::ThisScheme { number, .. } => number,
+            _ => panic!("expected a resource owned by the SFTP scheme"),
+        }
+    }
+
+    #[test]
+    fn scheme_root_lists_profiles_without_remote_io() {
+        let scheme = scheme();
+        let snapshot = scheme.directory_snapshot(0).unwrap();
+        let page = snapshot.page(0, 8).unwrap();
+        assert_eq!(page.entries.len(), 1);
+        assert_eq!(page.entries[0].name, "archive");
+        assert_eq!(page.entries[0].metadata.kind, RemoteObjectKind::Directory);
+    }
+
+    #[test]
+    fn openat_resolves_paths_relative_to_remote_directory_handles() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let directory = opened_id(
+            scheme
+                .openat(0, "archive/sub", O_RDONLY | O_DIRECTORY, 0, &ctx)
+                .unwrap(),
+        );
+        let file = opened_id(
+            scheme
+                .openat(directory, "file.txt", O_RDONLY, 0, &ctx)
+                .unwrap(),
+        );
+
+        let mut bytes = [0u8; 4];
+        assert_eq!(scheme.read(file, &mut bytes, 1, 0, &ctx).unwrap(), 4);
+        assert_eq!(&bytes, b"ello");
+        assert_eq!(
+            scheme.resolve_at(directory, "../outside").unwrap_err().errno,
+            EINVAL
+        );
+    }
+
+    #[test]
+    fn getdents_serializes_redox_dirents_and_stable_cookies() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let directory = opened_id(
+            scheme
+                .openat(0, "archive/sub", O_RDONLY | O_DIRECTORY, 0, &ctx)
+                .unwrap(),
+        );
+        let mut bytes = [0u8; 256];
+        let buffer = DirentBuf::new(&mut bytes[..], std::mem::size_of::<DirentHeader>() as u16)
+            .unwrap();
+        let buffer = scheme.getdents(directory, buffer, 0).unwrap();
+        let written = buffer.finalize();
+        let entries: Vec<_> = DirentIter::new(&bytes[..written])
+            .map(|entry| {
+                let (_, name) = entry.unwrap();
+                std::str::from_utf8(name).unwrap().to_owned()
+            })
+            .collect();
+        assert_eq!(entries, vec!["file.txt"]);
+    }
+
+    #[test]
+    fn close_releases_backend_handle_and_invalidates_scheme_resource() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let file = opened_id(
+            scheme
+                .openat(0, "archive/sub/file.txt", O_RDWR, 0, &ctx)
+                .unwrap(),
+        );
+        let backend_handle = scheme
+            .handles
+            .get(orun_sftp_core::SchemeHandle::from_raw(file as u64))
+            .unwrap()
+            .backend_handle;
+        assert!(scheme.backends.get(&ProfileName::parse("archive").unwrap()).unwrap()
+            .handles.contains_key(&backend_handle.0));
+
+        scheme.on_close(file);
+
+        assert!(scheme.handles.get(orun_sftp_core::SchemeHandle::from_raw(file as u64)).is_err());
+        assert!(!scheme.backends.get(&ProfileName::parse("archive").unwrap()).unwrap()
+            .handles.contains_key(&backend_handle.0));
+    }
+}
