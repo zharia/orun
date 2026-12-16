@@ -48,9 +48,10 @@ jobs:
             .cache/redox-base.oci.tar
             ~/.cargo/registry
             ~/.cargo/git
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env', 'scripts/redox/*.sh', 'patches/redox/*.patch', '.github/workflows/build-redox.yml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env', 'scripts/redox/*.sh', 'patches/redox/*.patch', '.github/workflows/build-redox.yml') }}-
+            redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
+            redox-build-${{ runner.os }}-
 
       - name: Install Redox host build prerequisites
         shell: bash
