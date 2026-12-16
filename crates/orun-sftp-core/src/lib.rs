@@ -477,14 +477,30 @@ pub struct OpenFileRecord {
     pub append: bool,
 }
 
-/// A checked mapping from Redox-visible resource IDs to backend handles.
+/// A directory resource retains the listing snapshot used by getdents.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OpenDirectoryRecord {
+    pub profile: ProfileName,
+    pub path: RemotePath,
+    pub snapshot: DirectorySnapshot,
+}
+
+/// A Redox-visible resource can represent either an SFTP file or a directory.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum OpenResourceRecord {
+    File(OpenFileRecord),
+    Directory(OpenDirectoryRecord),
+}
+
+/// A checked mapping from Redox-visible resource IDs to backend resources.
 ///
-/// IDs are monotonically allocated and never reused during this table's
-/// lifetime. A closed or unknown ID cannot accidentally address a later file.
+/// File and directory resources share one monotonically allocated ID space.
+/// IDs are never reused during this table's lifetime, so a closed or unknown
+/// ID cannot accidentally address a later resource.
 #[derive(Debug)]
 pub struct HandleTable {
     next_id: Option<u64>,
-    records: std::collections::HashMap<SchemeHandle, OpenFileRecord>,
+    records: std::collections::HashMap<SchemeHandle, OpenResourceRecord>,
 }
 
 impl Default for HandleTable {
@@ -502,6 +518,20 @@ impl HandleTable {
     }
 
     pub fn insert(&mut self, record: OpenFileRecord) -> Result<SchemeHandle, HandleError> {
+        self.insert_resource(OpenResourceRecord::File(record))
+    }
+
+    pub fn insert_directory(
+        &mut self,
+        record: OpenDirectoryRecord,
+    ) -> Result<SchemeHandle, HandleError> {
+        self.insert_resource(OpenResourceRecord::Directory(record))
+    }
+
+    fn insert_resource(
+        &mut self,
+        record: OpenResourceRecord,
+    ) -> Result<SchemeHandle, HandleError> {
         let id = self.next_id.ok_or(HandleError::Exhausted)?;
         self.next_id = id.checked_add(1);
         let handle = SchemeHandle(id);
@@ -510,14 +540,58 @@ impl HandleTable {
     }
 
     pub fn get(&self, handle: SchemeHandle) -> Result<&OpenFileRecord, HandleError> {
-        self.records.get(&handle).ok_or(HandleError::Invalid)
+        match self.records.get(&handle).ok_or(HandleError::Invalid)? {
+            OpenResourceRecord::File(record) => Ok(record),
+            OpenResourceRecord::Directory(_) => Err(HandleError::WrongKind),
+        }
     }
 
     pub fn get_mut(&mut self, handle: SchemeHandle) -> Result<&mut OpenFileRecord, HandleError> {
-        self.records.get_mut(&handle).ok_or(HandleError::Invalid)
+        match self.records.get_mut(&handle).ok_or(HandleError::Invalid)? {
+            OpenResourceRecord::File(record) => Ok(record),
+            OpenResourceRecord::Directory(_) => Err(HandleError::WrongKind),
+        }
+    }
+
+    pub fn get_directory(
+        &self,
+        handle: SchemeHandle,
+    ) -> Result<&OpenDirectoryRecord, HandleError> {
+        match self.records.get(&handle).ok_or(HandleError::Invalid)? {
+            OpenResourceRecord::Directory(record) => Ok(record),
+            OpenResourceRecord::File(_) => Err(HandleError::WrongKind),
+        }
     }
 
     pub fn remove(&mut self, handle: SchemeHandle) -> Result<OpenFileRecord, HandleError> {
+        match self.records.get(&handle).ok_or(HandleError::Invalid)? {
+            OpenResourceRecord::File(_) => {}
+            OpenResourceRecord::Directory(_) => return Err(HandleError::WrongKind),
+        }
+        match self.records.remove(&handle).ok_or(HandleError::Invalid)? {
+            OpenResourceRecord::File(record) => Ok(record),
+            OpenResourceRecord::Directory(_) => unreachable!("resource kind checked before removal"),
+        }
+    }
+
+    pub fn remove_directory(
+        &mut self,
+        handle: SchemeHandle,
+    ) -> Result<OpenDirectoryRecord, HandleError> {
+        match self.records.get(&handle).ok_or(HandleError::Invalid)? {
+            OpenResourceRecord::Directory(_) => {}
+            OpenResourceRecord::File(_) => return Err(HandleError::WrongKind),
+        }
+        match self.records.remove(&handle).ok_or(HandleError::Invalid)? {
+            OpenResourceRecord::Directory(record) => Ok(record),
+            OpenResourceRecord::File(_) => unreachable!("resource kind checked before removal"),
+        }
+    }
+
+    pub fn remove_resource(
+        &mut self,
+        handle: SchemeHandle,
+    ) -> Result<OpenResourceRecord, HandleError> {
         self.records.remove(&handle).ok_or(HandleError::Invalid)
     }
 
@@ -533,6 +607,7 @@ impl HandleTable {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum HandleError {
     Invalid,
+    WrongKind,
     Exhausted,
 }
 
@@ -540,6 +615,7 @@ impl fmt::Display for HandleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Invalid => f.write_str("invalid or closed SFTP scheme handle"),
+            Self::WrongKind => f.write_str("SFTP scheme handle has the wrong resource kind"),
             Self::Exhausted => f.write_str("SFTP scheme handle identifier space exhausted"),
         }
     }
@@ -604,6 +680,28 @@ mod handle_tests {
         assert_eq!(handles.get(handle), Err(HandleError::Invalid));
         assert_eq!(handles.remove(handle), Err(HandleError::Invalid));
         assert_eq!(handles.get(SchemeHandle(999)), Err(HandleError::Invalid));
+    }
+
+    #[test]
+    fn file_and_directory_handles_share_one_identifier_space() {
+        let mut handles = HandleTable::new();
+        let file = handles.insert(record("file", 10)).unwrap();
+        let directory = handles
+            .insert_directory(OpenDirectoryRecord {
+                profile: ProfileName::parse("test").unwrap(),
+                path: SchemePath::parse("test/dir").unwrap().remote_path().clone(),
+                snapshot: DirectorySnapshot::new(Vec::new()).unwrap(),
+            })
+            .unwrap();
+
+        assert_eq!(file.raw(), 1);
+        assert_eq!(directory.raw(), 2);
+        assert_eq!(handles.get(file).unwrap().backend_handle, BackendHandle(10));
+        assert_eq!(handles.get(directory), Err(HandleError::WrongKind));
+        assert!(handles.get_directory(directory).is_ok());
+        assert_eq!(handles.remove(directory), Err(HandleError::WrongKind));
+        assert!(handles.remove_directory(directory).is_ok());
+        assert_eq!(handles.len(), 1);
     }
 
     #[test]
