@@ -262,7 +262,6 @@ mod tests {
     }
 }
 
-
 /// Access requested when opening a remote file.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AccessMode {
@@ -382,10 +381,7 @@ pub trait RemoteFileSystem {
 
     fn metadata(&mut self, path: &str) -> Result<RemoteMetadata, BackendError>;
 
-    fn read_directory(
-        &mut self,
-        path: &str,
-    ) -> Result<Vec<RemoteDirectoryEntry>, BackendError>;
+    fn read_directory(&mut self, path: &str) -> Result<Vec<RemoteDirectoryEntry>, BackendError>;
 
     fn remove_file(&mut self, path: &str) -> Result<(), BackendError>;
 
@@ -445,10 +441,7 @@ impl HandleTable {
         self.records.get(&handle).ok_or(HandleError::Invalid)
     }
 
-    pub fn get_mut(
-        &mut self,
-        handle: SchemeHandle,
-    ) -> Result<&mut OpenFileRecord, HandleError> {
+    pub fn get_mut(&mut self, handle: SchemeHandle) -> Result<&mut OpenFileRecord, HandleError> {
         self.records.get_mut(&handle).ok_or(HandleError::Invalid)
     }
 
@@ -532,7 +525,10 @@ mod handle_tests {
     fn rejects_closed_and_unknown_handles() {
         let mut handles = HandleTable::new();
         let handle = handles.insert(record("one", 10)).unwrap();
-        assert_eq!(handles.remove(handle).unwrap().backend_handle, BackendHandle(10));
+        assert_eq!(
+            handles.remove(handle).unwrap().backend_handle,
+            BackendHandle(10)
+        );
         assert_eq!(handles.get(handle), Err(HandleError::Invalid));
         assert_eq!(handles.remove(handle), Err(HandleError::Invalid));
         assert_eq!(handles.get(SchemeHandle(999)), Err(HandleError::Invalid));
@@ -561,7 +557,6 @@ mod handle_tests {
         );
     }
 }
-
 
 /// A configured remote root for one named SFTP connection profile.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -671,10 +666,7 @@ mod profile_tests {
     fn rejects_scheme_root_without_profile_for_file_resolution() {
         let profiles = ProfileTable::new();
         let path = SchemePath::parse("").unwrap();
-        assert_eq!(
-            profiles.resolve(&path),
-            Err(ProfileError::ProfileRequired)
-        );
+        assert_eq!(profiles.resolve(&path), Err(ProfileError::ProfileRequired));
     }
 
     #[test]
