@@ -15,8 +15,8 @@ use orun_sftp_core::{
     ProfileTable, RemoteDirectoryEntry, RemoteFileSystem, RemoteMetadata, RemoteObjectKind,
     SchemePath,
 };
-use redox_scheme::{CallerCtx, OpenResult};
-use redox_scheme::scheme::SchemeSync;
+use redox_scheme::{CallerCtx, OpenResult, RequestKind, Response, SignalBehavior, Socket};
+use redox_scheme::scheme::{register_sync_scheme, SchemeState, SchemeSync};
 use syscall::data::Stat;
 use syscall::dirent::{DirentBuf, DirentKind, DirEntry};
 use syscall::error::{
@@ -270,6 +270,54 @@ impl Default for SftpScheme {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// Register the named scheme in the current Redox namespace and service it
+/// until the scheme socket closes. The caller must configure all profiles
+/// before invoking this function.
+pub fn serve(mut scheme: SftpScheme) -> Result<()> {
+    let socket = Socket::create()?;
+    let mut state = SchemeState::new();
+    register_sync_scheme(&socket, "sftp", &mut scheme)?;
+
+    loop {
+        let Some(request) = socket.next_request(SignalBehavior::Restart)? else {
+            break;
+        };
+
+        match request.kind() {
+            RequestKind::Call(call) => {
+                let response = call.handle_sync(&mut scheme, &mut state);
+                if !socket.write_response(response, SignalBehavior::Restart)? {
+                    break;
+                }
+            }
+            RequestKind::SendFd(request) => {
+                let response = Response::new(scheme.on_sendfd(&request), request);
+                if !socket.write_response(response, SignalBehavior::Restart)? {
+                    break;
+                }
+            }
+            RequestKind::RecvFd(request) => {
+                let response = Response::new(scheme.on_recvfd(&request), request);
+                if !socket.write_response(response, SignalBehavior::Restart)? {
+                    break;
+                }
+            }
+            RequestKind::OnClose { id } => {
+                scheme.on_close(id);
+                state.on_close(id);
+            }
+            RequestKind::OnDetach { id, pid } => {
+                if let Ok(inode) = scheme.inode(id) {
+                    state.on_detach(id, inode, pid);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    Ok(())
 }
 
 impl SchemeSync for SftpScheme {
