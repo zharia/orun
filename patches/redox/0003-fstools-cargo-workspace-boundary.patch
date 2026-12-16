@@ -7,12 +7,12 @@ diff --git a/mk/fstools.mk b/mk/fstools.mk
  
 +	# These fetched packages are standalone; prevent Cargo from inheriting
 +	# the unrelated workspace at the Redox checkout root.
-+	printf '\\n[workspace]\\n' >> $@.partial/recipes/core/installer/source/Cargo.toml
-+	printf '\\n[workspace]\\n' >> $@.partial/recipes/core/redoxfs/source/Cargo.toml
++	printf '\n[workspace]\n' >> $@.partial/recipes/core/installer/source/Cargo.toml
++	printf '\n[workspace]\n' >> $@.partial/recipes/core/redoxfs/source/Cargo.toml
  	# Compile installer and redoxfs for host (may be outside of podman container)
- 	cd $@.partial && \\
- 		export CARGO_TARGET_DIR=../$@-target && \\
- 		$(HOST_CARGO) install --root . --path recipes/core/installer/source --locked $(INSTALLER_FEATURES) && \\
+ 	cd $@.partial && \
+ 		export CARGO_TARGET_DIR=../$@-target && \
+ 		$(HOST_CARGO) install --root . --path recipes/core/installer/source --locked $(INSTALLER_FEATURES) && \
  		$(HOST_CARGO) install --root . --path recipes/core/redoxfs/source --locked $(REDOXFS_FEATURES)
  
  	mv $@.partial $@
