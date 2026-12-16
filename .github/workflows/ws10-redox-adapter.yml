@@ -21,8 +21,13 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Install nightly Rust
+      - name: Install nightly Rust and source
         uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
 
-      - name: Check native adapter API integration
+      - name: Test native adapter API integration on host
         run: cargo test --manifest-path crates/orun-sftp-redox/Cargo.toml
+
+      - name: Cross-compile adapter for Redox
+        run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-redox/Cargo.toml --target x86_64-unknown-redox
