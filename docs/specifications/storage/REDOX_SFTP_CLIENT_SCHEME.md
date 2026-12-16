@@ -10,20 +10,21 @@ Provide Redox applications with file-like access to directories on remote SSH/SF
 
 This component is a client. It does not accept inbound SSH connections and does not serve any local path, directory, file, or filesystem to another machine.
 
-## 2. Terminology and access model
+## 2. Redox scheme and local access model
 
-Redox schemes are userspace resource providers as well as kernel-facing I/O endpoints. The upstream Redox book describes userspace scheme creation through the root scheme and request/response handling through a scheme descriptor; see [Scheme Operation](https://github.com/redox-os/book/blob/master/src/scheme-operation.md) and [Scheme example](https://github.com/redox-os/book/blob/master/src/example.md).
+Redox exposes filesystems through named userspace schemes. The current upstream scheme-provider implementation used by RedoxFS is the `redox-scheme` crate, with a `SchemeSync` or `SchemeAsync` implementation registered into the process namespace. The reference RedoxFS source uses `Socket::create()` and `register_sync_scheme()`; the latter registers a scheme capability into the current namespace. This is not Linux `mount(2)` or FUSE.
 
-The intended application-facing namespace is a dedicated SFTP scheme, for example:
+The intended scheme name is `sftp`. Applications access it through Redox's scheme path:
 
 ```text
 /scheme/sftp/<profile>/<remote-path>
-sftp:<profile>/<remote-path>
 ```
 
-The exact registration and path syntax MUST be reconciled with the pinned Redox revision's scheme and namespace APIs before implementation. Do not assume Linux mount(2), FUSE, or a conventional POSIX mountpoint. If the pinned APIs support namespace-local scheme registration or aliases, use them to make the remote tree available at the narrowest intended namespace. Do not modify the default filesystem scheme.
+The scheme daemon owns the `sftp` name and dispatches the first path component as a configured profile. A profile identifies one remote endpoint, authentication source, host-key trust policy and remote root. Credentials MUST NOT appear in the path. The remote path is relative to that configured root.
 
-A profile identifies a configured remote endpoint and its trust/authentication policy. It is configuration, not a credential-bearing URL. Remote paths are interpreted relative to a configured remote root; they cannot escape that root through path traversal or symlink resolution.
+The exact `redox-scheme`, `libredox`, `redox_syscall` and kernel ABI versions must be locked to the actual Redox build inputs before implementation. The Redox recipe pins the top-level Redox source revision, but its kernel recipe fetches the kernel from a moving GitLab repository without a commit pin. Therefore the top-level revision alone does not currently establish a reproducible scheme ABI. Treat the upstream RedoxFS scheme adapter as the compatibility reference, not as proof that the current Ọ̀run image build resolves identical dependencies.
+
+Do not assume a conventional POSIX mountpoint or invent a URI alias such as `sftp:`. A user-visible directory alias is a separate namespace/path-routing feature and is not part of the initial scheme implementation. Do not modify the default filesystem scheme.
 
 ## 3. Component boundary
 
@@ -33,7 +34,7 @@ The daemon comprises:
 - SSH transport/client: encrypted transport, server authentication and SFTP subsystem channel.
 - Configuration/trust provider: endpoint profiles, credentials and known-host keys.
 
-Keep the scheme adapter independent of the SSH implementation. Select a maintained client stack only after compiling a minimal client against the pinned Redox target and verifying its crypto, socket, entropy and runtime dependencies. An OpenSSH recipe or a WIP Rust recipe is evidence of available packaging work, not proof that it can implement this scheme.
+Keep the scheme adapter independent of the SSH implementation. Use the upstream `redox-scheme` provider API as the initial adapter reference; the RedoxFS reference source uses `redox-scheme 0.12.0`, `redox_syscall 0.9.5` and `libredox 0.1.25`. Confirm these against the actual Ọ̀run-resolved Redox inputs before locking them. Select a maintained SSH/SFTP client stack only after compiling a minimal client against the target and verifying its crypto, TCP/DNS, entropy and async/runtime dependencies. An OpenSSH recipe or a WIP Rust recipe is evidence of packaging work, not proof that it can implement this scheme.
 
 ## 4. Filesystem contract
 
@@ -118,7 +119,8 @@ The daemon is optional and must not be part of the minimum Redox boot dependency
 
 ## 11. Open implementation gates
 
-- Confirm the exact scheme creation, namespace registration and path routing APIs at the pinned Redox commit.
+- Resolve and pin the kernel commit and scheme-related crate versions actually used by the Redox build; the current kernel cookbook recipe is floating.
+- Confirm the namespace scheme-creation capability and `redox-scheme` registration API against those resolved inputs.
 - Confirm available TCP networking, DNS, entropy and cryptographic APIs in the target image.
 - Build a minimal SFTP client against the pinned target and record dependency/toolchain blockers.
 - Select the SSH/SFTP stack only after those gates pass; then record the choice in an ADR.
