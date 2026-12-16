@@ -22,21 +22,28 @@ LOGIN = "redox login:"
 PROMPT = re.compile(r"root.*# ")
 
 def run_command(child: pexpect.spawn, command: str, timeout: int = 30, answer_yes: bool = False) -> str:
-    """Run an Ion command and wait for its output-only completion sentinel."""
+    """Run one Ion command and wait for a sentinel emitted by that same line."""
     marker = "__ORUN_COMMAND_COMPLETE__"
-    child.sendline(command)
     if answer_yes:
-        # pkg install may request confirmation. If it does not, this is a
-        # harmless separate command before the sentinel command.
+        # pkg install may request confirmation. Queue the response and sentinel
+        # after the command; pkg consumes the response only when it asks.
+        child.sendline(command)
         child.sendline("y")
-    child.sendline(f"echo {marker}")
-    child.expect(re.compile(r"(?m)^" + re.escape(marker) + r"\r?$"), timeout=timeout)
-    # The sentinel proves the command body has finished. Then wait for the
-    # post-command prompt before sending another line; sending immediately
-    # after the sentinel can race Ion while it is still returning to input.
-    output = child.before
-    child.expect(PROMPT, timeout=15)
-    return output
+        child.sendline(f"echo {marker}")
+    else:
+        # Keeping the command and sentinel on one input line avoids a race in
+        # Ion where a separately queued echo can be lost during prompt redraw.
+        child.sendline(f"{command}; echo {marker}")
+    try:
+        child.expect(re.compile(r"(?m)^" + re.escape(marker) + r"\r?$"), timeout=timeout)
+        output = child.before
+        child.expect(PROMPT, timeout=15)
+        return output
+    except (pexpect.TIMEOUT, pexpect.EOF) as error:
+        captured = (child.before or "")[-4000:]
+        raise RuntimeError(
+            f"Ion command did not complete: {command!r}; captured output: {captured!r}"
+        ) from error
 
 
 def qemu_command(checkout: Path, build_dir: Path, image: Path, extra_disk: Path) -> list[str]:
