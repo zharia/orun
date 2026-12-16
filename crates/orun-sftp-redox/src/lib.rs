@@ -961,6 +961,54 @@ mod tests {
     }
 
     #[test]
+    fn append_uses_remote_eof_and_sync_reaches_backend() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let file = opened_id(
+            scheme
+                .openat(0, "archive/sub/file.txt", O_RDWR | O_APPEND, 0, &ctx)
+                .unwrap(),
+        );
+
+        assert_eq!(scheme.write(file, b"!", 0, 0, &ctx).unwrap(), 1);
+        scheme.fsync(file, &ctx).unwrap();
+
+        let mut bytes = [0u8; 6];
+        assert_eq!(scheme.read(file, &mut bytes, 0, 0, &ctx).unwrap(), 6);
+        assert_eq!(&bytes, b"hello!");
+    }
+
+    #[test]
+    fn file_and_directory_operations_return_distinct_errors() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let directory = opened_id(
+            scheme
+                .openat(0, "archive/sub", O_RDONLY | O_DIRECTORY, 0, &ctx)
+                .unwrap(),
+        );
+        let file = opened_id(
+            scheme
+                .openat(0, "archive/sub/file.txt", O_RDONLY, 0, &ctx)
+                .unwrap(),
+        );
+
+        assert_eq!(
+            scheme.read(directory, &mut [0u8; 1], 0, 0, &ctx).unwrap_err().errno,
+            EISDIR
+        );
+        let buffer = DirentBuf::new(
+            &mut [0u8; 128][..],
+            std::mem::size_of::<DirentHeader>() as u16,
+        )
+        .unwrap();
+        assert_eq!(
+            scheme.getdents(file, buffer, 0).unwrap_err().errno,
+            ENOTDIR
+        );
+    }
+
+    #[test]
     fn close_releases_backend_handle_and_invalidates_scheme_resource() {
         let mut scheme = SftpScheme::new();
         let backend = MemoryBackend::fixture();
