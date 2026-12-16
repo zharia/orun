@@ -348,10 +348,7 @@ impl DirectorySnapshot {
 
         let mut names = std::collections::HashSet::with_capacity(entries.len());
         for entry in &entries {
-            if entry.name.is_empty()
-                || entry.name.contains('/')
-                || entry.name.contains('\0')
-            {
+            if entry.name.is_empty() || entry.name.contains('/') || entry.name.contains('\0') {
                 return Err(BackendError::InvalidInput);
             }
             if !names.insert(entry.name.as_str()) {
@@ -375,11 +372,7 @@ impl DirectorySnapshot {
     /// Offsets beyond the snapshot are rejected instead of silently wrapping
     /// or restarting enumeration. The returned next_offset is suitable for
     /// the next getdents request.
-    pub fn page(
-        &self,
-        offset: u64,
-        max_entries: usize,
-    ) -> Result<DirectoryPage, BackendError> {
+    pub fn page(&self, offset: u64, max_entries: usize) -> Result<DirectoryPage, BackendError> {
         let start = usize::try_from(offset).map_err(|_| BackendError::InvalidInput)?;
         if start > self.entries.len() {
             return Err(BackendError::InvalidInput);
@@ -749,7 +742,11 @@ mod profile_tests {
         profiles.insert(mount("middle", "/srv/middle")).unwrap();
 
         assert_eq!(
-            profiles.names().iter().map(ProfileName::as_str).collect::<Vec<_>>(),
+            profiles
+                .names()
+                .iter()
+                .map(ProfileName::as_str)
+                .collect::<Vec<_>>(),
             vec!["alpha", "middle", "zeta"]
         );
     }
@@ -802,12 +799,15 @@ mod directory_snapshot_tests {
 
     #[test]
     fn directory_pages_have_stable_index_cookies() {
-        let snapshot = DirectorySnapshot::new(vec![entry("a"), entry("b"), entry("c")])
-            .unwrap();
+        let snapshot = DirectorySnapshot::new(vec![entry("a"), entry("b"), entry("c")]).unwrap();
 
         let first = snapshot.page(0, 2).unwrap();
         assert_eq!(
-            first.entries.iter().map(|item| item.name.as_str()).collect::<Vec<_>>(),
+            first
+                .entries
+                .iter()
+                .map(|item| item.name.as_str())
+                .collect::<Vec<_>>(),
             vec!["a", "b"]
         );
         assert_eq!(first.next_offset, 2);
@@ -815,7 +815,11 @@ mod directory_snapshot_tests {
 
         let second = snapshot.page(first.next_offset, 2).unwrap();
         assert_eq!(
-            second.entries.iter().map(|item| item.name.as_str()).collect::<Vec<_>>(),
+            second
+                .entries
+                .iter()
+                .map(|item| item.name.as_str())
+                .collect::<Vec<_>>(),
             vec!["c"]
         );
         assert_eq!(second.next_offset, 3);
