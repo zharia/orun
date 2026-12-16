@@ -20,7 +20,8 @@ grep -q 'make container_touch' scripts/redox/build.sh
 grep -q 'mkdir -p build' scripts/redox/build.sh
 grep -q 'GNU_CONFIG_GET' patches/redox/0001-pinned-gnu-config-mirror.patch
 grep -q 'raw.githubusercontent.com/chipp/gnu-config/00b15927496058d23e6258a28d8996f87cf1f191/config.sub' patches/redox/0001-pinned-gnu-config-mirror.patch
-grep -q 'apply --reverse --check' scripts/redox/prepare.sh
+grep -q 'git reset --hard "$REDOX_REVISION"' scripts/redox/prepare.sh
+grep -q 'git clean -fd -e /build/ -e /.config' scripts/redox/prepare.sh
 grep -q 'apply --check' scripts/redox/prepare.sh
 grep -q 'PREFIX_BINARY=$REDOX_PREFIX_BINARY' scripts/redox/build.sh
 grep -q 'REDOX_PREFIX_BINARY=0' config/redox.env
@@ -28,7 +29,7 @@ grep -q 'REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER=1' config/redox.env
 grep -q '^REDOX_REPO_BINARY=0$' config/redox.env
 grep -q 'REPO_BINARY=$REDOX_REPO_BINARY' scripts/redox/build.sh
 grep -q 'gpu=no' scripts/redox/run.sh
-grep -q 'generated .config' scripts/redox/prepare.sh
+grep -q 'cached .config' scripts/redox/prepare.sh
 grep -q 'actions/cache/restore@v4' .github/workflows/build-redox.yml
 grep -q 'cache-matched-key' .github/workflows/build-redox.yml
 grep -q 'actions/cache/save@v4' .github/workflows/build-redox.yml
@@ -48,6 +49,8 @@ fi
 
 # The expensive image build is manual; keep its entrypoint and artifacts coupled.
 grep -q 'workflow_dispatch:' .github/workflows/build-redox.yml
+grep -q 'make "rp.orun-sftp-daemon"' scripts/redox/update-sftp-image.sh
+grep -q 'kernel_rebuild=not_requested' scripts/redox/update-sftp-image.sh
 grep -q 'bash scripts/redox/build.sh' .github/workflows/build-redox.yml
 grep -q 'Source revision' .github/workflows/build-redox.yml
 grep -q 'actions/cache/restore@v4' .github/workflows/build-redox.yml
