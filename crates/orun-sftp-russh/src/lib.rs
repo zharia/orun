@@ -91,7 +91,10 @@ impl RusshBackend {
             )
             .await
             .map_err(|_| BackendError::TimedOut)?
-            .map_err(|_| BackendError::Disconnected)?;
+            .map_err(|error| {
+                debug_error("SSH connection", &error);
+                BackendError::Disconnected
+            })?;
 
             let authenticated = tokio::time::timeout(
                 connect_timeout,
@@ -99,7 +102,10 @@ impl RusshBackend {
             )
             .await
             .map_err(|_| BackendError::TimedOut)?
-            .map_err(|_| BackendError::Disconnected)?;
+            .map_err(|error| {
+                debug_error("SSH authentication", &error);
+                BackendError::Disconnected
+            })?;
             if !authenticated.success() {
                 return Err(BackendError::PermissionDenied);
             }
@@ -107,11 +113,17 @@ impl RusshBackend {
             let channel = tokio::time::timeout(connect_timeout, ssh.channel_open_session())
                 .await
                 .map_err(|_| BackendError::TimedOut)?
-                .map_err(|_| BackendError::Disconnected)?;
+                .map_err(|error| {
+                    debug_error("SSH channel open", &error);
+                    BackendError::Disconnected
+                })?;
             tokio::time::timeout(connect_timeout, channel.request_subsystem(true, "sftp"))
                 .await
                 .map_err(|_| BackendError::TimedOut)?
-                .map_err(|_| BackendError::Disconnected)?;
+                .map_err(|error| {
+                    debug_error("SFTP subsystem request", &error);
+                    BackendError::Disconnected
+                })?;
 
             let sftp = RawSftpSession::new(channel.into_stream());
             sftp.set_timeout(request_timeout.as_secs());
@@ -486,7 +498,14 @@ fn ensure_within_root(root: &str, candidate: &str) -> Result<(), BackendError> {
     }
 }
 
+fn debug_error(scope: &str, error: &dyn std::fmt::Debug) {
+    if std::env::var_os("ORUN_SFTP_DEBUG").is_some() {
+        eprintln!("orun-sftp: {scope} failed: {error:?}");
+    }
+}
+
 fn map_sftp_error(error: SftpError) -> BackendError {
+    debug_error("SFTP request", &error);
     match error {
         SftpError::Timeout => BackendError::TimedOut,
         SftpError::Status(status) => match status.status_code {
