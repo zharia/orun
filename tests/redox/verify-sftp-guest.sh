@@ -36,7 +36,7 @@ sudo chown root:root /var/lib/orun-sftp-root /var/lib/orun-sftp-root/home /var/l
 sudo chmod 755 /var/lib/orun-sftp-root /var/lib/orun-sftp-root/home /var/lib/orun-sftp-root/outside
 sudo chown runner:runner /var/lib/orun-sftp-root/home/runner
 sudo chmod 755 /var/lib/orun-sftp-root/home/runner
-printf 'ORUN_FROM_HOST\\n' | sudo tee /var/lib/orun-sftp-root/home/runner/from-host.txt >/dev/null
+printf 'ORUN_FROM_HOST\n' | sudo tee /var/lib/orun-sftp-root/home/runner/from-host.txt >/dev/null
 sudo ssh-keygen -q -t ed25519 -N "" -f /tmp/orun-ws10-guest-host-key
 echo "runner:ws10-integration-password" | sudo chpasswd
 cat > /tmp/orun-ws10-guest-sshd.conf <<'EOF'
