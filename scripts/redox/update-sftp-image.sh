@@ -48,10 +48,15 @@ printf 'Backup: %s\n' "$backup"
 
 (
   cd "$REDOX_CHECKOUT"
-  make push \
+  # rp.<recipe> rebuilds only the named cookbook package (and its declared
+  # dependencies), then mounts the existing image and pushes that package.
+  # PODMAN_BUILD=0 keeps the FUSE mount on the host; no full OS image target
+  # (make all) is invoked.
+  make "rp.orun-sftp-daemon" \
     "ARCH=$REDOX_ARCH" \
     "CONFIG_NAME=$REDOX_CONFIG" \
-    PODMAN_BUILD=1 \
+    PODMAN_BUILD=0 \
+    ALLOW_FSTOOLS=1 \
     "PREFIX_BINARY=$REDOX_PREFIX_BINARY" \
     "PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER" \
     "REPO_BINARY=$REDOX_REPO_BINARY" \
@@ -74,7 +79,7 @@ updated=true
   printf 'image_size_bytes=%s\n' "$(stat -c %s "$image")"
   printf 'image_before_sha256=%s\n' "$before_sha"
   printf 'image_after_sha256=%s\n' "$after_sha"
-  printf 'update_method=make push (incremental cookbook package update)'
+  printf 'update_method=make rp.orun-sftp-daemon (targeted cookbook rebuild and image push)'
   printf 'kernel_rebuild=not_requested\n'
   printf 'guest_package_presence=passed\n'
   printf 'result=passed\n'
