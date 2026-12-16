@@ -25,7 +25,7 @@ use syscall::error::{
 };
 use syscall::flag::{
     AT_REMOVEDIR, O_ACCMODE, O_APPEND, O_CREAT, O_DIRECTORY, O_EXCL, O_RDONLY, O_RDWR, O_TRUNC,
-    O_WRONLY, O_NONBLOCK,
+    O_WRONLY, O_NONBLOCK, O_NOFOLLOW,
 };
 use syscall::schemev2::NewFdFlags;
 
@@ -190,7 +190,11 @@ impl SftpScheme {
             return open_result(0);
         };
         let resolved = self.resolved(&path)?;
-        if fcntl_flags as usize & O_NONBLOCK != 0 {
+        let supported_open_flags =
+            O_ACCMODE | O_CREAT | O_EXCL | O_TRUNC | O_APPEND | O_DIRECTORY;
+        if flags & !supported_open_flags != 0
+            || fcntl_flags as usize & !O_APPEND != 0
+        {
             return Err(Error::new(EOPNOTSUPP));
         }
         let access = match flags & O_ACCMODE {
@@ -916,6 +920,26 @@ mod tests {
         assert_eq!(
             scheme.resolve_at(directory, "../outside").unwrap_err().errno,
             EINVAL
+        );
+    }
+
+    #[test]
+    fn openat_rejects_unimplemented_symlink_and_descriptor_flags() {
+        let mut scheme = scheme();
+        let ctx = context();
+        assert_eq!(
+            scheme
+                .openat(0, "archive/sub/file.txt", O_RDONLY | O_NOFOLLOW, 0, &ctx)
+                .unwrap_err()
+                .errno,
+            EOPNOTSUPP
+        );
+        assert_eq!(
+            scheme
+                .openat(0, "archive/sub/file.txt", O_RDONLY, O_NONBLOCK as u32, &ctx)
+                .unwrap_err()
+                .errno,
+            EOPNOTSUPP
         );
     }
 
