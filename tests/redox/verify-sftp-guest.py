@@ -81,9 +81,9 @@ def qemu_command(checkout: Path, build_dir: Path, image: Path, extra_disk: Path)
 def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeout: int) -> None:
     build_dir = checkout / "build" / "x86_64" / "desktop"
     build_dir.mkdir(parents=True, exist_ok=True)
-    guest_image = build_dir / "harddrive.img"
-    if image.resolve() != guest_image.resolve():
-        shutil.copy2(image, guest_image)
+    # Boot the verified artifact in place. Copying this large disk into the
+    # checkout wastes runner time and storage without changing the test.
+    guest_image = image
     extra_disk = build_dir / "extra.img"
     if not extra_disk.exists():
         with extra_disk.open("wb") as stream:
