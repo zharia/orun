@@ -67,7 +67,7 @@ impl SftpScheme {
         let directory = self
             .handles
             .get_directory(orun_sftp_core::SchemeHandle::from_raw(handle))
-            .map_err(map_handle_error)?;
+            .map_err(map_directory_handle_error)?;
         let remote = directory
             .path
             .join(path)
@@ -130,7 +130,7 @@ impl SftpScheme {
         self.handles
             .get_directory(orun_sftp_core::SchemeHandle::from_raw(handle))
             .map(|record| record.snapshot.clone())
-            .map_err(map_handle_error)
+            .map_err(map_directory_handle_error)
     }
 
     fn resource_path(&self, id: usize) -> Result<String> {
@@ -380,11 +380,14 @@ impl SchemeSync for SftpScheme {
         _ctx: &CallerCtx,
     ) -> Result<usize> {
         let handle = u64::try_from(id).map_err(|_| Error::new(EBADF))?;
-        let record = self
+        let resource = self
             .handles
-            .get(orun_sftp_core::SchemeHandle::from_raw(handle))
+            .get_resource(orun_sftp_core::SchemeHandle::from_raw(handle))
             .map_err(map_handle_error)?
             .clone();
+        let OpenResourceRecord::File(record) = resource else {
+            return Err(Error::new(EISDIR));
+        };
         if !record.access.can_read() {
             return Err(Error::new(EACCES));
         }
@@ -404,11 +407,14 @@ impl SchemeSync for SftpScheme {
         _ctx: &CallerCtx,
     ) -> Result<usize> {
         let handle = u64::try_from(id).map_err(|_| Error::new(EBADF))?;
-        let record = self
+        let resource = self
             .handles
-            .get(orun_sftp_core::SchemeHandle::from_raw(handle))
+            .get_resource(orun_sftp_core::SchemeHandle::from_raw(handle))
             .map_err(map_handle_error)?
             .clone();
+        let OpenResourceRecord::File(record) = resource else {
+            return Err(Error::new(EISDIR));
+        };
         if !record.access.can_write() {
             return Err(Error::new(EACCES));
         }
@@ -606,6 +612,15 @@ fn map_handle_error(error: HandleError) -> Error {
         HandleError::Exhausted => Error::new(ENOSPC),
     }
 }
+
+fn map_directory_handle_error(error: HandleError) -> Error {
+    match error {
+        HandleError::Invalid => Error::new(EBADF),
+        HandleError::WrongKind => Error::new(ENOTDIR),
+        HandleError::Exhausted => Error::new(ENOSPC),
+    }
+}
+
 
 fn map_backend_error(error: BackendError) -> Error {
     match error {
