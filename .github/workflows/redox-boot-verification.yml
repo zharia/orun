@@ -85,8 +85,8 @@ jobs:
           git -C .cache/redox remote add origin "$REDOX_SOURCE_URL"
           git -C .cache/redox fetch --depth 1 origin "$REDOX_REVISION"
           git -C .cache/redox checkout --detach FETCH_HEAD
-          printf 'PODMAN_BUILD?=0\\nARCH?=%s\\nCONFIG_NAME?=%s\\nREPO_BINARY?=%s\\nUSE_SELINUX?=%s\\n' \\
-            "$REDOX_ARCH" "$REDOX_CONFIG" "$REDOX_REPO_BINARY" "$REDOX_USE_SELINUX" \\
+          printf 'PODMAN_BUILD?=0\nARCH?=%s\nCONFIG_NAME?=%s\nREPO_BINARY?=%s\nUSE_SELINUX?=%s\n' \
+            "$REDOX_ARCH" "$REDOX_CONFIG" "$REDOX_REPO_BINARY" "$REDOX_USE_SELINUX" \
             > .cache/redox/.config
           echo "REDOX_REVISION=$REDOX_REVISION" >> "$GITHUB_ENV"
 
