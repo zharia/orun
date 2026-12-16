@@ -149,3 +149,20 @@ Basic Testing run #184 completed successfully against commit
 The preceding run #182 exposed a real boundary defect in the handle allocator: allocating `u64::MAX` failed because the implementation attempted to increment before returning the final valid ID. The allocator now stores the next ID as `Option<u64>`, allowing the final ID exactly once and then reporting exhaustion without wrapping. The regression test now passes in #184.
 
 This is the first green CI result for the new Rust core. It validates formatting and host-side unit tests only; it does not validate Redox target compilation, scheme registration, SSH/SFTP interoperability, or guest runtime behavior.
+
+
+## 9. Backend contract exercised with a deterministic fake
+
+A test-only fake backend now exercises the `RemoteFileSystem` contract rather than merely compiling its method signatures. It verifies:
+- explicit-offset reads and writes, including sparse zero-fill behavior;
+- access-mode enforcement;
+- handle invalidation after close;
+- exclusive-create collision handling.
+
+Basic Testing run #187 completed successfully against
+`203b517689d2dc3c3c82aab58288b430565cfede`:
+- patch hygiene and shell automation passed;
+- Rust formatting passed;
+- all 22 workspace library tests passed.
+
+The fake backend is test infrastructure, not a production SFTP implementation. The core still has no Redox scheme daemon and no SSH transport.
