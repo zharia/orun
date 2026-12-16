@@ -34,6 +34,7 @@ def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int) -> None
             stream.truncate(64 * 1024 * 1024)
 
     host_key = os.environ["ORUN_SFTP_TEST_HOST_KEY"].strip()
+    wrong_host_key = os.environ["ORUN_SFTP_TEST_WRONG_HOST_KEY"].strip()
     password = os.environ["ORUN_SFTP_TEST_PASSWORD"]
     config_lines = [
         "[profiles.archive]",
@@ -50,6 +51,12 @@ def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int) -> None
         "printf '%s\\n' "
         + " ".join(shlex.quote(line) for line in config_lines)
         + " > /home/user/sftp.toml"
+    )
+    wrong_key_lines = [line.replace(host_key, wrong_host_key) for line in config_lines]
+    wrong_key_config_command = (
+        "printf '%s\\n' "
+        + " ".join(shlex.quote(line) for line in wrong_key_lines)
+        + " > /home/user/sftp-wrong-key.toml"
     )
 
     command = [
@@ -85,6 +92,21 @@ def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int) -> None
             child.expect_exact("/usr/bin/orun-sftp-daemon")
             child.expect_exact(PROMPT)
 
+            child.sendline(wrong_key_config_command)
+            child.expect_exact(PROMPT)
+            child.sendline(
+                "( /usr/bin/orun-sftp-daemon /home/user/sftp-wrong-key.toml "
+                ">/tmp/orun-sftp-wrong-key.log 2>&1; "
+                "echo $? >/tmp/orun-sftp-wrong-key.status ) &"
+            )
+            child.expect_exact(PROMPT)
+            child.sendline("sleep 5; cat /tmp/orun-sftp-wrong-key.status")
+            child.expect_exact("1", timeout=15)
+            child.expect_exact(PROMPT)
+            child.sendline("cat /tmp/orun-sftp-wrong-key.log")
+            child.expect_exact("could not connect SFTP profile archive", timeout=10)
+            child.expect_exact(PROMPT)
+
             child.sendline(config_command)
             child.expect_exact(PROMPT)
             child.sendline(
@@ -108,6 +130,10 @@ def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int) -> None
 
             child.sendline("cat /scheme/sftp/archive/outside-link")
             child.expect_exact("Permission denied", timeout=30)
+            child.expect_exact(PROMPT)
+
+            child.sendline("cat /scheme/sftp/archive/dangling-link")
+            child.expect_exact("No such file or directory", timeout=30)
             child.expect_exact(PROMPT)
 
             child.sendline("cat /scheme/sftp/archive/from-host.txt")
@@ -187,8 +213,10 @@ def main() -> int:
                 "qemu_network=user-mode-e1000",
                 "host_endpoint=10.0.2.2:2222",
                 "guest_scheme=/scheme/sftp/archive",
-                "ssh_host_key_pinning=passed",
+                "ssh_host_key_pinning_acceptance=passed",
+                "ssh_wrong_host_key_rejection=passed",
                 "password_authentication=passed",
+                "dangling_symlink=passed",
                 "remote_file_read=passed",
                 "remote_file_write=passed",
                 "remote_rename=passed",
