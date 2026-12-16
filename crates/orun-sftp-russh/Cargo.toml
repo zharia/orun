@@ -1,0 +1,13 @@
+[package]
+name = "orun-sftp-russh"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+orun-sftp-core = { path = "../orun-sftp-core" }
+russh = { version = "=0.66.1", default-features = false, features = ["ring"] }
+russh-sftp = "=4.0.0"
+tokio = { version = "1", default-features = false, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
