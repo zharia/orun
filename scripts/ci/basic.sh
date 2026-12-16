@@ -58,4 +58,6 @@ if grep -REn 'make (pull|clean|distclean)|podman_bootstrap\.sh|git pull' scripts
   exit 1
 fi
 
+bash scripts/ci/integration.sh --ci
+
 printf 'Basic script, source-pin and non-destructive automation checks passed.\n'
