@@ -218,3 +218,55 @@ Basic Testing run #197 passed against commit `40bcaad165f91f8287b33b9ac946833d71
 - all 28 workspace library tests passed.
 
 This advances the adapter's resource model, but it is still not the Redox provider itself. The next implementation boundary must connect these tested resource records to the actual SchemeSync callbacks and Redox dirent buffer semantics, after confirming the target ABI and runtime constraints.
+
+
+## 12. Native SchemeSync adapter implementation
+
+The first native adapter now exists in `crates/orun-sftp-redox`. It is a separate Cargo package, excluded from the stable host workspace because the pinned `redox-scheme 0.12.0` crate uses a nightly-only feature. Its direct Redox dependencies are exact-version pins:
+
+- `redox-scheme = 0.12.0`
+- `redox_syscall = 0.9.5`
+
+The package implements `SchemeSync` and includes a `serve(SftpScheme)` entry point which:
+
+1. creates a Redox scheme socket through `Socket::create()`;
+2. registers the name `sftp` in the current namespace using `register_sync_scheme()`;
+3. services scheme requests through `CallRequest::handle_sync()`;
+4. handles close/detach notifications and explicitly rejects unsupported descriptor passing.
+
+The adapter is backend-injected. `SftpScheme::add_profile` binds one `RemoteFileSystem` implementation to each configured profile. This isolates scheme semantics from the still-unselected SSH/SFTP transport. No host filesystem API is used.
+
+### Implemented operations
+
+- Scheme root is resource ID zero and enumerates profile names locally without network I/O.
+- `openat` resolves profile-root and directory-relative paths, rejects traversal, opens remote files and directories, supports create/exclusive/truncate/append flags, and creates directories using the Redox directory-create open flags.
+- `read` and `write` preserve explicit offsets, enforce access mode, and implement append by obtaining the current remote size.
+- `fsize`, `fpath`, `fstat`, and `inode` expose remote resource metadata and stable synthetic inode identities.
+- `getdents` serializes the pinned Redox `DirentBuf` format from immutable snapshots, preserving the opaque offset cookie and accepting partial results when a subsequent variable-length entry no longer fits.
+- `unlinkat`, `frenameat`, `ftruncate`, `fsync`, and `on_close` delegate to the profile backend. `fsync` does not inherit the trait's false-success default: the backend must explicitly report success or unsupported durability.
+- Unsupported operations retain explicit unsupported errors from the provider trait; descriptor passing is not enabled.
+
+### Adapter tests and CI
+
+A dedicated nightly workflow compiles and tests this package against the exact `redox-scheme 0.12.0` and `redox_syscall 0.9.5` API. It exercises:
+
+- local profile-root enumeration;
+- openat relative to an already-open remote directory;
+- traversal rejection;
+- directory creation through Redox open flags;
+- Redox dirent serialization and opaque directory offsets;
+- backend handle cleanup and scheme-resource invalidation on close.
+
+The first successful adapter test run was Basic Testing-independent workflow run #12, against commit `52e7639fd2ed33eba5813c05e6c6306d9687a1fe`: all 5 adapter tests passed. Basic Testing run #219 against the same commit passed formatting and all 31 core library tests.
+
+### Explicit remaining gaps
+
+This is a compiled, tested host-side SchemeSync adapter, not yet a functioning SFTP mount in a Redox guest:
+
+- There is no production SSH/SFTP backend or executable configuration loader yet. The caller must inject a backend for each profile.
+- The dedicated workflow compiles and tests on Linux with nightly Rust; it does not cross-compile for `x86_64-unknown-redox`, build an Ọ̀run image, register the scheme in a guest, or exercise real Redox syscalls.
+- The exact kernel commit used by the image build remains unpinned, as described in section 5.
+- Remote symlink confinement, strict host-key verification, credentials, TCP/DNS, entropy and crypto compatibility remain transport gates.
+- Metadata fields unavailable through the current backend contract (notably remote ownership and timestamps) are not fabricated as authoritative values; the adapter currently supplies conservative synthetic stat fields.
+
+The next gates are therefore target compilation and guest registration, followed by a real outbound SFTP backend. Do not mark WS-10 complete or ADR-0002 accepted until those gates and end-to-end interoperability tests pass.
