@@ -25,4 +25,4 @@ jobs:
         uses: dtolnay/rust-toolchain@nightly
 
       - name: Check native adapter API integration
-        run: cargo check --manifest-path crates/orun-sftp-redox/Cargo.toml --all-targets
+        run: cargo test --manifest-path crates/orun-sftp-redox/Cargo.toml
