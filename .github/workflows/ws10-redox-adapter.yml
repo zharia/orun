@@ -8,6 +8,7 @@ on:
       - "crates/orun-sftp-core/**"
       - "crates/orun-sftp-redox/**"
       - "crates/orun-sftp-russh/**"
+      - "crates/orun-sftp-daemon/**"
       - "crates/orun-sftp-transport-probe/**"
       - ".github/workflows/ws10-redox-adapter.yml"
   workflow_dispatch:
@@ -89,6 +90,9 @@ jobs:
 
       - name: Type-check candidate SSH/SFTP backend for Redox
         run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-transport-probe/Cargo.toml --target x86_64-unknown-redox
+
+      - name: Type-check the Redox scheme daemon
+        run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-daemon/Cargo.toml --target x86_64-unknown-redox
 
       - name: Publish resolved transport dependency lockfile
         uses: actions/upload-artifact@v4
