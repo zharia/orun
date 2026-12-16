@@ -21,11 +21,11 @@ use syscall::data::Stat;
 use syscall::dirent::{DirentBuf, DirentKind, DirEntry};
 use syscall::error::{
     Error, Result, EACCES, EBADF, ECONNRESET, EEXIST, EINVAL, EIO, EISDIR, ENOENT, ENOSPC,
-    ENOTDIR, EOPNOTSUPP, ETIMEDOUT, EXDEV,
+    ENOTDIR, EOPNOTSUPP, ETIMEDOUT, EXDEV, EBUSY,
 };
 use syscall::flag::{
     AT_REMOVEDIR, O_ACCMODE, O_APPEND, O_CREAT, O_DIRECTORY, O_EXCL, O_RDONLY, O_RDWR, O_TRUNC,
-    O_WRONLY,
+    O_WRONLY, O_NONBLOCK,
 };
 use syscall::schemev2::NewFdFlags;
 
@@ -206,6 +206,9 @@ impl SftpScheme {
             return Ok(open_result(0)?);
         };
         let resolved = self.resolved(&path)?;
+        if fcntl_flags as usize & O_NONBLOCK != 0 {
+            return Err(Error::new(EOPNOTSUPP));
+        }
         let access = match flags & O_ACCMODE {
             O_RDONLY => AccessMode::ReadOnly,
             O_WRONLY => AccessMode::WriteOnly,
@@ -309,6 +312,9 @@ impl SchemeSync for SftpScheme {
             return Err(Error::new(EBUSY));
         }
         let backend = self.backends.get_mut(&resolved.profile).ok_or(Error::new(ENOENT))?;
+        if flags & !AT_REMOVEDIR != 0 {
+            return Err(Error::new(EINVAL));
+        }
         if flags & AT_REMOVEDIR != 0 {
             backend.remove_directory(&resolved.remote_path).map_err(map_backend_error)
         } else {
@@ -357,10 +363,14 @@ impl SchemeSync for SftpScheme {
         if !record.access.can_write() {
             return Err(Error::new(EACCES));
         }
+        let resolved = self.resolved(&SchemePath::from_parts(
+            record.profile.clone(),
+            record.path.clone(),
+        ))?;
         let backend = self.backends.get_mut(&record.profile).ok_or(Error::new(ENOENT))?;
         let write_offset = if record.append {
             backend
-                .metadata(&self.resolved(&SchemePath::from_parts(record.profile.clone(), record.path.clone()))?.remote_path)
+                .metadata(&resolved.remote_path)
                 .map_err(map_backend_error)?
                 .size
         } else {
@@ -432,11 +442,6 @@ impl SchemeSync for SftpScheme {
             }
         }
         Ok(buf)
-    }
-
-    fn unlinkat(&mut self, fd: usize, path: &str, flags: usize, ctx: &CallerCtx) -> Result<()> {
-        let _ = (fd, path, flags, ctx);
-        Err(Error::new(EOPNOTSUPP))
     }
 
     fn frenameat(
