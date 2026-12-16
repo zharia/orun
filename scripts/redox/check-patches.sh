@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
+
+validate_pin
+need git
+
+tmp_root="$(mktemp -d)"
+trap 'rm -rf "$tmp_root"' EXIT
+checkout="$tmp_root/redox"
+
+git clone --filter=blob:none --no-checkout "$REDOX_SOURCE_URL" "$checkout"
+git -C "$checkout" fetch --no-tags --depth 1 origin "$REDOX_REVISION"
+git -C "$checkout" checkout --detach "$REDOX_REVISION"
+
+patch_files=( "$ORUN_ROOT"/patches/redox/*.patch )
+(( ${#patch_files[@]} > 0 )) || die "no upstream Redox patches are available"
+for patch_file in "${patch_files[@]}"; do
+  [[ -s "$patch_file" ]] || die "empty Redox patch: $patch_file"
+  git -C "$checkout" apply --check "$patch_file" ||
+    die "Redox patch does not apply to pinned revision: $patch_file"
+  git -C "$checkout" apply "$patch_file"
+  printf 'Applied %s\n' "$(basename "$patch_file")"
+done
+
+printf 'All Redox patches apply to pinned revision %s\n' "$REDOX_REVISION"
