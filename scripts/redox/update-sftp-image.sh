@@ -37,7 +37,7 @@ rm -rf "$REPO_DIR"
 mkdir -p "$REPO_DIR"
 
 workflow="ws10-redox-guest-integration.yml"
-repo_full="$(git -C "$ORUN_ROOT" remote get-url origin | sed -E 's#^(git@github.com:|https://github.com/)([^/]+/[^/]+)(\\.git)?$#\\2#')"
+repo_full="$(git -C "$ORUN_ROOT" remote get-url origin | sed -E 's#^(git@github.com:|https://github.com/)([^/]+/[^/]+)(\.git)?$#\2#')"
 [[ "$repo_full" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "could not determine GitHub repository from origin remote"
 run_id="$(gh run list --repo "$repo_full" --workflow "$workflow" --branch workstream/ws-10-redox-sftp --status success --limit 20 --json databaseId --jq '.[0].databaseId')"
 [[ -n "$run_id" && "$run_id" != null ]] || die "no successful package repository workflow run found"
