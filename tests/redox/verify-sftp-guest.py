@@ -96,7 +96,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
         'host = "10.0.2.2"',
         "port = 2222",
         'username = "runner"',
-        'password_file = "/root/sftp-password"',
+        'password_file = "/home/root/sftp-password"',
         f'host_key = "{host_key}"',
         'remote_root = "/home/runner"',
         "connect_timeout_secs = 10",
@@ -105,13 +105,13 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
     config_command = (
         "printf '%s\\n' "
         + " ".join(shlex.quote(line) for line in config_lines)
-        + " > /root/sftp.toml"
+        + " > /home/root/sftp.toml"
     )
     wrong_key_lines = [line.replace(host_key, wrong_host_key) for line in config_lines]
     wrong_key_config_command = (
         "printf '%s\\n' "
         + " ".join(shlex.quote(line) for line in wrong_key_lines)
-        + " > /root/sftp-wrong-key.toml"
+        + " > /home/root/sftp-wrong-key.toml"
     )
 
     command = qemu_command(checkout, build_dir, guest_image, extra_disk)
@@ -129,6 +129,9 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
         child.logfile_read = log
         try:
             child.expect_exact(LOGIN)
+            # Disable terminal input echo so prompt matching cannot consume the
+            # prompt echoed before a command has actually finished executing.
+            child.setecho(False)
             child.sendline("root")
             child.expect(re.compile(r"(?i)password:"))
             child.sendline("password")
@@ -169,7 +172,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
 
             child.sendline(
                 "printf '%s' " + shlex.quote(password)
-                + " > /root/sftp-password && chmod 600 /root/sftp-password"
+                + " > /home/root/sftp-password && chmod 600 /home/root/sftp-password"
             )
             child.expect(PROMPT)
 
@@ -178,7 +181,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             # Keep the negative test free of shell-specific redirection and
             # subshell syntax: ion's parser differs from POSIX shells.
             child.sendline(
-                "/usr/bin/orun-sftp-daemon /root/sftp-wrong-key.toml"
+                "/usr/bin/orun-sftp-daemon /home/root/sftp-wrong-key.toml"
             )
             child.expect_exact(
                 "could not connect SFTP profile archive", timeout=30
@@ -191,7 +194,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             child.expect(PROMPT)
 
             child.sendline(
-                "/usr/bin/orun-sftp-daemon /root/sftp.toml &"
+                "/usr/bin/orun-sftp-daemon /home/root/sftp.toml &"
             )
             child.expect(PROMPT)
             time.sleep(12)
