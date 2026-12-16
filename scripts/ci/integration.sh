@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-set -x
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
 
@@ -12,7 +11,7 @@ case "${1:---ci}" in
     # The local artifact launcher must remain independent of the Redox source/build tree.
     ! grep -Eq '(^|[[:space:]])(git|make)([[:space:]]|$)' scripts/redox/boot-latest.sh
     grep -q 'exec qemu-system-x86_64' scripts/redox/boot-latest.sh
-    grep -q 'if [[ "$download_only" == true ]]' scripts/redox/boot-latest.sh
+    grep -Fq 'if [[ "$download_only" == true ]]' scripts/redox/boot-latest.sh
     source config/redox.env
     [[ "$REDOX_REVISION" =~ ^[0-9a-f]{40}$ ]]
     grep -q 'Check out Ọ̀run verification harness' .github/workflows/redox-boot-verification.yml
