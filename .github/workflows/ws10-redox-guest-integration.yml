@@ -77,7 +77,7 @@ jobs:
             echo "Cached Redox revision is incompatible: $revision (expected $REDOX_REVISION)." >&2
             exit 1
           }
-          expected_config="$(printf 'PODMAN_BUILD?=1\\nARCH?=%s\\nCONFIG_NAME?=%s\\nREPO_BINARY?=%s\\nUSE_SELINUX?=%s\\n' "$REDOX_ARCH" "$REDOX_CONFIG" "$REDOX_REPO_BINARY" "$REDOX_USE_SELINUX")"
+          expected_config="$(printf '%s\\n' 'PODMAN_BUILD?=1' "ARCH?=$REDOX_ARCH" "CONFIG_NAME?=$REDOX_CONFIG" "REPO_BINARY?=$REDOX_REPO_BINARY" "USE_SELINUX?=$REDOX_USE_SELINUX")"
           [[ -f .cache/redox/.config && "$(cat .cache/redox/.config)" == "$expected_config" ]] || {
             echo "Cached Redox build configuration is incompatible; refusing to bootstrap a full OS toolchain in this guest-test job." >&2
             exit 1
