@@ -22,6 +22,61 @@ WELCOME = "Welcome to Redox OS!"
 PROMPT = ">>>"
 
 
+def qemu_command(checkout: Path, build_dir: Path, image: Path, extra_disk: Path) -> list[str]:
+    qemu = shutil.which("qemu-system-x86_64")
+    if not qemu:
+        raise RuntimeError("qemu-system-x86_64 is required")
+
+    args = [
+        qemu, "-d", "guest_errors", "-name", "Redox OS x86_64",
+        "-smp", "4", "-m", "2048", "-machine", "q35", "-cpu", "core2duo",
+    ]
+
+    combined_firmware = next(
+        (p for p in (Path("/usr/share/ovmf/OVMF.fd"), Path("/usr/share/OVMF/OVMF.fd")) if p.is_file()),
+        None,
+    )
+    if combined_firmware:
+        args += ["-bios", str(combined_firmware)]
+    else:
+        code = next(
+            (p for p in (
+                Path("/usr/share/OVMF/OVMF_CODE.fd"),
+                Path("/usr/share/ovmf/OVMF_CODE.fd"),
+                Path("/usr/share/qemu/edk2-x86_64-code.fd"),
+            ) if p.is_file()),
+            None,
+        )
+        variables = next(
+            (p for p in (
+                Path("/usr/share/OVMF/OVMF_VARS.fd"),
+                Path("/usr/share/OVMF/OVMF_VARS_4M.fd"),
+                Path("/usr/share/ovmf/OVMF_VARS.fd"),
+            ) if p.is_file()),
+            None,
+        )
+        if not code or not variables:
+            raise RuntimeError("UEFI firmware unavailable; install the ovmf package")
+        vars_copy = build_dir / "fw_vars.bin"
+        shutil.copy2(variables, vars_copy)
+        args += [
+            "-drive", f"if=pflash,format=raw,unit=0,file={code},readonly=on",
+            "-drive", f"if=pflash,format=raw,unit=1,file={vars_copy}",
+        ]
+
+    args += [
+        "-chardev", "stdio,id=debug,signal=off,mux=on",
+        "-serial", "chardev:debug", "-mon", "chardev=debug",
+        "-device", "e1000,netdev=net0,id=nic0", "-netdev", "user,id=net0",
+        "-nographic", "-vga", "none",
+        "-drive", f"file={image},format=raw,if=none,id=drv0",
+        "-device", "nvme,drive=drv0,serial=NVME_SERIAL",
+        "-drive", f"file={extra_disk},format=raw,if=none,id=drv1",
+        "-device", "nvme,drive=drv1,serial=NVME_EXTRA",
+    ]
+    return args
+
+
 def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeout: int) -> None:
     build_dir = checkout / "build" / "x86_64" / "desktop"
     build_dir.mkdir(parents=True, exist_ok=True)
@@ -59,17 +114,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
         + " > /home/user/sftp-wrong-key.toml"
     )
 
-    command = [
-        "make", "qemu",
-        "ARCH=x86_64",
-        "CONFIG_NAME=desktop",
-        "PODMAN_BUILD=0",
-        "SKIP_CHECK_TOOLS=1",
-        "gpu=no",
-        "kvm=no",
-        "net=yes",
-        "serial=yes",
-    ]
+    command = qemu_command(checkout, build_dir, guest_image, extra_disk)
     child = pexpect.spawn(
         command[0],
         command[1:],
