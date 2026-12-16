@@ -1,0 +1,9 @@
+[package]
+name = "orun-sftp-core"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Transport-independent path and profile core for Ọ̀run's Redox SFTP scheme"
+
+[lib]
+path = "src/lib.rs"
