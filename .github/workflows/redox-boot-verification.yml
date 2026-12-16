@@ -28,10 +28,36 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Check out the exact build source
+      # The verifier is maintained by Ọ̀run, not by the historical commit that
+      # produced the image. Check out the workflow's current default-branch code.
+      - name: Check out Ọ̀run verification harness
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Resolve and validate the successful image build
+        id: build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN_ID: ${{ github.event.workflow_run.id || inputs.build_run_id }}
+        run: |
+          set -euo pipefail
+          run_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID")"
+          [[ "$(jq -r '.name' <<<"$run_json")" == "Build Redox" ]]
+          [[ "$(jq -r '.path' <<<"$run_json")" == ".github/workflows/build-redox.yml" ]]
+          [[ "$(jq -r '.conclusion' <<<"$run_json")" == "success" ]]
+          build_sha="$(jq -r '.head_sha' <<<"$run_json")"
+          [[ "$build_sha" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags --depth=1 origin "$build_sha"
+          git show "$build_sha:config/redox.env" > .orun-build-redox.env
+          if ! cmp -s .orun-build-redox.env config/redox.env; then
+            echo "The current verification harness uses a different Redox build configuration." >&2
+            echo "Refusing to verify an image with mismatched source/target pins." >&2
+            diff -u .orun-build-redox.env config/redox.env || true
+            exit 1
+          fi
+          echo "run_id=$BUILD_RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$build_sha" >> "$GITHUB_OUTPUT"
+          echo "Verified build source: $build_sha"
 
       - name: Install QEMU and console automation
         shell: bash
@@ -40,14 +66,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes make qemu-system-x86 ovmf python3-pexpect
 
-      - name: Download the image produced by the triggering build
+      - name: Download the image produced by the validated build
         uses: actions/download-artifact@v4
         with:
-          name: redox-x86_64-desktop-${{ github.event.workflow_run.id || inputs.build_run_id }}
+          name: redox-x86_64-desktop-${{ steps.build.outputs.run_id }}
           path: .cache/redox/build/x86_64/desktop
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
-          run-id: ${{ github.event.workflow_run.id || inputs.build_run_id }}
+          run-id: ${{ steps.build.outputs.run_id }}
 
       - name: Check out the pinned Redox build system
         shell: bash
@@ -59,8 +85,8 @@ jobs:
           git -C .cache/redox remote add origin "$REDOX_SOURCE_URL"
           git -C .cache/redox fetch --depth 1 origin "$REDOX_REVISION"
           git -C .cache/redox checkout --detach FETCH_HEAD
-          printf 'PODMAN_BUILD?=0\nARCH?=%s\nCONFIG_NAME?=%s\nREPO_BINARY?=%s\nUSE_SELINUX?=%s\n' \
-            "$REDOX_ARCH" "$REDOX_CONFIG" "$REDOX_REPO_BINARY" "$REDOX_USE_SELINUX" \
+          printf 'PODMAN_BUILD?=0\\nARCH?=%s\\nCONFIG_NAME?=%s\\nREPO_BINARY?=%s\\nUSE_SELINUX?=%s\\n' \\
+            "$REDOX_ARCH" "$REDOX_CONFIG" "$REDOX_REPO_BINARY" "$REDOX_USE_SELINUX" \\
             > .cache/redox/.config
           echo "REDOX_REVISION=$REDOX_REVISION" >> "$GITHUB_ENV"
 
@@ -76,7 +102,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: redox-boot-evidence-${{ github.event.workflow_run.id || inputs.build_run_id }}
+          name: redox-boot-evidence-${{ steps.build.outputs.run_id || github.run_id }}
           path: .orun/evidence/
           if-no-files-found: warn
           retention-days: 14
