@@ -3,6 +3,8 @@ use std::{
     env,
     error::Error,
     fs,
+    fs::OpenOptions,
+    io::Write,
     process::ExitCode,
     time::Duration,
 };
@@ -70,6 +72,20 @@ fn default_request_timeout() -> u64 {
     15
 }
 
+fn diagnostic(message: &str) {
+    eprintln!("{message}");
+    if let Some(path) = env::var_os("ORUN_SFTP_LOG_FILE") {
+        let result = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .and_then(|mut file| writeln!(file, "{message}"));
+        if let Err(error) = result {
+            eprintln!("orun-sftp-daemon: could not append diagnostic log: {error}");
+        }
+    }
+}
+
 fn run() -> Result<(), Box<dyn Error>> {
     let config_path = env::args()
         .nth(1)
@@ -114,9 +130,10 @@ fn run() -> Result<(), Box<dyn Error>> {
         scheme
             .add_profile(ProfileMount { name, remote_root }, backend)
             .map_err(|error| format!("could not register profile {profile_name}: {error:?}"))?;
-        eprintln!("registered outbound SFTP profile: {profile_name}");
+        diagnostic(&format!("registered outbound SFTP profile: {profile_name}"));
     }
 
+    diagnostic("starting Redox sftp scheme service");
     serve(scheme).map_err(|error| format!("SFTP scheme service failed: {error:?}"))?;
     Ok(())
 }
@@ -125,7 +142,7 @@ fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("orun-sftp-daemon: {error}");
+            diagnostic(&format!("orun-sftp-daemon: {error}"));
             ExitCode::FAILURE
         }
     }
