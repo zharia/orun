@@ -203,19 +203,19 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
 
             run_command(child, config_command)
             run_command(child, "export ORUN_SFTP_DEBUG=1")
-            # Preserve the daemon's stderr separately: background-job diagnostics
-            # otherwise interleave with Ion's prompt and are difficult to assert.
+            # Redox Ion does not provide POSIX-compatible file-descriptor
+            # redirection. Keep daemon diagnostics on the serial console and
+            # inspect the host-side pexpect capture instead.
             run_command(
                 child,
-                "/usr/bin/orun-sftp-daemon /home/root/sftp.toml "
-                "> /home/root/sftp-daemon.stdout 2> /home/root/sftp-daemon.stderr &",
+                "/usr/bin/orun-sftp-daemon /home/root/sftp.toml &",
             )
             time.sleep(12)
-            daemon_log = run_command(child, "cat /home/root/sftp-daemon.stderr", timeout=15)
+            daemon_log = log_path.read_text(encoding="utf-8", errors="replace")
             if "registered outbound SFTP profile: archive" not in daemon_log:
                 raise RuntimeError(
                     "SFTP daemon did not register the archive profile; "
-                    f"startup diagnostics: {daemon_log[-2000:]!r}"
+                    f"serial diagnostics: {daemon_log[-4000:]!r}"
                 )
 
             output = run_command(child, "ls /scheme/sftp/archive", timeout=30)
