@@ -307,7 +307,7 @@ qemu_args=(
   -device nvme,drive=drv0,serial=NVME_SERIAL
   -drive "file=$extra_disk,format=raw,if=none,id=drv1"
   -device nvme,drive=drv1,serial=NVME_EXTRA
-  -drive "if=pflash,format=raw,readonly=on,file=$firmware" 
+  -drive "if=pflash,format=raw,readonly=on,file=$firmware"
   -drive "if=pflash,format=raw,file=$vars_disk"
   "${accel_args[@]}"
 )
