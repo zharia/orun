@@ -2,7 +2,7 @@
 
 This is a deliberately small guest-side diagnostic, not the SFTP filesystem daemon.
 
-It checks the Redox entropy provider and, when given a host, exercises DNS resolution, a bounded `std::net::TcpStream` connection with read/write deadlines, and a bounded Tokio TCP connection.
+It checks the Redox entropy provider and, when given a host, exercises DNS resolution, selects an IPv4 result (the inspected Redox libc socket backend currently exposes AF_INET), then tests a bounded `std::net::TcpStream` connection with read/write deadlines and a bounded Tokio TCP connection.
 
 Build for Redox with the repository's WS-10 adapter workflow. In a booted Redox guest:
 
