@@ -13,14 +13,15 @@ Exit: scope, governance and architecture constraints are reviewable.
 - [x] Pin the Redox build-system source revision and record the selected official mirror.
 - [ ] Pin/record container image digest and transitive toolchain/package provenance; current upstream container and binary package inputs are not hermetic.
 - [ ] Optionally validate the Nix development shell and commit its lock file; do not make native Nix Redox builds a prerequisite.
-- [ ] Reproducibly obtain or build a Redox x86-64 image.
+- [x] Build a Redox x86-64 desktop disk image from the pinned source revision.
 - [ ] Launch Redox under QEMU using documented configuration.
 - [ ] Demonstrate completion of boot into functioning Redox userspace.
 - [ ] Demonstrate usable console/terminal access and execution of ordinary guest commands.
-- [ ] Demonstrate basic guest filesystem operation and write/read where writable storage is configured.
-- [ ] Capture a reproducible evidence bundle and failure diagnostics.
+- [ ] Demonstrate basic guest filesystem operation and write/read.
+- [ ] Demonstrate file persistence across a QEMU restart.
+- [ ] Capture a reproducible boot evidence bundle and failure diagnostics.
 - [ ] Document SFTP only as optional auxiliary tooling if supported.
-Exit: a clean supported setup produces a running, operable Redox OS instance under QEMU. A build, image, QEMU process or early boot message alone does not pass. See [the golden-path specification](specifications/runtime/REDOX_QEMU_GOLDEN_PATH.md).
+Exit: a clean supported setup produces a running, operable Redox OS instance under QEMU, including a demonstrated filesystem write/read across restart. A build, image, QEMU process or early boot message alone does not pass. See [the golden-path specification](specifications/runtime/REDOX_QEMU_GOLDEN_PATH.md).
 
 ## Phase 2 — Machine identity and lifecycle
 - [ ] Specify identity, ownership and lifecycle state machine.
