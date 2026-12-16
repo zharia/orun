@@ -529,6 +529,90 @@ mod tests {
     use super::*;
 
     #[test]
+    fn openssh_server_exercises_live_sftp_operations_when_configured() {
+        let host = match std::env::var("ORUN_SFTP_TEST_HOST") {
+            Ok(value) => value,
+            Err(_) => return,
+        };
+        let port = std::env::var("ORUN_SFTP_TEST_PORT")
+            .expect("SFTP test port")
+            .parse()
+            .expect("valid SFTP test port");
+        let username = std::env::var("ORUN_SFTP_TEST_USERNAME").expect("SFTP test username");
+        let password = std::env::var("ORUN_SFTP_TEST_PASSWORD").expect("SFTP test password");
+        let host_key_openssh =
+            std::env::var("ORUN_SFTP_TEST_HOST_KEY").expect("pinned SFTP host key");
+
+        let mut backend = RusshBackend::connect(ConnectionConfig {
+            host,
+            port,
+            username,
+            password,
+            host_key_openssh,
+            remote_root: "/home/runner".to_owned(),
+            connect_timeout: Duration::from_secs(10),
+            request_timeout: Duration::from_secs(15),
+        })
+        .expect("connect to the pinned OpenSSH SFTP test server");
+
+        let entries = backend.read_directory("/home/runner").unwrap();
+        assert!(entries.iter().any(|entry| entry.name == "from-host.txt"));
+
+        let outside = backend.metadata("/home/runner/outside-link");
+        assert_eq!(outside, Err(BackendError::PermissionDenied));
+
+        let dangling = backend.metadata("/home/runner/dangling-link").unwrap();
+        assert_eq!(dangling.kind, RemoteObjectKind::Symlink);
+
+        let source = backend
+            .open(
+                "/home/runner/from-host.txt",
+                AccessMode::ReadOnly,
+                OpenOptions::default(),
+            )
+            .unwrap();
+        let mut contents = [0u8; 64];
+        let count = backend.read(source, 0, &mut contents).unwrap();
+        assert_eq!(&contents[..count], b"ORUN_FROM_HOST\\n");
+        backend.close(source).unwrap();
+
+        let unique = format!(
+            "/home/runner/orun-live-sftp-{}-{}.txt",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        );
+        let handle = backend
+            .open(
+                &unique,
+                AccessMode::ReadWrite,
+                OpenOptions {
+                    create: true,
+                    exclusive: true,
+                    truncate: false,
+                    append: false,
+                },
+            )
+            .unwrap();
+        assert_eq!(backend.write(handle, 0, b"ORUN_LIVE_BACKEND"), 17);
+        backend.close(handle).unwrap();
+
+        let renamed = format!("{unique}.renamed");
+        backend.rename(&unique, &renamed).unwrap();
+        let handle = backend
+            .open(&renamed, AccessMode::ReadOnly, OpenOptions::default())
+            .unwrap();
+        let mut written = [0u8; 32];
+        let count = backend.read(handle, 0, &mut written).unwrap();
+        assert_eq!(&written[..count], b"ORUN_LIVE_BACKEND");
+        backend.close(handle).unwrap();
+        backend.remove_file(&renamed).unwrap();
+        assert_eq!(backend.metadata(&renamed), Err(BackendError::NotFound));
+    }
+
+    #[test]
     fn remote_root_check_uses_component_boundaries() {
         assert!(ensure_within_root("/srv/root", "/srv/root").is_ok());
         assert!(ensure_within_root("/srv/root", "/srv/root/file").is_ok());
