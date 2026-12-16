@@ -182,7 +182,12 @@ impl SftpScheme {
 
     fn open_at_path(&mut self, path: SchemePath, flags: usize, fcntl_flags: u32) -> Result<OpenResult> {
         let Some(profile) = path.profile().cloned() else {
-            return Ok(open_result(0)?);
+            if flags & O_ACCMODE != O_RDONLY
+                || flags & (O_CREAT | O_EXCL | O_TRUNC | O_APPEND) != 0
+            {
+                return Err(Error::new(EISDIR));
+            }
+            return open_result(0);
         };
         let resolved = self.resolved(&path)?;
         if fcntl_flags as usize & O_NONBLOCK != 0 {
@@ -240,6 +245,9 @@ impl SftpScheme {
         } else if !create {
             return Err(Error::new(ENOENT));
         } else if flags & O_DIRECTORY != 0 {
+            if access.can_write() {
+                return Err(Error::new(EISDIR));
+            }
             backend
                 .create_directory(&resolved.remote_path)
                 .map_err(map_backend_error)?;
@@ -908,6 +916,23 @@ mod tests {
         assert_eq!(
             scheme.resolve_at(directory, "../outside").unwrap_err().errno,
             EINVAL
+        );
+    }
+
+    #[test]
+    fn scheme_root_rejects_mutating_open_modes() {
+        let mut scheme = scheme();
+        let ctx = context();
+        assert_eq!(
+            scheme.openat(0, "", O_WRONLY, 0, &ctx).unwrap_err().errno,
+            EISDIR
+        );
+        assert_eq!(
+            scheme
+                .openat(0, "", O_RDONLY | O_CREAT, 0, &ctx)
+                .unwrap_err()
+                .errno,
+            EISDIR
         );
     }
 
