@@ -241,6 +241,8 @@ qemu_args=(
   -m "$MEMORY_MIB"
   -machine q35
   -device qemu-xhci
+  -device ich9-intel-hda
+  -device hda-output
   -chardev stdio,id=debug,signal=off,mux=on
   -serial chardev:debug
   -mon chardev=debug
