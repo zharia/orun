@@ -27,7 +27,7 @@ usage() {
   cat <<'USAGE'
 Usage: bash scripts/redox/boot-latest.sh [--download-only] [--update-image] [--help]
 
-Finds the latest successful Build Redox workflow on main, downloads its
+Finds the latest successful Build Redox workflow on the selected branch (main by default), downloads its
 x86_64 desktop disk image, verifies it against the build evidence, and boots
 it in a graphical QEMU window.
 
