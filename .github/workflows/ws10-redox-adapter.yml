@@ -33,5 +33,14 @@ jobs:
       - name: Cross-compile adapter for Redox
         run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-redox/Cargo.toml --target x86_64-unknown-redox
 
-      - name: Cross-compile candidate SSH/SFTP transport stack for Redox
-        run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-transport-probe/Cargo.toml --target x86_64-unknown-redox
+      - name: Build candidate SSH/SFTP transport probe for Redox
+        run: cargo +nightly build -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-transport-probe/Cargo.toml --target x86_64-unknown-redox
+
+      - name: Publish guest-runnable transport probe
+        uses: actions/upload-artifact@v4
+        with:
+          name: orun-sftp-transport-probe-${{ github.sha }}
+          path: crates/orun-sftp-transport-probe/target/x86_64-unknown-redox/debug/orun-sftp-transport-probe
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
