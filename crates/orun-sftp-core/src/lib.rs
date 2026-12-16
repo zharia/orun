@@ -411,7 +411,7 @@ pub struct OpenFileRecord {
 /// lifetime. A closed or unknown ID cannot accidentally address a later file.
 #[derive(Debug)]
 pub struct HandleTable {
-    next_id: u64,
+    next_id: Option<u64>,
     records: std::collections::HashMap<SchemeHandle, OpenFileRecord>,
 }
 
@@ -424,14 +424,14 @@ impl Default for HandleTable {
 impl HandleTable {
     pub fn new() -> Self {
         Self {
-            next_id: 1,
+            next_id: Some(1),
             records: std::collections::HashMap::new(),
         }
     }
 
     pub fn insert(&mut self, record: OpenFileRecord) -> Result<SchemeHandle, HandleError> {
-        let id = self.next_id;
-        self.next_id = self.next_id.checked_add(1).ok_or(HandleError::Exhausted)?;
+        let id = self.next_id.ok_or(HandleError::Exhausted)?;
+        self.next_id = id.checked_add(1);
         let handle = SchemeHandle(id);
         self.records.insert(handle, record);
         Ok(handle)
@@ -502,7 +502,7 @@ mod handle_tests {
     #[test]
     fn handle_identifier_exhaustion_does_not_wrap() {
         let mut handles = HandleTable::new();
-        handles.next_id = u64::MAX;
+        handles.next_id = Some(u64::MAX);
         let last = handles.insert(record("last", 1)).unwrap();
         assert_eq!(last.raw(), u64::MAX);
         assert_eq!(
