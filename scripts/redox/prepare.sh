@@ -51,7 +51,7 @@ if [[ -e "$REDOX_CHECKOUT" ]]; then
   [[ "$origin" == "$REDOX_SOURCE_URL" ]] || die "existing checkout has unexpected origin: $origin"
   cached_revision="$(git -C "$REDOX_CHECKOUT" rev-parse HEAD)"
   if [[ "$cached_revision" != "$REDOX_REVISION" ]]; then
-    printf 'Cached Redox source revision differs (%s != %s); discarding revision-specific build outputs.\\n' "$cached_revision" "$REDOX_REVISION"
+    printf 'Cached Redox source revision differs (%s != %s); discarding revision-specific build outputs.\n' "$cached_revision" "$REDOX_REVISION"
     rm -rf "$REDOX_CHECKOUT/build"
   fi
   git -C "$REDOX_CHECKOUT" fetch --no-tags origin "$REDOX_REVISION"
