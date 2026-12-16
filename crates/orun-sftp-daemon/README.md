@@ -13,11 +13,11 @@ Default configuration path: `/etc/orun/sftp.toml`. An alternate path may be supp
 See `config/orun-sftp.example.toml`. Each profile requires:
 - remote host and port;
 - username;
-- `password_env`, the name of an environment variable containing the password;
+- `password_file`, a path to a runtime secret file owned by the daemon user and mode `0600` or stricter;
 - `host_key`, a pinned OpenSSH public-key line (not a fingerprint);
 - an absolute remote root.
 
-Passwords are never written into the TOML file. The host key is compared by key material; OpenSSH comments are ignored. Host certificates are rejected until a CA trust model is implemented.
+Passwords are never written into the TOML file, process arguments or environment. The daemon rejects password secret files that are symlinks, non-regular files, group/other-accessible, empty or larger than 4096 bytes. The host key is compared by key material; OpenSSH comments are ignored. Host certificates are rejected until a CA trust model is implemented.
 
 ## Redox image integration
 
@@ -29,6 +29,6 @@ The pinned desktop image patch installs `orun-sftp-daemon` at `/usr/bin/orun-sft
 - The backend enforces canonical remote-root checks, but the remote account should also be chrooted server-side to close symlink/rename time-of-check races.
 - The synchronous scheme adapter services requests sequentially. Network operations have bounded timeouts, but a slow server can temporarily stall all SFTP scheme requests.
 - Remote fsync is supported only when the server advertises `fsync@openssh.com` version 1; otherwise fsync returns an unsupported error.
-- The first authentication method is password authentication. Private-key authentication and a persistent credential agent are not yet implemented.
+- The first authentication method is password authentication from a private runtime secret file. Private-key authentication and a persistent credential agent are not yet implemented.
 
 This is an initial daemon integration. The live OpenSSH host integration test and Redox target type-check are the current gates; a booted Redox guest mount remains outstanding.
