@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
-import shlex
 import subprocess
 import sys
 import time
@@ -30,6 +29,7 @@ def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int, write_p
         "ARCH=x86_64",
         "CONFIG_NAME=desktop",
         "PODMAN_BUILD=0",
+        "SKIP_CHECK_TOOLS=1",
         "gpu=no",
         "kvm=no",
         "net=no",
@@ -112,7 +112,7 @@ def main() -> int:
         ["qemu-system-x86_64", "--version"], text=True
     ).splitlines()[0]
     command = (
-        "make qemu ARCH=x86_64 CONFIG_NAME=desktop PODMAN_BUILD=0 "
+        "make qemu ARCH=x86_64 CONFIG_NAME=desktop PODMAN_BUILD=0 SKIP_CHECK_TOOLS=1 "
         "gpu=no kvm=no net=no serial=yes"
     )
 
