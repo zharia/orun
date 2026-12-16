@@ -36,7 +36,10 @@ gh run download "$BUILD_RUN_ID" \
   --name "redox-x86_64-desktop-$BUILD_RUN_ID" \
   --dir "$image_dir"
 image="$image_dir/harddrive.img"
-[[ -s "$image" ]] || { echo "Downloaded Redox image is missing" >&2; exit 1; }
+if [[ ! -s "$image" ]]; then
+  image="$(find "$image_dir" -type f -name harddrive.img -print -quit)"
+fi
+[[ -n "$image" && -s "$image" ]] || { echo "Downloaded Redox image is missing" >&2; exit 1; }
 
 sudo apt-get update
 sudo apt-get install -y openssh-server qemu-system-x86 ovmf python3-pexpect
@@ -73,6 +76,13 @@ Match User runner
 EOF
 sudo /usr/sbin/sshd -t -f /tmp/orun-ws10-guest-sshd.conf
 sudo /usr/sbin/sshd -f /tmp/orun-ws10-guest-sshd.conf -E /tmp/orun-ws10-guest-sshd.log
+for attempt in {1..30}; do
+  if timeout 1 bash -c ':</dev/tcp/127.0.0.1/2222' 2>/dev/null; then
+    break
+  fi
+  sleep 1
+done
+timeout 1 bash -c ':</dev/tcp/127.0.0.1/2222'
 
 export ORUN_SFTP_TEST_HOST_KEY="$(sudo cat /tmp/orun-ws10-guest-host-key.pub)"
 export ORUN_SFTP_TEST_PASSWORD="ws10-integration-password"
