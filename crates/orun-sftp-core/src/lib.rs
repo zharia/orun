@@ -1159,8 +1159,15 @@ mod backend_contract_tests {
             })
         }
 
-        fn metadata_handle(&mut self, handle: BackendHandle) -> Result<RemoteMetadata, BackendError> {
-            let path = self.handles.get(&handle).map(|(path, _)| path.clone()).ok_or(BackendError::InvalidHandle)?;
+        fn metadata_handle(
+            &mut self,
+            handle: BackendHandle,
+        ) -> Result<RemoteMetadata, BackendError> {
+            let path = self
+                .handles
+                .get(&handle)
+                .map(|(path, _)| path.clone())
+                .ok_or(BackendError::InvalidHandle)?;
             self.metadata(&path)
         }
 
@@ -1193,7 +1200,9 @@ mod backend_contract_tests {
             let contents = self.files.remove(from).ok_or(BackendError::NotFound)?;
             self.files.insert(to.to_owned(), contents);
             for (path, _) in self.handles.values_mut() {
-                if path == from { *path = to.to_owned(); }
+                if path == from {
+                    *path = to.to_owned();
+                }
             }
             Ok(())
         }
