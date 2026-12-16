@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: redox-boot-verification-${{ github.event.workflow_run.id }}
+  group: redox-boot-verification-${{ github.event.workflow_run.id || inputs.build_run_id || github.run_id }}
   cancel-in-progress: false
 
 jobs:
