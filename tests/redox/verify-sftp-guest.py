@@ -131,7 +131,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
         try:
             child.expect_exact(LOGIN)
             child.sendline("root")
-            child.expect_exact("Password:")
+            child.expect(re.compile(r"(?i)password:"))
             child.sendline("password")
             child.expect_exact(WELCOME)
             child.expect(PROMPT)
@@ -191,8 +191,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             child.expect(PROMPT)
 
             child.sendline(
-                "/usr/bin/orun-sftp-daemon /root/sftp.toml "
-                ">/tmp/orun-sftp-daemon.log 2>&1 &"
+                "/usr/bin/orun-sftp-daemon /root/sftp.toml &"
             )
             child.expect(PROMPT)
             time.sleep(12)
@@ -241,11 +240,6 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             child.send("x")
             child.expect(pexpect.EOF, timeout=20)
         except (pexpect.TIMEOUT, pexpect.EOF) as error:
-            try:
-                child.sendline("cat /tmp/orun-sftp-daemon.log")
-                child.expect(PROMPT, timeout=5)
-            except Exception:
-                pass
             raise RuntimeError(
                 f"Redox guest SFTP scheme contract failed; inspect {log_path}"
             ) from error
