@@ -11,6 +11,9 @@ on:
       - "config/redox.env"
       - "recipes/**"
       - "patches/redox/**"
+      - "crates/orun-sftp-daemon/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
   workflow_dispatch:
     inputs:
       base_run_id:
