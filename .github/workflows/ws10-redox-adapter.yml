@@ -31,6 +31,56 @@ jobs:
       - name: Test native adapter API integration on host
         run: cargo test --manifest-path crates/orun-sftp-redox/Cargo.toml
 
+      - name: Provision chrooted OpenSSH SFTP integration server
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openssh-server
+          sudo mkdir -p /var/lib/orun-sftp-root/home/runner /var/lib/orun-sftp-root/outside /run/sshd
+          sudo chown root:root /var/lib/orun-sftp-root /var/lib/orun-sftp-root/home /var/lib/orun-sftp-root/outside
+          sudo chmod 755 /var/lib/orun-sftp-root /var/lib/orun-sftp-root/home /var/lib/orun-sftp-root/outside
+          sudo chown runner:runner /var/lib/orun-sftp-root/home/runner
+          sudo chmod 755 /var/lib/orun-sftp-root/home/runner
+          sudo touch /var/lib/orun-sftp-root/outside/secret.txt
+          sudo ssh-keygen -q -t ed25519 -N "" -f /tmp/orun-ws10-host-key
+          sudo ssh-keygen -q -t ed25519 -N "" -f /tmp/orun-ws10-wrong-host-key
+          echo "runner:ws10-integration-password" | sudo chpasswd
+          cat > /tmp/orun-ws10-sshd_config <<'EOF'
+          Port 2222
+          ListenAddress 127.0.0.1
+          HostKey /tmp/orun-ws10-host-key
+          PidFile /run/sshd-orun-ws10.pid
+          PasswordAuthentication yes
+          PubkeyAuthentication no
+          KbdInteractiveAuthentication no
+          UsePAM no
+          PermitRootLogin no
+          AllowUsers runner
+          StrictModes yes
+          Subsystem sftp internal-sftp
+          Match User runner
+              ChrootDirectory /var/lib/orun-sftp-root
+              ForceCommand internal-sftp
+              AllowTcpForwarding no
+              X11Forwarding no
+              PermitTunnel no
+              AllowAgentForwarding no
+          EOF
+          sudo /usr/sbin/sshd -t -f /tmp/orun-ws10-sshd_config
+          sudo /usr/sbin/sshd -f /tmp/orun-ws10-sshd_config -E /tmp/orun-ws10-sshd.log
+          for attempt in $(seq 1 30); do
+            if timeout 1 bash -c '</dev/tcp/127.0.0.1/2222' 2>/dev/null; then break; fi
+            sleep 1
+          done
+          timeout 1 bash -c '</dev/tcp/127.0.0.1/2222'
+          {
+            echo "ORUN_SFTP_TEST_HOST=127.0.0.1"
+            echo "ORUN_SFTP_TEST_PORT=2222"
+            echo "ORUN_SFTP_TEST_USERNAME=runner"
+            echo "ORUN_SFTP_TEST_PASSWORD=ws10-integration-password"
+            echo "ORUN_SFTP_TEST_HOST_KEY=$(sudo cat /tmp/orun-ws10-host-key.pub)"
+            echo "ORUN_SFTP_TEST_WRONG_HOST_KEY=$(sudo cat /tmp/orun-ws10-wrong-host-key.pub)"
+          } >> "$GITHUB_ENV"
+
       - name: Test Russh backend contract on host
         run: cargo test --manifest-path crates/orun-sftp-russh/Cargo.toml
 
