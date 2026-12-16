@@ -329,6 +329,83 @@ pub struct RemoteDirectoryEntry {
     pub metadata: RemoteMetadata,
 }
 
+/// A validated, immutable snapshot of one remote directory listing.
+///
+/// SFTP directory enumeration is a sequence of protocol responses, whereas
+/// Redox getdents uses caller-visible offsets. Snapshotting the listing gives
+/// the adapter stable offset semantics even if the remote directory changes
+/// while a process is iterating it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DirectorySnapshot {
+    entries: Vec<RemoteDirectoryEntry>,
+}
+
+impl DirectorySnapshot {
+    pub fn new(entries: Vec<RemoteDirectoryEntry>) -> Result<Self, BackendError> {
+        let mut names = std::collections::HashSet::with_capacity(entries.len());
+        for entry in &entries {
+            if entry.name.is_empty()
+                || entry.name == "."
+                || entry.name == ".."
+                || entry.name.contains('/')
+                || entry.name.contains('\\0')
+            {
+                return Err(BackendError::InvalidInput);
+            }
+            if !names.insert(entry.name.as_str()) {
+                return Err(BackendError::InvalidInput);
+            }
+        }
+
+        Ok(Self { entries })
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// Return a stable page using an entry-index cookie.
+    ///
+    /// Offsets beyond the snapshot are rejected instead of silently wrapping
+    /// or restarting enumeration. The returned next_offset is suitable for
+    /// the next getdents request.
+    pub fn page(
+        &self,
+        offset: u64,
+        max_entries: usize,
+    ) -> Result<DirectoryPage, BackendError> {
+        let start = usize::try_from(offset).map_err(|_| BackendError::InvalidInput)?;
+        if start > self.entries.len() {
+            return Err(BackendError::InvalidInput);
+        }
+
+        let end = start
+            .checked_add(max_entries)
+            .unwrap_or(usize::MAX)
+            .min(self.entries.len());
+        let entries = self.entries[start..end].to_vec();
+        let next_offset = u64::try_from(end).map_err(|_| BackendError::InvalidInput)?;
+
+        Ok(DirectoryPage {
+            entries,
+            next_offset,
+            eof: end == self.entries.len(),
+        })
+    }
+}
+
+/// One page from a stable directory snapshot.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DirectoryPage {
+    pub entries: Vec<RemoteDirectoryEntry>,
+    pub next_offset: u64,
+    pub eof: bool,
+}
+
 /// Backend errors are deliberately transport-neutral. The Redox adapter maps
 /// these to syscall errno values; SSH/SFTP implementations map protocol and
 /// transport failures into this type.
@@ -606,6 +683,13 @@ impl ProfileTable {
         self.profiles.contains_key(profile)
     }
 
+    /// Return configured profile names in deterministic lexical order.
+    pub fn names(&self) -> Vec<ProfileName> {
+        let mut names: Vec<_> = self.profiles.keys().cloned().collect();
+        names.sort();
+        names
+    }
+
     pub fn len(&self) -> usize {
         self.profiles.len()
     }
@@ -682,6 +766,75 @@ mod profile_tests {
         assert_eq!(
             profiles.resolve(&path).unwrap().remote_path,
             "/srv/archive/file"
+        );
+    }
+}
+
+#[cfg(test)]
+mod directory_snapshot_tests {
+    use super::*;
+
+    fn entry(name: &str) -> RemoteDirectoryEntry {
+        RemoteDirectoryEntry {
+            name: name.to_owned(),
+            metadata: RemoteMetadata {
+                kind: RemoteObjectKind::File,
+                size: 1,
+                mode: 0o600,
+            },
+        }
+    }
+
+    #[test]
+    fn directory_pages_have_stable_index_cookies() {
+        let snapshot = DirectorySnapshot::new(vec![entry("a"), entry("b"), entry("c")])
+            .unwrap();
+
+        let first = snapshot.page(0, 2).unwrap();
+        assert_eq!(
+            first.entries.iter().map(|item| item.name.as_str()).collect::<Vec<_>>(),
+            vec!["a", "b"]
+        );
+        assert_eq!(first.next_offset, 2);
+        assert!(!first.eof);
+
+        let second = snapshot.page(first.next_offset, 2).unwrap();
+        assert_eq!(
+            second.entries.iter().map(|item| item.name.as_str()).collect::<Vec<_>>(),
+            vec!["c"]
+        );
+        assert_eq!(second.next_offset, 3);
+        assert!(second.eof);
+    }
+
+    #[test]
+    fn directory_snapshot_rejects_invalid_or_duplicate_names() {
+        for entries in [
+            vec![entry("")],
+            vec![entry("." )],
+            vec![entry("..")],
+            vec![entry("nested/name")],
+            vec![entry("nul\\0name")],
+            vec![entry("duplicate"), entry("duplicate")],
+        ] {
+            assert_eq!(
+                DirectorySnapshot::new(entries),
+                Err(BackendError::InvalidInput)
+            );
+        }
+    }
+
+    #[test]
+    fn directory_snapshot_rejects_offsets_beyond_eof() {
+        let snapshot = DirectorySnapshot::new(vec![entry("only")]).unwrap();
+        assert_eq!(snapshot.page(2, 1), Err(BackendError::InvalidInput));
+        assert_eq!(
+            snapshot.page(1, 1).unwrap(),
+            DirectoryPage {
+                entries: Vec::new(),
+                next_offset: 1,
+                eof: true,
+            }
         );
     }
 }
