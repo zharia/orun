@@ -1,0 +1,30 @@
+# Ọ̀run SFTP scheme daemon
+
+The daemon registers the local Redox scheme `/scheme/sftp` and mounts configured remote SFTP roots under profile names:
+
+`/scheme/sftp/<profile>/<remote-path>`
+
+It is strictly an outbound SSH/SFTP client. It opens no SSH listener, implements no SFTP server, and does not expose local files to remote hosts.
+
+## Configuration
+
+Default configuration path: `/etc/orun/sftp.toml`. An alternate path may be supplied as the first command-line argument.
+
+See `config/orun-sftp.example.toml`. Each profile requires:
+- remote host and port;
+- username;
+- `password_env`, the name of an environment variable containing the password;
+- `host_key`, a pinned OpenSSH public-key line (not a fingerprint);
+- an absolute remote root.
+
+Passwords are never written into the TOML file. The host key is compared by key material; OpenSSH comments are ignored. Host certificates are rejected until a CA trust model is implemented.
+
+## Operational constraints
+
+- Profiles connect during daemon startup; a failed profile aborts startup rather than exposing a partially configured scheme.
+- The backend enforces canonical remote-root checks, but the remote account should also be chrooted server-side to close symlink/rename time-of-check races.
+- The synchronous scheme adapter services requests sequentially. Network operations have bounded timeouts, but a slow server can temporarily stall all SFTP scheme requests.
+- Remote fsync is supported only when the server advertises `fsync@openssh.com` version 1; otherwise fsync returns an unsupported error.
+- The first authentication method is password authentication. Private-key authentication and a persistent credential agent are not yet implemented.
+
+This is an initial daemon integration. The live OpenSSH host integration test and Redox target type-check are the current gates; a booted Redox guest mount remains outstanding.
