@@ -7,23 +7,12 @@ on:
     paths:
       - ".github/workflows/build-redox.yml"
       - "config/redox.env"
-      - "patches/redox/**"
+      - "patches/redox/0002-orun-sftp-daemon-package.patch"
+      # Ordinary SFTP implementation changes are tested by ws10-redox-adapter.
+      # Only a package-recipe/source-pin change requires a new OS disk image.
       - "scripts/redox/common.sh"
       - "scripts/redox/prepare.sh"
       - "scripts/redox/build.sh"
-      - "scripts/redox/check-patches.sh"
-      - "crates/orun-sftp-core/src/**"
-      - "crates/orun-sftp-core/Cargo.toml"
-      - "crates/orun-sftp-core/Cargo.lock"
-      - "crates/orun-sftp-redox/src/**"
-      - "crates/orun-sftp-redox/Cargo.toml"
-      - "crates/orun-sftp-redox/Cargo.lock"
-      - "crates/orun-sftp-russh/src/**"
-      - "crates/orun-sftp-russh/Cargo.toml"
-      - "crates/orun-sftp-russh/Cargo.lock"
-      - "crates/orun-sftp-daemon/src/**"
-      - "crates/orun-sftp-daemon/Cargo.toml"
-      - "crates/orun-sftp-daemon/Cargo.lock"
   workflow_dispatch:
     inputs:
       upload_image:
