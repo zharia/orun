@@ -390,7 +390,7 @@ A chrooted OpenSSH SFTP server was added to CI. The backend integration step pas
 - rejection of an unpinned server host key;
 - rejection of an invalid password after host-key verification.
 
-The adapter host tests and Redox target check also passed in that run. The subsequent backend target check was blocked by an obsolete direct type-reference in the probe crate; the reference was removed because the probe now depends directly on the backend crate. The latest workflow run #50 is validating that correction and the new daemon package.
+The adapter host tests and Redox target check also passed in that run. The subsequent backend target check was initially blocked by an obsolete direct type-reference in the probe crate; the reference was removed because the probe now depends directly on the backend crate. WS-10 workflow #61 then passed end-to-end: host adapter tests, live OpenSSH integration, pinned Redox patch validation, adapter cross-compilation, backend target type-check and daemon target type-check. The resolved daemon and probe lockfiles were also emitted and committed.
 
 A runnable scheme daemon now exists at `crates/orun-sftp-daemon`. It reads a TOML profile file (default `/etc/orun/sftp.toml`), obtains passwords from named environment variables, pins host keys, connects configured profiles, and registers the local `sftp` scheme. An example configuration is at `config/orun-sftp.example.toml`.
 
