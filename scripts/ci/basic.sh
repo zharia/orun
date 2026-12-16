@@ -7,7 +7,7 @@ while IFS= read -r -d '' file; do
   bash -n "$file"
 done < <(find scripts -type f -name '*.sh' -print0)
 
-python3 -m py_compile scripts/redox/verify-boot.py
+python3 -m py_compile scripts/redox/verify-boot.py tests/redox/verify-sftp-guest.py
 
 source config/redox.env
 [[ "$REDOX_REVISION" =~ ^[0-9a-f]{40}$ ]]
@@ -40,6 +40,11 @@ grep -q 'workflow_run:' .github/workflows/redox-boot-verification.yml
 grep -q 'workflow_dispatch:' .github/workflows/redox-boot-verification.yml
 grep -q 'actions/download-artifact@v4' .github/workflows/redox-boot-verification.yml
 grep -q 'persistence_across_qemu_restart' scripts/redox/verify-boot.py
+grep -q 'PACKAGE_PATH=crates/orun-sftp-daemon' patches/redox/0002-orun-sftp-daemon-package.patch
+if grep -q 'COOKBOOK_CARGO_PATH=' patches/redox/0002-orun-sftp-daemon-package.patch; then
+  echo "Daemon cookbook recipe uses an unsupported Cargo path variable." >&2
+  exit 1
+fi
 
 # The expensive image build is manual; keep its entrypoint and artifacts coupled.
 grep -q 'workflow_dispatch:' .github/workflows/build-redox.yml
