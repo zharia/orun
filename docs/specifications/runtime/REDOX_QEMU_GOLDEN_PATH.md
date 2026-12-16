@@ -2,7 +2,7 @@
 
 ## Status
 
-**Image build demonstrated; guest boot and operation remain unverified.** The first successful x86-64 desktop image was produced by Build Redox run [#5](https://github.com/zharia/orun/actions/runs/49675683886), from Ọ̀run commit `2a175e4e9e1158906590c59c9c3c8c2a4b914fa6`.
+**Local boot, userspace operation and restart persistence demonstrated by the operator; independent CI reproduction remains outstanding.** The first successful x86-64 desktop image was produced by Build Redox run [#5](https://github.com/zharia/orun/actions/runs/49675683886), from Ọ̀run commit `2a175e4e9e1158906590c59c9c3c8c2a4b914fa6`. The operator subsequently confirmed that Redox boots locally, a file created in one session remains visible after a shutdown and restart, and the persistent guest disk is being reused. This is valid local acceptance evidence, but is not yet a portable evidence bundle or an independently reproduced CI result.
 
 Build evidence records:
 - Redox source: `https://github.com/redox-os/redox.git`
@@ -45,7 +45,7 @@ The pinned build's third-party GNU config workaround replaces the inaccessible G
 7. **Restart persistence** — write a file to the guest filesystem, sync it, restart QEMU using the same disk image, and read the file back.
 8. **Record evidence** — preserve the exact source revision, image identity or checksum, tool versions, QEMU command/configuration, serial/console output, exit status and known limitations.
 
-The automated follow-on workflow `Redox Boot Verification` downloads the image from the successful build run, boots it headlessly, logs in through the serial console, runs ordinary guest commands, writes and reads a marker file, syncs the filesystem, restarts QEMU, and verifies that the file remains. It is a separate workflow so the expensive source build is not repeated. It runs automatically after future successful main-branch builds and can be manually dispatched against an existing build run ID; the current successful image is run #49675683886. A successful workflow run, not merely a successful build, is required to claim the boot gate.
+The automated follow-on workflow `Redox Boot Verification` is intended to download the image from a successful build run, boot it headlessly, log in through the serial console, run ordinary guest commands, write and read a marker file, sync the filesystem, restart QEMU, and verify that the file remains. It is separate so the expensive source build is not repeated. It can be manually dispatched against an existing build run ID. The workflow contract checks now pass, but an actual successful guest boot-verification run has not yet been recorded. The local operator test therefore advances the local golden-path milestone without falsely claiming independent CI acceptance.
 
 SFTP may be used as an auxiliary development or file-transfer path if it is supported by the selected Redox image. It is not a prerequisite for declaring the operating-system golden path successful, and it is not Ọ̀run's permanent control protocol.
 
@@ -59,7 +59,7 @@ The golden path is complete only when all of the following are demonstrated from
 - A human or automated operator can access a guest console/terminal.
 - At least one ordinary guest command executes and returns an observable result.
 - Basic filesystem operation is demonstrated; a file can be written and read back inside the guest.
-- A file written to the guest filesystem survives a QEMU restart using the same disk image.
+- A file written to the guest filesystem survives a QEMU restart using the same disk image. **Locally demonstrated; automated independent reproduction remains pending.**
 - The evidence bundle identifies the exact inputs and records failures without misclassifying a still-running step as a completed failure.
 - A second person can follow the instructions on a clean supported environment without relying on undocumented local state.
 
