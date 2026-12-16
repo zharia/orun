@@ -413,10 +413,16 @@ pub struct OpenFileRecord {
 ///
 /// IDs are monotonically allocated and never reused during this table's
 /// lifetime. A closed or unknown ID cannot accidentally address a later file.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct HandleTable {
     next_id: u64,
     records: std::collections::HashMap<SchemeHandle, OpenFileRecord>,
+}
+
+impl Default for HandleTable {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl HandleTable {
@@ -491,6 +497,25 @@ mod handle_tests {
             access: AccessMode::ReadWrite,
             append: false,
         }
+    }
+
+    #[test]
+    fn default_handle_table_reserves_zero_for_scheme_root() {
+        let mut handles = HandleTable::default();
+        let handle = handles.insert(record("first", 1)).unwrap();
+        assert_eq!(handle.raw(), 1);
+    }
+
+    #[test]
+    fn handle_identifier_exhaustion_does_not_wrap() {
+        let mut handles = HandleTable::new();
+        handles.next_id = u64::MAX;
+        let last = handles.insert(record("last", 1)).unwrap();
+        assert_eq!(last.raw(), u64::MAX);
+        assert_eq!(
+            handles.insert(record("overflow", 2)),
+            Err(HandleError::Exhausted)
+        );
     }
 
     #[test]
