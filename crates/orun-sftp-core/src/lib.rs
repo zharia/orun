@@ -56,6 +56,52 @@ impl RemotePath {
     pub fn components(&self) -> impl ExactSizeIterator<Item = &str> {
         self.components.iter().map(String::as_str)
     }
+
+    /// Parse a path that is relative to a profile's remote root.
+    ///
+    /// Repeated separators are normalized. Dot components, dot-dot components
+    /// and NUL bytes are rejected rather than interpreted by the remote server.
+    pub fn parse_relative(value: &str) -> Result<Self, PathError> {
+        if value.contains('\0') {
+            return Err(PathError::InvalidPath);
+        }
+
+        let mut components = Vec::new();
+        for component in value.split('/') {
+            if component.is_empty() {
+                continue;
+            }
+            if component == "." || component == ".." {
+                return Err(PathError::PathTraversal);
+            }
+            components.push(component.to_owned());
+        }
+        Ok(Self { components })
+    }
+
+    /// Append a validated relative path to this directory path.
+    pub fn join(&self, relative: &str) -> Result<Self, PathError> {
+        let child = Self::parse_relative(relative)?;
+        let mut components = self.components.clone();
+        components.extend(child.components);
+        Ok(Self { components })
+    }
+
+    /// Return the parent path, or None when this path is the profile root.
+    pub fn parent(&self) -> Option<Self> {
+        if self.components.is_empty() {
+            return None;
+        }
+        let mut components = self.components.clone();
+        components.pop();
+        Some(Self { components })
+    }
+
+    /// Return the final component, or None when this path is the profile root.
+    pub fn file_name(&self) -> Option<&str> {
+        self.components.last().map(String::as_str)
+    }
+
 }
 
 /// A validated absolute remote root. This is a remote SFTP path, never a path
@@ -149,6 +195,15 @@ impl SchemePath {
         })
     }
 
+    /// Construct a scheme path from an already-validated profile and relative path.
+    /// This is used when resolving openat relative to an open directory resource.
+    pub fn from_parts(profile: ProfileName, remote_path: RemotePath) -> Self {
+        Self {
+            profile: Some(profile),
+            remote_path,
+        }
+    }
+
     pub fn profile(&self) -> Option<&ProfileName> {
         self.profile.as_ref()
     }
@@ -203,6 +258,42 @@ mod tests {
         let parsed = SchemePath::parse("archive").unwrap();
         assert_eq!(parsed.profile().unwrap().as_str(), "archive");
         assert!(parsed.remote_path().is_root());
+    }
+
+    #[test]
+    fn relative_paths_join_open_directory_without_escape() {
+        let base = RemotePath::parse_relative("team/project").unwrap();
+        let child = base.join("src//main.rs").unwrap();
+        assert_eq!(child.as_relative_str(), "team/project/src/main.rs");
+        assert_eq!(child.file_name(), Some("main.rs"));
+        assert_eq!(
+            child.parent().unwrap().as_relative_str(),
+            "team/project/src"
+        );
+        assert_eq!(
+            RemotePath::parse_relative("").unwrap().parent(),
+            None
+        );
+    }
+
+    #[test]
+    fn relative_path_join_rejects_traversal_and_nul() {
+        let base = RemotePath::parse_relative("team/project").unwrap();
+        assert_eq!(base.join("../secrets"), Err(PathError::PathTraversal));
+        assert_eq!(base.join("./child"), Err(PathError::PathTraversal));
+        assert_eq!(
+            base.join("child\\0name"),
+            Err(PathError::InvalidPath)
+        );
+    }
+
+    #[test]
+    fn scheme_path_can_be_reconstructed_from_open_directory_context() {
+        let profile = ProfileName::parse("archive").unwrap();
+        let remote = RemotePath::parse_relative("reports/2026").unwrap();
+        let path = SchemePath::from_parts(profile, remote);
+        assert_eq!(path.profile().unwrap().as_str(), "archive");
+        assert_eq!(path.remote_path().as_relative_str(), "reports/2026");
     }
 
     #[test]
