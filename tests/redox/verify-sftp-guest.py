@@ -31,8 +31,11 @@ def run_command(child: pexpect.spawn, command: str, timeout: int = 30, answer_ye
         child.sendline("y")
     child.sendline(f"echo {marker}")
     child.expect(re.compile(r"(?m)^" + re.escape(marker) + r"\r?$"), timeout=timeout)
+    # The sentinel is emitted only after the command has completed. Do not
+    # wait for Ion to redraw its ANSI prompt: prompt redraws are asynchronous
+    # and can be missed or matched prematurely on the serial console. The next
+    # command may be queued directly after this completion line.
     output = child.before
-    child.expect(PROMPT, timeout=15)
     return output
 
 
