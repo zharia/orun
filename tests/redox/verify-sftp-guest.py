@@ -35,7 +35,7 @@ def run_command(child: pexpect.spawn, command: str, timeout: int = 30, answer_ye
     # post-command prompt before sending another line; sending immediately
     # after the sentinel can race Ion while it is still returning to input.
     output = child.before
-    child.expect(PROMPT, timeout=15)
+    child.expect_exact("# ", timeout=15)
     return output
 
 
