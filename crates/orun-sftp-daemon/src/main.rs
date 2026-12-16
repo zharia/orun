@@ -49,7 +49,7 @@ fn read_password_file(path: &str) -> Result<String, Box<dyn Error>> {
         return Err(format!("password file is empty or exceeds 4096 bytes: {path}").into());
     }
     let mut password = String::from_utf8(bytes)?;
-    while password.ends_with('\\n') || password.ends_with('\\r') {
+    while password.ends_with('\n') || password.ends_with('\r') {
         password.pop();
     }
     if password.is_empty() {
