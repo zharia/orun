@@ -83,3 +83,28 @@ The current build automation provides a useful insertion point: `scripts/redox/p
 4. rebuild the image and retain the resulting evidence before treating the ABI as locked.
 
 Do not substitute the kernel mirror's current head or infer the actual build's kernel from the top-level Redox commit timestamp.
+
+
+## 6. Scheme provider API detail and first implementation slice
+
+The tagged `redox-scheme 0.12.0` source confirms that the API used by the RedoxFS reference is available at the pinned crate version:
+
+- `SchemeSync` is a synchronous provider trait. Its core entry points include `scheme_root`, `openat`, `unlinkat`, `read`, `write`, `fsize`, `getdents`, `fstat`, `fsync`, `ftruncate`, `frenameat` and related operations.
+- The same crate exposes `register_sync_scheme(socket, name, scheme)`; it obtains the provider's root capability and registers it into the current namespace.
+- `redox-scheme 0.12.0` declares `redox_syscall = 0.9.5` and `libredox = 0.1.18` as compatible dependencies. RedoxFS's lockfile resolves `libredox 0.1.25`.
+- The current mirror's `redox-scheme` master has moved to `0.13.1` and `redox_syscall 0.10.0`; do not use its current manifest as a substitute for the 0.12.0 API contract.
+
+This makes a synchronous adapter technically available, but it does not establish that blocking network operations are acceptable in the scheme request loop. The adapter must use bounded operation timeouts and bounded concurrency, or move to the async provider only after the target's async/network runtime is proven. No transport has been selected.
+
+### First code slice
+
+A dependency-free Rust workspace has now been introduced with `crates/orun-sftp-core`. It implements and unit-tests:
+- parsing the scheme-root path and profile component;
+- strict profile-name validation;
+- parsing and normalization of an absolute remote root;
+- lexical rejection of dot/dotdot traversal and NUL bytes;
+- joining profile-relative remote paths beneath the configured remote root.
+
+This is deliberately only the transport-independent path core. It does not yet register a Redox scheme, connect to SSH, implement SFTP file operations, or claim symlink confinement. The latter cannot be guaranteed by lexical normalization alone: the eventual SFTP backend must enforce the remote-root policy when resolving remote symlinks.
+
+A push triggered Basic Testing run `49710806299` (run #176) for this branch. Its result has not yet been returned, so the new crate is not yet reported as tested.
