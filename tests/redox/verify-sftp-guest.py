@@ -22,7 +22,7 @@ WELCOME = "Welcome to Redox OS!"
 PROMPT = ">>>"
 
 
-def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int) -> None:
+def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeout: int) -> None:
     build_dir = checkout / "build" / "x86_64" / "desktop"
     build_dir.mkdir(parents=True, exist_ok=True)
     guest_image = build_dir / "harddrive.img"
@@ -203,7 +203,7 @@ def main() -> int:
             digest_hash.update(chunk)
     digest = digest_hash.hexdigest()
     started = time.time()
-    run_guest(checkout, image, evidence / "sftp-guest.console.log", args.timeout)
+    run_guest(checkout, image, args.repo_url, evidence / "sftp-guest.console.log", args.timeout)
     finished = time.time()
     (evidence / "sftp-guest.env").write_text(
         "\n".join(
