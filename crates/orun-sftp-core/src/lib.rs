@@ -566,13 +566,10 @@ impl ProfileTable {
     }
 
     pub fn insert(&mut self, mount: ProfileMount) -> Result<(), ProfileError> {
-        if self
-            .profiles
-            .insert(mount.name, mount.remote_root)
-            .is_some()
-        {
+        if self.profiles.contains_key(&mount.name) {
             return Err(ProfileError::Duplicate);
         }
+        self.profiles.insert(mount.name, mount.remote_root);
         Ok(())
     }
 
