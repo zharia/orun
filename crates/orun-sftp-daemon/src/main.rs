@@ -91,11 +91,13 @@ fn run() -> Result<(), Box<dyn Error>> {
         })
         .map_err(|error| format!("could not connect SFTP profile {profile_name}: {error:?}"))?;
 
-        scheme.add_profile(ProfileMount { name, remote_root }, backend)?;
+        scheme
+            .add_profile(ProfileMount { name, remote_root }, backend)
+            .map_err(|error| format!("could not register profile {profile_name}: {error:?}"))?;
         eprintln!("registered outbound SFTP profile: {profile_name}");
     }
 
-    serve(scheme)?;
+    serve(scheme).map_err(|error| format!("SFTP scheme service failed: {error:?}"))?;
     Ok(())
 }
 
