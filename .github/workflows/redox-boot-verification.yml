@@ -1,0 +1,76 @@
+name: Redox Boot Verification
+
+on:
+  workflow_run:
+    workflows: ["Build Redox"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: redox-boot-verification-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  boot:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    name: Boot Redox and verify persistent guest state
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the exact build source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Install QEMU and console automation
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes make qemu-system-x86 ovmf python3-pexpect
+
+      - name: Download the image produced by the triggering build
+        uses: actions/download-artifact@v4
+        with:
+          name: redox-x86_64-desktop-${{ github.event.workflow_run.id }}
+          path: .cache/redox/build/x86_64/desktop
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Check out the pinned Redox build system
+        shell: bash
+        run: |
+          set -euo pipefail
+          source config/redox.env
+          mkdir -p .cache
+          git init .cache/redox
+          git -C .cache/redox remote add origin "$REDOX_SOURCE_URL"
+          git -C .cache/redox fetch --depth 1 origin "$REDOX_REVISION"
+          git -C .cache/redox checkout --detach FETCH_HEAD
+          printf 'PODMAN_BUILD?=0\nARCH?=%s\nCONFIG_NAME?=%s\nREPO_BINARY?=%s\nUSE_SELINUX?=%s\n' \
+            "$REDOX_ARCH" "$REDOX_CONFIG" "$REDOX_REPO_BINARY" "$REDOX_USE_SELINUX" \
+            > .cache/redox/.config
+          echo "REDOX_REVISION=$REDOX_REVISION" >> "$GITHUB_ENV"
+
+      - name: Verify boot, console commands, filesystem and restart persistence
+        shell: bash
+        env:
+          ORUN_BOOT_TIMEOUT_SECONDS: "240"
+        run: |
+          set -euo pipefail
+          bash scripts/redox/verify-boot.sh
+
+      - name: Upload QEMU boot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: redox-boot-evidence-${{ github.event.workflow_run.id }}
+          path: .orun/evidence/
+          if-no-files-found: warn
+          retention-days: 14
+          compression-level: 6
