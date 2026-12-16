@@ -24,7 +24,8 @@ new file mode 100644
 +template = "custom"
 +script = """
 +DYNAMIC_INIT
-+cookbook_cargo_packages orun-sftp-daemon
++COOKBOOK_CARGO_PATH=crates/orun-sftp-daemon
+cookbook_cargo
 +install -Dm644 "${COOKBOOK_SOURCE}/config/orun-sftp.example.toml" "${COOKBOOK_STAGE}/etc/orun/sftp.toml.example"
 +"""
 +
