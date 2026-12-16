@@ -105,6 +105,10 @@ def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int) -> None
             child.expect_exact("from-host.txt", timeout=30)
             child.expect_exact(PROMPT)
 
+            child.sendline("cat /scheme/sftp/archive/outside-link")
+            child.expect_exact("Permission denied", timeout=30)
+            child.expect_exact(PROMPT)
+
             child.sendline("cat /scheme/sftp/archive/from-host.txt")
             child.expect_exact("ORUN_FROM_HOST")
             child.expect_exact(PROMPT)
