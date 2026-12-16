@@ -27,6 +27,7 @@ This is an integration sketch, not a runnable binary: production backend constru
 
 - Client-only. No SSH/SFTP listener, server, or local filesystem export exists.
 - Remote-root confinement across symlinks must be enforced by the SFTP backend; lexical path validation alone is insufficient.
+- `fstat` and file `fsize` use handle-based metadata (SFTP FSTAT semantics), so an open file remains stat-able after rename; directory metadata remains path-based.
 - `fsync` delegates to the backend and never reports success by default.
 - Unsupported ownership, permission, mapping, and descriptor-passing operations are not emulated.
 - The adapter has been cross-compiled for `x86_64-unknown-redox` in CI, but has not yet been booted or exercised inside a Redox guest.
