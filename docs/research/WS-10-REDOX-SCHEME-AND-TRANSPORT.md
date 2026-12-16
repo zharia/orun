@@ -401,7 +401,7 @@ The CI probe remains a type-check, not a linked guest executable. An attempted `
 
 The pinned desktop image now receives the daemon through `patches/redox/0002-orun-sftp-daemon-package.patch`:
 
-- adds `orun-sftp-daemon` to the pinned desktop package set;
+- adds `orun-sftp-daemon` to the pinned desktop package set and adds `sftp` to the unprivileged user's allowed scheme namespace;
 - adds a cookbook recipe that fetches the Ọ̀run source at commit `99a529d1ee99a428f9f827809f994dd59bce1325`;
 - builds the standalone daemon package through the Redox cookbook Cargo environment with its committed `Cargo.lock`;
 - installs the daemon binary and an example profile file.
@@ -409,3 +409,6 @@ The pinned desktop image now receives the daemon through `patches/redox/0002-oru
 `scripts/redox/prepare.sh` now applies all ordered patches in `patches/redox/`, reversing already-applied patches before a clean re-prepare. `scripts/redox/check-patches.sh` clones the exact pinned Redox source and checks/applies the patch set; the WS-10 workflow passed this check.
 
 The Build Redox workflow now runs automatically for relevant WS-10 changes. It builds the image, then runs the existing QEMU boot verification with two additional guest assertions: `/usr/bin/orun-sftp-daemon` and `/etc/orun/sftp.toml.example` must exist. The current build run #6 is in progress. This boot check uses networking disabled; it proves package presence and guest boot, not a live SFTP mount. A subsequent guest-network test must connect to a controlled OpenSSH server through QEMU user networking and exercise file I/O through the registered scheme.
+
+
+A separate guest-network integration harness is now staged under `tests/redox/`. Once the image containing the user-scheme allowlist change has built successfully, its workflow will boot that image with QEMU user networking, run a chrooted OpenSSH server on the host, launch the daemon in the guest, and exercise remote listing, read, write, rename, unlink, mkdir and rmdir through `/scheme/sftp/archive`. It also verifies the resulting file on the host side. This harness has not yet been run; it is deliberately gated on a successful image build.
