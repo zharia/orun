@@ -10,6 +10,7 @@ on:
       - "tests/redox/verify-sftp-guest.py"
       - "config/redox.env"
       - "recipes/**"
+      - "patches/redox/**"
   workflow_dispatch:
     inputs:
       base_run_id:
