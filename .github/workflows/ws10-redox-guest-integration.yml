@@ -58,19 +58,28 @@ jobs:
             slirp4netns podman make git qemu-system-x86 python3-pexpect \
             openssh-server jq curl
 
-      - name: Require compatible cached Redox source and container
+      - name: Validate cached Redox source and build configuration
         shell: bash
-        env:
-          CACHE_MATCHED_KEY: ${{ steps.redox-cache.outputs.cache-matched-key }}
-          EXPECTED_CACHE_PREFIX: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
         run: |
           set -euo pipefail
-          [[ "$CACHE_MATCHED_KEY" == "$EXPECTED_CACHE_PREFIX"* ]] || {
-            echo "No cache for the current Redox configuration was restored; refusing to bootstrap a full OS toolchain in this guest-test job." >&2
+          source config/redox.env
+          [[ -d .cache/redox/.git ]] || {
+            echo "The restored cache does not contain a Redox source checkout." >&2
             exit 1
           }
-          [[ -d .cache/redox/.git ]] || {
-            echo "The restored cache does not contain the pinned Redox source checkout." >&2
+          origin="$(git -C .cache/redox remote get-url origin)"
+          [[ "$origin" == "$REDOX_SOURCE_URL" ]] || {
+            echo "Cached Redox checkout has unexpected origin: $origin" >&2
+            exit 1
+          }
+          revision="$(git -C .cache/redox rev-parse HEAD)"
+          [[ "$revision" == "$REDOX_REVISION" ]] || {
+            echo "Cached Redox revision is incompatible: $revision (expected $REDOX_REVISION)." >&2
+            exit 1
+          }
+          expected_config="$(printf 'PODMAN_BUILD?=1\\nARCH?=%s\\nCONFIG_NAME?=%s\\nREPO_BINARY?=%s\\nUSE_SELINUX?=%s\\n' "$REDOX_ARCH" "$REDOX_CONFIG" "$REDOX_REPO_BINARY" "$REDOX_USE_SELINUX")"
+          [[ -f .cache/redox/.config && "$(cat .cache/redox/.config)" == "$expected_config" ]] || {
+            echo "Cached Redox build configuration is incompatible; refusing to bootstrap a full OS toolchain in this guest-test job." >&2
             exit 1
           }
           if [[ -s .cache/redox-base.oci.tar ]]; then
