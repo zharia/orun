@@ -62,3 +62,24 @@ Therefore russh remains an experimental candidate, not the selected production t
 3. Test path-to-profile routing and scheme operations independently of SSH.
 4. Add the outbound SFTP transport only after the guest networking/runtime gates pass.
 5. Keep all server-side SSH/SFTP functionality absent.
+
+
+## 5. Follow-up: exact build provenance and kernel pin
+
+The pinned Ọ̀run Redox source commit is `099f7e44f8a2c97f491c6de1acb9621e9c9db035`, authored/committed on 2026-12-12 at 09:22:54 UTC. At that exact timestamp, the latest commit visible in the official GitHub mirror of `redox-os/kernel` was:
+
+- `24b4775f12f23b2fe3b86c31085fa1cc8edec52a`
+- Commit date: 2026-12-09 10:50:51 UTC
+- Subject: `Remove some deprecated syscalls/handlers.`
+
+The kernel mirror's current head has since advanced to `158bc616967e391fb026dc4b2390382b20b7f374` (2026-12-15). Neither SHA can be asserted to be the kernel revision used by an already-completed Ọ̀run build: the Redox recipe fetches the GitLab repository's moving default branch at build time, and the build evidence currently records the top-level Redox revision but not the resolved kernel checkout SHA.
+
+The timestamp-correlated `24b4775...` SHA is therefore a **candidate pin for a future controlled rebuild**, not retrospective provenance and not yet an accepted kernel pin. Before changing the recipe, verify that the official GitLab source and GitHub mirror expose the same commit object and that the kernel Makefile/build interfaces at that commit match the pinned Redox recipe. The GitHub mirror API confirms the commit exists, but this research environment cannot query the GitLab host directly.
+
+The current build automation provides a useful insertion point: `scripts/redox/prepare.sh` applies versioned patches after checking out the exact top-level Redox revision, while `scripts/redox/build.sh` records provenance in `.orun/evidence/<timestamp>/run.env`. A future pinning change should:
+1. patch the kernel recipe to a fixed, verified source URL and full commit SHA;
+2. capture that SHA in the build evidence and fail if the resolved checkout differs;
+3. make the patch part of the existing build-cache key (the workflow already hashes `patches/redox/*.patch`);
+4. rebuild the image and retain the resulting evidence before treating the ABI as locked.
+
+Do not substitute the kernel mirror's current head or infer the actual build's kernel from the top-level Redox commit timestamp.
