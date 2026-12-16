@@ -41,6 +41,7 @@ jobs:
       - name: Run live guest SFTP integration
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash tests/redox/verify-sftp-guest.sh
 
       - name: Upload guest SFTP evidence
