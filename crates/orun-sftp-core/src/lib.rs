@@ -625,10 +625,7 @@ impl HandleTable {
         Ok(handle)
     }
 
-    pub fn get_resource(
-        &self,
-        handle: SchemeHandle,
-    ) -> Result<&OpenResourceRecord, HandleError> {
+    pub fn get_resource(&self, handle: SchemeHandle) -> Result<&OpenResourceRecord, HandleError> {
         self.records.get(&handle).ok_or(HandleError::Invalid)
     }
 
