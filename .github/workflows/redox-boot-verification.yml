@@ -5,6 +5,15 @@ on:
     workflows: ["Build Redox"]
     types: [completed]
     branches: [main]
+  push:
+    branches:
+      - main
+      - 'workstream/**'
+    paths:
+      - '.github/workflows/redox-boot-verification.yml'
+      - 'scripts/redox/verify-boot.sh'
+      - 'scripts/redox/verify-boot.py'
+      - 'config/redox.env'
   workflow_dispatch:
     inputs:
       build_run_id:
@@ -23,7 +32,7 @@ concurrency:
 
 jobs:
   boot:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.conclusion == 'success' }}
     name: Boot Redox and verify persistent guest state
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -38,13 +47,24 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD_RUN_ID: ${{ github.event.workflow_run.id || inputs.build_run_id }}
+          BUILD_RUN_ID: ${{ github.event.workflow_run.id || inputs.build_run_id || '' }}
         run: |
           set -euo pipefail
+          if [[ -z "$BUILD_RUN_ID" ]]; then
+            runs_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-redox.yml/runs?branch=main&status=success&per_page=20")"
+            BUILD_RUN_ID="$(jq -r '[.workflow_runs[] | select(.conclusion == "success")][0].id // empty' <<<"$runs_json")"
+            [[ -n "$BUILD_RUN_ID" ]] || { echo "No successful main-branch Redox build is available." >&2; exit 1; }
+          fi
           run_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID")"
           [[ "$(jq -r '.name' <<<"$run_json")" == "Build Redox" ]]
           [[ "$(jq -r '.path' <<<"$run_json")" == ".github/workflows/build-redox.yml" ]]
           [[ "$(jq -r '.conclusion' <<<"$run_json")" == "success" ]]
+          artifact_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID/artifacts")"
+          artifact_name="redox-x86_64-desktop-$BUILD_RUN_ID"
+          jq -e --arg name "$artifact_name" '.artifacts[] | select(.name == $name and .expired == false)' <<<"$artifact_json" >/dev/null || {
+            echo "The successful build image artifact is missing or expired: $artifact_name" >&2
+            exit 1
+          }
           build_sha="$(jq -r '.head_sha' <<<"$run_json")"
           [[ "$build_sha" =~ ^[0-9a-f]{40}$ ]]
           git fetch --no-tags --depth=1 origin "$build_sha"
