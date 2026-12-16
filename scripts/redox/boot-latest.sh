@@ -16,6 +16,8 @@ RUN_METADATA="$CACHE_ROOT/latest-redox-build.env"
 MEMORY_MIB="${ORUN_QEMU_MEMORY_MIB:-2048}"
 CPU_COUNT="${ORUN_QEMU_CPUS:-4}"
 NETWORK_DEVICE="${ORUN_QEMU_NETWORK_DEVICE:-e1000}"
+ACCELERATOR="${ORUN_QEMU_ACCEL:-auto}"
+PACKET_CAPTURE="${ORUN_QEMU_PACKET_CAPTURE:-0}"
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"; }
@@ -41,7 +43,7 @@ Environment overrides:
   ORUN_CACHE_DIR               Cache root (default: repository .cache)
   ORUN_QEMU_MEMORY_MIB         Guest RAM in MiB (default: 2048)
   ORUN_QEMU_CPUS               Guest CPU count (default: 4)
-  ORUN_QEMU_NETWORK_DEVICE     e1000 or virtio (default: e1000)
+  ORUN_QEMU_NETWORK_DEVICE     e1000 or virtio (default: e1000)\n  ORUN_QEMU_ACCEL              auto, kvm, or tcg (default: auto)\n  ORUN_QEMU_PACKET_CAPTURE     1 to enable network.pcap capture (default: 0)
   ORUN_QEMU_FIRMWARE           Explicit OVMF_CODE firmware file
   ORUN_QEMU_VARS               Explicit matching OVMF_VARS template
 USAGE
@@ -64,6 +66,8 @@ done
 [[ "$MEMORY_MIB" =~ ^[0-9]+$ ]] && (( MEMORY_MIB >= 2048 )) || die "guest memory must be at least 2048 MiB"
 [[ "$CPU_COUNT" =~ ^[1-9][0-9]*$ ]] || die "guest CPU count must be a positive integer"
 [[ "$NETWORK_DEVICE" == e1000 || "$NETWORK_DEVICE" == virtio ]] || die "network device must be e1000 or virtio"
+[[ "$ACCELERATOR" == auto || "$ACCELERATOR" == kvm || "$ACCELERATOR" == tcg ]] || die "ORUN_QEMU_ACCEL must be auto, kvm, or tcg"
+[[ "$PACKET_CAPTURE" == 0 || "$PACKET_CAPTURE" == 1 ]] || die "ORUN_QEMU_PACKET_CAPTURE must be 0 or 1"
 
 for tool in gh jq sha256sum unzip find awk base64 curl stat sed grep date install realpath cp mv rm; do need "$tool"; done
 if [[ "$download_only" != true ]]; then need qemu-system-x86_64; fi
@@ -253,13 +257,34 @@ if [[ ! -e "$extra_disk" ]]; then
 fi
 [[ -s "$extra_disk" ]] || die "secondary Redox disk is empty: $extra_disk"
 
-kvm_args=(-cpu core2duo)
-if [[ -r /dev/kvm && -w /dev/kvm ]]; then
-  kvm_args=(-enable-kvm -cpu host)
+# Select acceleration deliberately. A silent fallback to single-threaded TCG
+# is a common cause of apparently inexplicable guest slowness.
+kvm_available=false
+if [[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then
+  kvm_available=true
 fi
+case "$ACCELERATOR" in
+  auto)
+    if [[ "$kvm_available" == true ]]; then
+      accel_args=(-accel kvm -cpu host)
+      acceleration_name="KVM (hardware virtualisation)"
+    else
+      accel_args=(-accel tcg,thread=multi -cpu max)
+      acceleration_name="TCG (multi-threaded software emulation)"
+    fi
+    ;;
+  kvm)
+    [[ "$kvm_available" == true ]] || die "KVM was requested but /dev/kvm is absent or not readable/writable by this user"
+    accel_args=(-accel kvm -cpu host)
+    acceleration_name="KVM (hardware virtualisation)"
+    ;;
+  tcg)
+    accel_args=(-accel tcg,thread=multi -cpu max)
+    acceleration_name="TCG (multi-threaded software emulation)"
+    ;;
+esac
 
 qemu_args=(
-  -d guest_errors
   -name "Redox OS $REDOX_ARCH"
   -smp "$CPU_COUNT"
   -m "$MEMORY_MIB"
@@ -279,17 +304,17 @@ qemu_args=(
   -device nvme,drive=drv1,serial=NVME_EXTRA
   -drive "if=pflash,format=raw,readonly=on,file=$firmware" 
   -drive "if=pflash,format=raw,file=$vars_disk"
-  "${kvm_args[@]}"
+  "${accel_args[@]}"
 )
-if [[ "$NETWORK_DEVICE" == virtio ]]; then
+if [[ "$PACKET_CAPTURE" == 1 ]]; then\n  qemu_args+=(-object "filter-dump,id=f1,netdev=net0,file=$BUILD_ROOT/network.pcap")\nfi\nif [[ "$NETWORK_DEVICE" == virtio ]]; then
   qemu_args+=(-device virtio-net,netdev=net0)
 else
   qemu_args+=(-device e1000,netdev=net0,id=nic0)
 fi
 
 printf '\\nLaunching Redox in QEMU...\\n'
-printf 'RAM: %s MiB | CPUs: %s | Network: %s (user-mode NAT)\\n' "$MEMORY_MIB" "$CPU_COUNT" "$NETWORK_DEVICE"
-printf 'Display: standard VGA | OVMF code: %s\\n' "$firmware"
+printf 'Acceleration: %s\\n' "$acceleration_name"\nprintf 'RAM: %s MiB | CPUs: %s | Network: %s (user-mode NAT)\\n' "$MEMORY_MIB" "$CPU_COUNT" "$NETWORK_DEVICE"
+printf 'Display: standard VGA | OVMF code: %s\\n' "$firmware"\nprintf 'Packet capture: %s\\n' "$PACKET_CAPTURE"
 printf 'OVMF variables: %s\\n' "$vars_disk"
 printf 'Persistent disks: %s and %s\\n' "$image" "$extra_disk"
 printf 'Close the QEMU window or press Ctrl-C in this terminal to stop the VM.\\n'
