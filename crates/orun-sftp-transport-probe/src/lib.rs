@@ -46,13 +46,5 @@ pub fn secure_random_bytes() -> Result<[u8; 32], getrandom::Error> {
     Ok(bytes)
 }
 
-/// Force the SSH and SFTP client crates into this target's dependency graph.
-pub fn ssh_dependency_types() -> (&'static str, &'static str) {
-    (
-        std::any::type_name::<russh::client::Config>(),
-        std::any::type_name::<russh_sftp::client::rawsession::RawSftpSession>(),
-    )
-}
-
 /// Re-export the production backend so this package's Redox build compiles it too.
 pub use orun_sftp_russh::{ConnectionConfig, RusshBackend};
