@@ -69,6 +69,9 @@ grep -q '^  workflow_dispatch:' .github/workflows/ws10-redox-guest-integration.y
 grep -q 'actions/download-artifact@v4' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'update-sftp-image.sh' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'verify-sftp-guest.py' .github/workflows/ws10-redox-guest-integration.yml
+grep -q 'ssh_wrong_host_key_rejection=passed' tests/redox/verify-sftp-guest.py
+grep -q 'dangling_symlink=passed' tests/redox/verify-sftp-guest.py
+grep -q 'Permission denied' tests/redox/verify-sftp-guest.py
 
 if grep -REn 'make (pull|clean|distclean)|podman_bootstrap\.sh|git pull' scripts/redox; then
   echo "Unsafe or non-pinned upstream operation found in Redox automation." >&2
