@@ -28,6 +28,8 @@ From the Ọ̀run repository root:
 ```sh
 bash scripts/redox/boot-latest.sh --download-only
 bash scripts/redox/boot-latest.sh
+# Explicitly install a newer build while archiving the previous guest disk:
+bash scripts/redox/boot-latest.sh --update-image
 ```
 
 The first command downloads and validates the latest successful image without starting QEMU. The second starts the guest in a graphical QEMU window.
@@ -61,7 +63,7 @@ The disk image is retained at:
 
 `.cache/redox-runtime/build/x86_64/desktop/harddrive.img `
 
-Changes written by Redox to that disk persist when the QEMU window is closed and the launcher is run again. The launcher downloads a new image only when a newer successful build run is found; it does not overwrite the guest disk on every start.
+Changes written by Redox to that disk persist when the QEMU window is closed and the launcher is run again. The launcher does not silently replace a persistent guest disk when a newer build appears. It continues using the existing disk by default. Use `--update-image` to archive the previous disk under `.cache/redox-images/<build-run-id>/` and install the newer build image.
 
 Keep backups before deliberately downloading a newer build over an existing runtime image. The launcher uses the latest successful image as its base and does not currently migrate data from an older image to a newer one.
 
