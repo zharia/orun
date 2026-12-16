@@ -239,6 +239,23 @@ impl SftpScheme {
             }
         } else if !create {
             return Err(Error::new(ENOENT));
+        } else if flags & O_DIRECTORY != 0 {
+            backend
+                .create_directory(&resolved.remote_path)
+                .map_err(map_backend_error)?;
+            let entries = backend
+                .read_directory(&resolved.remote_path)
+                .map_err(map_backend_error)?;
+            let snapshot = DirectorySnapshot::new(entries).map_err(map_backend_error)?;
+            let handle = self
+                .handles
+                .insert_directory(OpenDirectoryRecord {
+                    profile,
+                    path: path.remote_path().clone(),
+                    snapshot,
+                })
+                .map_err(map_handle_error)?;
+            return open_result(handle.raw());
         }
 
         if flags & O_DIRECTORY != 0 {
@@ -416,6 +433,13 @@ impl SchemeSync for SftpScheme {
     fn fsize(&mut self, id: usize, _ctx: &CallerCtx) -> Result<u64> {
         if id == 0 {
             return Ok(self.profiles.len() as u64);
+        }
+        let handle = u64::try_from(id).map_err(|_| Error::new(EBADF))?;
+        if let Ok(directory) = self
+            .handles
+            .get_directory(orun_sftp_core::SchemeHandle::from_raw(handle))
+        {
+            return Ok(directory.snapshot.len() as u64);
         }
         let metadata = self.metadata_for_resource(id)?;
         Ok(metadata.size)
