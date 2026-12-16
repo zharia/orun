@@ -152,6 +152,10 @@ fi
 
 [[ -s "$image" ]] || die "Redox image is missing or empty: $image"
 actual_sha="$(sha256sum "$image" | awk '{print $1}')"
+if [[ -f "$RUN_METADATA" ]] && grep -Fxq "build_run_id=$run_id" "$RUN_METADATA"; then
+  recorded_sha="$(sed -n 's/^image_sha256=//p' "$RUN_METADATA")"
+  [[ "$recorded_sha" == "$actual_sha" ]] || die "cached image checksum differs from its download record; delete $image and rerun"
+fi
 printf 'Disk image: %s (%s bytes)\n' "$image" "$(stat -c %s "$image")"
 printf 'SHA-256: %s\n' "$actual_sha"
 
