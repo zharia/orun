@@ -13,12 +13,12 @@ if grep -Fq 'COOKBOOK_CARGO_PATH=' "$daemon_recipe"; then
 fi
 
 fstools_patch="$ORUN_ROOT/patches/redox/0003-fstools-cargo-workspace-boundary.patch"
-grep -Fq "printf '[workspace]" "$fstools_patch" ||
-  die "Redox host-tools patch must create an isolated Cargo workspace boundary"
-grep -Fq '> $@.partial/Cargo.toml' "$fstools_patch" ||
-  die "Redox host-tools patch must write the temporary Cargo workspace boundary"
-grep -Fq 'rm -f $@.partial/Cargo.toml' "$fstools_patch" ||
-  die "Redox host-tools patch must remove its temporary Cargo workspace boundary"
+grep -Fq "installer/source/Cargo.toml" "$fstools_patch" ||
+  die "Redox host-tools patch must isolate the installer Cargo package"
+grep -Fq "redoxfs/source/Cargo.toml" "$fstools_patch" ||
+  die "Redox host-tools patch must isolate the RedoxFS Cargo package"
+grep -Fq "printf '\\\\n[workspace]\\\\n'" "$fstools_patch" ||
+  die "Redox host-tools patch must append standalone workspace declarations"
 
 tmp_root="$(mktemp -d)"
 trap 'rm -rf "$tmp_root"' EXIT
