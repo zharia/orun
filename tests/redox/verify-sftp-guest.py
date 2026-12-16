@@ -187,14 +187,17 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
 
             child.sendline(wrong_key_config_command)
             child.expect(PROMPT)
+            # Redox's ion shell does not implement POSIX subshell syntax.
+            # Run this negative test synchronously: a pinned-host-key mismatch
+            # must make the daemon exit non-zero before the next command runs.
             child.sendline(
-                "( /usr/bin/orun-sftp-daemon /home/user/sftp-wrong-key.toml "
+                "/usr/bin/orun-sftp-daemon /home/user/sftp-wrong-key.toml "
                 ">/tmp/orun-sftp-wrong-key.log 2>&1; "
-                "echo $? >/tmp/orun-sftp-wrong-key.status ) &"
+                "echo $? >/tmp/orun-sftp-wrong-key.status"
             )
-            child.expect(PROMPT)
-            child.sendline("sleep 5; cat /tmp/orun-sftp-wrong-key.status")
-            child.expect_exact("1", timeout=15)
+            child.expect(PROMPT, timeout=30)
+            child.sendline("cat /tmp/orun-sftp-wrong-key.status")
+            child.expect_exact("1", timeout=10)
             child.expect(PROMPT)
             child.sendline("cat /tmp/orun-sftp-wrong-key.log")
             child.expect_exact("could not connect SFTP profile archive", timeout=10)
