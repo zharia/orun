@@ -1,0 +1,43 @@
+# orun-sftp-redox
+
+Native Redox userspace scheme adapter for Ọ̀run's outbound SFTP client.
+
+This package implements `redox_scheme::scheme::SchemeSync` against the pinned Redox API:
+
+- `redox-scheme = 0.12.0`
+- `redox_syscall = 0.9.5`
+
+It is excluded from the root stable Cargo workspace because the pinned `redox-scheme` release currently requires nightly Rust. The dedicated GitHub Actions workflow runs its tests on nightly and cross-compiles it for `x86_64-unknown-redox`.
+
+## Integration boundary
+
+`SftpScheme` receives one `RemoteFileSystem` backend per profile. The future SSH/SFTP transport constructs those backends after loading credentials and strict host-key policy, then calls `serve(scheme)`. `serve` creates a Redox scheme socket, registers the name `sftp` in the current namespace, and services requests until the socket closes.
+
+Conceptually:
+
+```rust
+let mut scheme = SftpScheme::new();
+scheme.add_profile(profile_mount, configured_sftp_backend)?;
+orun_sftp_redox::serve(scheme)?;
+```
+
+This is an integration sketch, not a runnable binary: production backend construction, configuration loading, credentials and the SSH/SFTP transport have not yet been implemented.
+
+## Deliberate limitations
+
+- Client-only. No SSH/SFTP listener, server, or local filesystem export exists.
+- Remote-root confinement across symlinks must be enforced by the SFTP backend; lexical path validation alone is insufficient.
+- `fsync` delegates to the backend and never reports success by default.
+- Unsupported ownership, permission, mapping, and descriptor-passing operations are not emulated.
+- The adapter has been cross-compiled for `x86_64-unknown-redox` in CI, but has not yet been booted or exercised inside a Redox guest.
+
+## Validation
+
+From the repository root:
+
+```sh
+cargo test --manifest-path crates/orun-sftp-redox/Cargo.toml
+cargo +nightly check -Z build-std=std,panic_abort \
+  --manifest-path crates/orun-sftp-redox/Cargo.toml \
+  --target x86_64-unknown-redox
+```
