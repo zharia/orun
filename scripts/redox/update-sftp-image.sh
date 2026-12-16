@@ -69,7 +69,7 @@ PY
   cd "$REPO_DIR"
   find . -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
 )
-python3 -m http.server "$PORT" --bind 0.0.0.0 --directory "$REPO_DIR" >"$LOG_FILE" 2>&1 &
+nohup python3 -m http.server "$PORT" --bind 0.0.0.0 --directory "$REPO_DIR" </dev/null >"$LOG_FILE" 2>&1 &
 echo $! > "$PID_FILE"
 sleep 1
 kill -0 "$(cat "$PID_FILE")" || die "HTTP server failed to start; inspect $LOG_FILE"
