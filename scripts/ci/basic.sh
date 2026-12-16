@@ -37,6 +37,7 @@ grep -q 'Rootless' scripts/redox/prepare.sh
 grep -q 'script -qefc' scripts/redox/run.sh
 grep -q 'persistent guest state' .github/workflows/redox-boot-verification.yml
 grep -q 'workflow_run:' .github/workflows/redox-boot-verification.yml
+grep -q 'workflow_dispatch:' .github/workflows/redox-boot-verification.yml
 grep -q 'actions/download-artifact@v4' .github/workflows/redox-boot-verification.yml
 grep -q 'persistence_across_qemu_restart' scripts/redox/verify-boot.py
 
