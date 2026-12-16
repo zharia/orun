@@ -1035,6 +1035,50 @@ mod tests {
     }
 
     #[test]
+    fn rename_unlink_truncate_and_stat_reach_the_remote_backend() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let file = opened_id(
+            scheme
+                .openat(0, "archive/sub/file.txt", O_RDWR, 0, &ctx)
+                .unwrap(),
+        );
+
+        scheme.ftruncate(file, 2, &ctx).unwrap();
+        assert_eq!(scheme.fsize(file, &ctx).unwrap(), 2);
+
+        let mut stat = Stat::default();
+        scheme.fstat(file, &mut stat, &ctx).unwrap();
+        assert_eq!(stat.st_size, 2);
+        assert_eq!(stat.st_mode & 0o170000, 0o100000);
+
+        assert_eq!(
+            scheme
+                .frenameat(
+                    0,
+                    "archive/sub/file.txt",
+                    0,
+                    "archive/sub/renamed.txt",
+                    0,
+                    &ctx,
+                )
+                .unwrap(),
+            0
+        );
+        scheme
+            .unlinkat(0, "archive/sub/renamed.txt", 0, &ctx)
+            .unwrap();
+        assert_eq!(
+            scheme
+                .backends
+                .get_mut(&ProfileName::parse("archive").unwrap())
+                .unwrap()
+                .metadata("/srv/root/sub/renamed.txt"),
+            Err(BackendError::NotFound)
+        );
+    }
+
+    #[test]
     fn close_releases_backend_handle_and_invalidates_scheme_resource() {
         let mut scheme = SftpScheme::new();
         let backend = MemoryBackend::fixture();
