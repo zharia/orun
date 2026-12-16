@@ -57,10 +57,11 @@ jobs:
         shell: bash
         env:
           CACHE_MATCHED_KEY: ${{ steps.redox-cache.outputs.cache-matched-key }}
+          EXPECTED_CACHE_PREFIX: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
         run: |
           set -euo pipefail
-          [[ -n "$CACHE_MATCHED_KEY" ]] || {
-            echo "No compatible Redox build cache was restored; refusing to bootstrap a full OS toolchain in this guest-test job." >&2
+          [[ "$CACHE_MATCHED_KEY" == "$EXPECTED_CACHE_PREFIX"* ]] || {
+            echo "No cache for the current Redox configuration was restored; refusing to bootstrap a full OS toolchain in this guest-test job." >&2
             exit 1
           }
           [[ -d .cache/redox/.git ]] || {
@@ -112,6 +113,7 @@ jobs:
           }
           echo "run_id=$selected" >> "$GITHUB_OUTPUT"
           echo "artifact_name=redox-x86_64-desktop-$selected" >> "$GITHUB_OUTPUT"
+          echo "evidence_name=redox-build-evidence-$selected" >> "$GITHUB_OUTPUT"
           echo "Using compatible Redox base image from run $selected."
 
       - name: Download the existing Redox disk image
@@ -122,6 +124,30 @@ jobs:
           run-id: ${{ steps.base.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: .cache/redox-runtime/build/x86_64/desktop
+
+      - name: Download and verify the base image checksum evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: \${{ steps.base.outputs.evidence_name }}
+          repository: \${{ github.repository }}
+          run-id: \${{ steps.base.outputs.run_id }}
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+          path: .cache/redox-base-evidence
+
+      - name: Verify the downloaded base image
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=.cache/redox-runtime/build/x86_64/desktop/harddrive.img
+          checksum="$(find .cache/redox-base-evidence -type f -name image.sha256 -print -quit)"
+          [[ -s "$image" && -n "$checksum" ]]
+          expected="$(awk 'NR==1 {print $1}' "$checksum")"
+          actual="$(sha256sum "$image" | awk '{print $1}')"
+          [[ "$expected" =~ ^[0-9a-f]{64}$ && "$actual" == "$expected" ]] || {
+            echo "Downloaded Redox image does not match its build checksum." >&2
+            exit 1
+          }
+          printf 'Verified reusable base image SHA-256: %s\n' "$actual"
 
       - name: Prepare the chrooted OpenSSH SFTP server
         shell: bash
@@ -194,10 +220,10 @@ jobs:
 
       - name: Exercise /scheme/sftp against OpenSSH from the Redox guest
         shell: bash
-        env:
-          REDOX_REVISION: ${{ fromJSON('"' + '099f7e44f8a2c97f491c6de1acb9621e9c9db035' + '"') }}
         run: |
           set -euo pipefail
+          source config/redox.env
+          export REDOX_REVISION
           python3 tests/redox/verify-sftp-guest.py \
             --checkout .cache/redox \
             --image .cache/redox/build/x86_64/desktop/harddrive.img \
