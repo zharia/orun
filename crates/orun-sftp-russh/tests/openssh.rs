@@ -45,6 +45,7 @@ fn openssh_sftp_file_and_directory_round_trip() {
     let mut contents = [0u8; 8];
     assert_eq!(backend.read(handle, 0, &mut contents), Ok(5));
     assert_eq!(&contents[..5], b"alpha");
+    assert_eq!(backend.read(handle, 5, &mut contents), Ok(0));
     assert_eq!(backend.metadata_handle(handle).unwrap().size, 5);
 
     backend.set_len(handle, 3).expect("truncate through FSETSTAT");
