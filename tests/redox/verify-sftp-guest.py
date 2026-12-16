@@ -21,6 +21,20 @@ except ImportError as error:
 LOGIN = "redox login:"
 PROMPT = re.compile(r"root.*# ")
 
+def run_command(child: pexpect.spawn, command: str, timeout: int = 30, answer_yes: bool = False) -> str:
+    """Run an Ion command and wait for its output-only completion sentinel."""
+    marker = "__ORUN_COMMAND_COMPLETE__"
+    child.sendline(command)
+    if answer_yes:
+        # pkg install may request confirmation. If it does not, this is a
+        # harmless separate command before the sentinel command.
+        child.sendline("y")
+    child.sendline(f"echo {marker}")
+    child.expect(re.compile(r"(?m)^" + re.escape(marker) + r"\\r?$"), timeout=timeout)
+    output = child.before
+    child.expect(PROMPT, timeout=15)
+    return output
+
 
 def qemu_command(checkout: Path, build_dir: Path, image: Path, extra_disk: Path) -> list[str]:
     qemu = shutil.which("qemu-system-x86_64")
@@ -139,9 +153,9 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             # do not assume a particular welcome banner.
             child.expect(PROMPT)
 
-            child.sendline("ls /usr/bin/orun-sftp-daemon")
-            child.expect_exact("No such file or directory", timeout=15)
-            child.expect(PROMPT)
+            output = run_command(child, "ls /usr/bin/orun-sftp-daemon", timeout=15)
+            if "No such file or directory" not in output:
+                raise RuntimeError("base image unexpectedly contains the SFTP daemon")
 
             # The standard Redox test image documents root/password access.
             # Use root for package installation rather than relying on sudo,
@@ -151,93 +165,71 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 + shlex.quote(repo_url)
                 + " > /etc/pkg.d/50_orun"
             )
-            child.sendline(repo_config)
-            child.expect(PROMPT)
-            child.sendline("pkg test")
-            child.expect(PROMPT, timeout=90)
-            child.sendline("pkg install orun-sftp-daemon")
-            install_result = child.expect(
-                [PROMPT, r"(?i)(continue|proceed).*(y/n|yes/no)"],
-                timeout=180,
-            )
-            if install_result == 1:
-                child.sendline("y")
-                child.expect(PROMPT, timeout=180)
-            child.sendline("pkg info orun-sftp-daemon")
-            child.expect_exact("orun-sftp-daemon", timeout=30)
-            child.expect(PROMPT)
-            child.sendline("ls /usr/bin/orun-sftp-daemon")
-            child.expect_exact("/usr/bin/orun-sftp-daemon")
-            child.expect(PROMPT)
+            run_command(child, repo_config)
+            run_command(child, "pkg test", timeout=90)
+            run_command(child, "pkg install orun-sftp-daemon", timeout=180, answer_yes=True)
+            output = run_command(child, "pkg info orun-sftp-daemon", timeout=30)
+            if "orun-sftp-daemon" not in output:
+                raise RuntimeError("pkg info did not report the installed SFTP daemon")
+            output = run_command(child, "ls /usr/bin/orun-sftp-daemon", timeout=30)
+            if "/usr/bin/orun-sftp-daemon" not in output:
+                raise RuntimeError("installed SFTP daemon binary is missing")
 
-            child.sendline(
+            run_command(
+                child,
                 "printf '%s' " + shlex.quote(password)
-                + " > /home/root/sftp-password && chmod 600 /home/root/sftp-password"
+                + " > /home/root/sftp-password && chmod 600 /home/root/sftp-password",
             )
-            child.expect(PROMPT)
-
-            child.sendline(wrong_key_config_command)
-            child.expect(PROMPT)
+            run_command(child, wrong_key_config_command)
             # Keep the negative test free of shell-specific redirection and
             # subshell syntax: ion's parser differs from POSIX shells.
-            child.sendline(
-                "/usr/bin/orun-sftp-daemon /home/root/sftp-wrong-key.toml"
+            output = run_command(
+                child,
+                "/usr/bin/orun-sftp-daemon /home/root/sftp-wrong-key.toml",
+                timeout=30,
             )
-            child.expect_exact(
-                "could not connect SFTP profile archive", timeout=30
-            )
-            child.expect(PROMPT, timeout=10)
+            if "could not connect SFTP profile archive" not in output:
+                raise RuntimeError("wrong host key was not rejected as expected")
 
-            child.sendline(config_command)
-            child.expect(PROMPT)
-            child.sendline("export ORUN_SFTP_DEBUG=1")
-            child.expect(PROMPT)
-
-            child.sendline(
-                "/usr/bin/orun-sftp-daemon /home/root/sftp.toml &"
-            )
-            child.expect(PROMPT)
+            run_command(child, config_command)
+            run_command(child, "export ORUN_SFTP_DEBUG=1")
+            run_command(child, "/usr/bin/orun-sftp-daemon /home/root/sftp.toml &")
             time.sleep(12)
 
-            child.sendline("ls /scheme/sftp/archive")
-            child.expect_exact("from-host.txt", timeout=30)
-            child.expect(PROMPT)
+            output = run_command(child, "ls /scheme/sftp/archive", timeout=30)
+            if "from-host.txt" not in output:
+                raise RuntimeError("remote directory listing omitted from-host.txt")
 
-            child.sendline("cat /scheme/sftp/archive/outside-link")
-            child.expect_exact("Permission denied", timeout=30)
-            child.expect(PROMPT)
+            output = run_command(child, "cat /scheme/sftp/archive/outside-link", timeout=30)
+            if "Permission denied" not in output:
+                raise RuntimeError("remote-root symlink escape was not denied")
 
-            child.sendline("cat /scheme/sftp/archive/dangling-link")
-            child.expect_exact("No such file or directory", timeout=30)
-            child.expect(PROMPT)
+            output = run_command(child, "cat /scheme/sftp/archive/dangling-link", timeout=30)
+            if "No such file or directory" not in output:
+                raise RuntimeError("dangling symlink did not return ENOENT")
 
-            child.sendline("cat /scheme/sftp/archive/from-host.txt")
-            child.expect_exact("ORUN_FROM_HOST")
-            child.expect(PROMPT)
+            output = run_command(child, "cat /scheme/sftp/archive/from-host.txt", timeout=30)
+            if "ORUN_FROM_HOST" not in output:
+                raise RuntimeError("guest could not read the host-created remote file")
 
-            child.sendline("echo ORUN_FROM_REDOX > /scheme/sftp/archive/from-redox.txt")
-            child.expect(PROMPT)
-            child.sendline("cat /scheme/sftp/archive/from-redox.txt")
-            child.expect_exact("ORUN_FROM_REDOX")
-            child.expect(PROMPT)
+            run_command(child, "echo ORUN_FROM_REDOX > /scheme/sftp/archive/from-redox.txt")
+            output = run_command(child, "cat /scheme/sftp/archive/from-redox.txt")
+            if "ORUN_FROM_REDOX" not in output:
+                raise RuntimeError("guest-written remote file could not be read back")
 
-            child.sendline(
+            run_command(
+                child,
                 "mv /scheme/sftp/archive/from-redox.txt "
-                "/scheme/sftp/archive/renamed-from-redox.txt"
+                "/scheme/sftp/archive/renamed-from-redox.txt",
             )
-            child.expect(PROMPT)
-            child.sendline("cat /scheme/sftp/archive/renamed-from-redox.txt")
-            child.expect_exact("ORUN_FROM_REDOX")
-            child.expect(PROMPT)
+            output = run_command(child, "cat /scheme/sftp/archive/renamed-from-redox.txt")
+            if "ORUN_FROM_REDOX" not in output:
+                raise RuntimeError("remote rename did not preserve file contents")
 
-            child.sendline("echo DELETE_ME > /scheme/sftp/archive/delete-me.txt")
-            child.expect(PROMPT)
-            child.sendline("rm /scheme/sftp/archive/delete-me.txt")
-            child.expect(PROMPT)
-            child.sendline("mkdir /scheme/sftp/archive/guest-dir")
-            child.expect(PROMPT)
-            child.sendline("rmdir /scheme/sftp/archive/guest-dir")
-            child.expect(PROMPT)
+            run_command(child, "echo DELETE_ME > /scheme/sftp/archive/delete-me.txt")
+            run_command(child, "rm /scheme/sftp/archive/delete-me.txt")
+            run_command(child, "mkdir /scheme/sftp/archive/guest-dir")
+            run_command(child, "rmdir /scheme/sftp/archive/guest-dir")
 
             child.sendcontrol("a")
             child.send("x")
