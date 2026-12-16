@@ -207,18 +207,41 @@ if [[ "$download_only" == true ]]; then
 fi
 
 firmware="${ORUN_QEMU_FIRMWARE:-}"
+firmware_vars="${ORUN_QEMU_VARS:-}"
 if [[ -z "$firmware" ]]; then
   for candidate in \
     /usr/share/edk2/x64/OVMF_CODE.4m.fd \
     /usr/share/edk2/x64/OVMF_CODE.fd \
     /usr/share/OVMF/OVMF_CODE.fd \
-    /usr/share/ovmf/OVMF.fd \
+    /usr/share/ovmf/OVMF_CODE.fd \
     /usr/share/qemu/edk2-x86_64-code.fd; do
     if [[ -s "$candidate" ]]; then firmware="$candidate"; break; fi
   done
 fi
-[[ -n "$firmware" && -s "$firmware" ]] || die "OVMF firmware not found; install edk2-ovmf or set ORUN_QEMU_FIRMWARE"
+[[ -n "$firmware" && -s "$firmware" ]] || die "OVMF code firmware not found. Install edk2-ovmf; inspect with: pacman -Ql edk2-ovmf | grep -E 'OVMF_CODE.*fd$'"
 firmware="$(realpath "$firmware")"
+
+if [[ -z "$firmware_vars" ]]; then
+  firmware_dir="$(dirname "$firmware")"
+  firmware_base="$(basename "$firmware")"
+  case "$firmware_base" in
+    OVMF_CODE.4m.fd) candidates=("$firmware_dir/OVMF_VARS.4m.fd" "$firmware_dir/OVMF_VARS.fd") ;;
+    OVMF_CODE.fd) candidates=("$firmware_dir/OVMF_VARS.fd" "$firmware_dir/OVMF_VARS.4m.fd") ;;
+    *code*) candidates=("$firmware_dir/${firmware_base/code/vars}" "$firmware_dir/OVMF_VARS.fd" "$firmware_dir/OVMF_VARS.4m.fd") ;;
+    *) candidates=("$firmware_dir/OVMF_VARS.4m.fd" "$firmware_dir/OVMF_VARS.fd") ;;
+  esac
+  for candidate in "${candidates[@]}"; do
+    if [[ -s "$candidate" ]]; then firmware_vars="$candidate"; break; fi
+  done
+fi
+[[ -n "$firmware_vars" && -s "$firmware_vars" ]] || die "OVMF variable-store template not found. Set ORUN_QEMU_VARS to the matching OVMF_VARS file."
+firmware_vars="$(realpath "$firmware_vars")"
+
+# Each guest gets a writable private copy; never modify the system template.
+vars_disk="$BUILD_ROOT/OVMF_VARS.fd"
+if [[ ! -s "$vars_disk" ]]; then
+  install -m 0644 "$firmware_vars" "$vars_disk"
+fi
 
 # Reproduce the pinned upstream x86_64 QEMU defaults directly. Booting the
 # published image is deliberately independent of the Redox source tree/Makefile.
@@ -253,7 +276,8 @@ qemu_args=(
   -device nvme,drive=drv0,serial=NVME_SERIAL
   -drive "file=$extra_disk,format=raw,if=none,id=drv1"
   -device nvme,drive=drv1,serial=NVME_EXTRA
-  -bios "$firmware"
+  -drive "if=pflash,format=raw,readonly=on,file=$firmware" 
+  -drive "if=pflash,format=raw,file=$vars_disk"
   "${kvm_args[@]}"
 )
 if [[ "$NETWORK_DEVICE" == virtio ]]; then
@@ -264,7 +288,8 @@ fi
 
 printf '\\nLaunching Redox in QEMU...\\n'
 printf 'RAM: %s MiB | CPUs: %s | Network: %s (user-mode NAT)\\n' "$MEMORY_MIB" "$CPU_COUNT" "$NETWORK_DEVICE"
-printf 'Display: standard VGA | Firmware: %s\\n' "$firmware"
+printf 'Display: standard VGA | OVMF code: %s\\n' "$firmware"
+printf 'OVMF variables: %s\\n' "$vars_disk"
 printf 'Persistent disks: %s and %s\\n' "$image" "$extra_disk"
 printf 'Close the QEMU window or press Ctrl-C in this terminal to stop the VM.\\n'
 printf 'No host directories are shared with the guest.\\n\\n'
