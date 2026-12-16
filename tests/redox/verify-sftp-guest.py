@@ -88,6 +88,10 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             child.expect_exact(WELCOME)
             child.expect_exact(PROMPT)
 
+            child.sendline("ls /usr/bin/orun-sftp-daemon")
+            child.expect_exact("No such file or directory", timeout=15)
+            child.expect_exact(PROMPT)
+
             # Configure the remote repository and install into this disposable
             # guest. The base image itself must not contain the daemon.
             child.sendline(
@@ -100,7 +104,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             child.expect_exact(PROMPT, timeout=90)
             child.sendline("pkg install orun-sftp-daemon")
             install_result = child.expect(
-                [PROMPT, r"(?i)(continue|proceed).*\\[?y/n\\]?"],
+                [PROMPT, r"(?i)(continue|proceed).*(y/n|yes/no)"],
                 timeout=180,
             )
             if install_result == 1:
@@ -112,8 +116,6 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             child.sendline("ls /usr/bin/orun-sftp-daemon")
             child.expect_exact("/usr/bin/orun-sftp-daemon")
             child.expect_exact(PROMPT)
-
-
 
             child.sendline(
                 "printf '%s' " + shlex.quote(password)
