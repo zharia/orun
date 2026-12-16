@@ -35,7 +35,7 @@ def run_command(child: pexpect.spawn, command: str, timeout: int = 30, answer_ye
         # Ion where a separately queued echo can be lost during prompt redraw.
         child.sendline(f"{command}; echo {marker}")
     try:
-        child.expect(re.compile(r"(?m)^" + re.escape(marker) + r"\r?$"), timeout=timeout)
+        child.expect(re.compile(r"(?m)^" + re.escape(marker) + r"\r*\n"), timeout=timeout)
         output = child.before
         child.expect(PROMPT, timeout=15)
         return output
