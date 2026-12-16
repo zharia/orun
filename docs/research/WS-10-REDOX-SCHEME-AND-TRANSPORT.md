@@ -392,7 +392,7 @@ A chrooted OpenSSH SFTP server was added to CI. The backend integration step pas
 
 The adapter host tests and Redox target check also passed in that run. The subsequent backend target check was initially blocked by an obsolete direct type-reference in the probe crate; the reference was removed because the probe now depends directly on the backend crate. WS-10 workflow #61 then passed end-to-end: host adapter tests, live OpenSSH integration, pinned Redox patch validation, adapter cross-compilation, backend target type-check and daemon target type-check. The resolved daemon and probe lockfiles were also emitted and committed.
 
-A runnable scheme daemon now exists at `crates/orun-sftp-daemon`. It reads a TOML profile file (default `/etc/orun/sftp.toml`), obtains passwords from named environment variables, pins host keys, connects configured profiles, and registers the local `sftp` scheme. An example configuration is at `config/orun-sftp.example.toml`.
+A runnable scheme daemon now exists at `crates/orun-sftp-daemon`. It reads a TOML profile file (default `/etc/orun/sftp.toml`), obtains passwords from owner-private runtime secret files (mode 0600 or stricter), pins host keys, connects configured profiles, and registers the local `sftp` scheme. It rejects secret-file symlinks, non-regular files, group/other-accessible files, empty files and files larger than 4096 bytes. An example configuration is at `config/orun-sftp.example.toml`.
 
 The CI probe remains a type-check, not a linked guest executable. An attempted `cargo build` using build-std alone reached the linker but failed because the workflow runner has no Redox cross-linker/sysroot configured; it incorrectly fell back to the host linker. Actual binary linking and guest boot must therefore use the repository's Redox cookbook/toolchain path, not plain build-std alone. No claim of a working guest mount is made yet.
 
@@ -402,7 +402,7 @@ The CI probe remains a type-check, not a linked guest executable. An attempted `
 The pinned desktop image now receives the daemon through `patches/redox/0002-orun-sftp-daemon-package.patch`:
 
 - adds `orun-sftp-daemon` to the pinned desktop package set and adds `sftp` to the unprivileged user's allowed scheme namespace;
-- adds a cookbook recipe that fetches the Ọ̀run source at commit `99a529d1ee99a428f9f827809f994dd59bce1325`;
+- adds a cookbook recipe that fetches the Ọ̀run source at commit `5dcd17f8e5e7c6489b8604a3bebf5cf5ae0085d7`; this source pin includes the current private-secret-file daemon and matching guest test configuration;
 - builds the standalone daemon package through the Redox cookbook Cargo environment with its committed `Cargo.lock`;
 - installs the daemon binary and an example profile file.
 
@@ -424,3 +424,26 @@ cookbook_cargo
 ```
 
 The patch-validation script has a static guard requiring this exact package path and rejecting the obsolete variable. This is important because the ordinary Rust target-check workflow does not execute the cookbook packaging script; the Redox image build remains the authoritative package-installation check.
+
+## 22. Current implementation status and next gate
+
+The initial transport decision is now accepted in ADR-0002 for the client-only implementation:
+
+- Redox provider: synchronous redox-scheme 0.12.0 / redox_syscall 0.9.5 adapter.
+- SSH/SFTP transport: exact-pinned Russh 0.66.1 and russh-sftp 4.0.0, Tokio current-thread runtime and ring crypto backend.
+- Trust: explicit pinned OpenSSH public-key line; unknown keys and host certificates are rejected.
+- Authentication: password read from a private runtime secret file; no password environment variable, command-line secret or embedded credential.
+- Scope: outbound SFTP client only; no listener, server or local filesystem export.
+
+Validation already completed on the current implementation line:
+- 10 native scheme-adapter tests pass.
+- Live chrooted OpenSSH host integration passes file and directory operations, remote-root/symlink checks, wrong-host-key rejection and invalid-password rejection.
+- Adapter and Russh dependency graph cross-compile for x86_64-unknown-redox.
+- Daemon secret-file tests pass on the host, including private mode, permissive mode, symlink and empty-file cases.
+- The daemon target type-check is the remaining step in the current WS-10 compatibility workflow.
+
+The cookbook recipe now pins source commit 5dcd17f8e5e7c6489b8604a3bebf5cf5ae0085d7, which was verified to contain password_file configuration and no password_env reference. The subsequent patch commit updates only the recipe's pinned source revision. This avoids building an image with stale daemon code.
+
+The current image-build queue contains earlier and newer WS-10 builds because the initial build takes several hours. The build workflow's path filters and cache key have been narrowed to actual guest-image inputs; launcher, test-harness and documentation-only changes no longer invalidate the image build. The latest successful image build must still complete before the live guest workflow can run.
+
+The next acceptance gate is a booted guest connecting to the controlled chrooted OpenSSH server over QEMU user-mode networking, then performing list/read/write/stat/rename/remove/mkdir/rmdir through /scheme/sftp/archive. The guest workflow can be manually dispatched against the latest successful Build Redox run or triggered by adding tests/redox/trigger-sftp-smoke. No guest-level SFTP success is claimed until that workflow produces its evidence artifact.
