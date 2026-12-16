@@ -54,6 +54,9 @@ jobs:
           sudo chmod 755 /var/lib/orun-sftp-root /var/lib/orun-sftp-root/home /var/lib/orun-sftp-root/outside
           sudo chown runner:runner /var/lib/orun-sftp-root/home/runner
           sudo chmod 755 /var/lib/orun-sftp-root/home/runner
+          printf 'ORUN_FROM_HOST\\n' | sudo tee /var/lib/orun-sftp-root/home/runner/from-host.txt >/dev/null
+          sudo chown runner:runner /var/lib/orun-sftp-root/home/runner/from-host.txt
+          sudo chmod 644 /var/lib/orun-sftp-root/home/runner/from-host.txt
           sudo touch /var/lib/orun-sftp-root/outside/secret.txt
           sudo ln -s /outside/secret.txt /var/lib/orun-sftp-root/home/runner/outside-link
           sudo ln -s /home/runner/does-not-exist /var/lib/orun-sftp-root/home/runner/dangling-link
