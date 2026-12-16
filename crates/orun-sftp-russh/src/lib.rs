@@ -165,6 +165,17 @@ impl RusshBackend {
         Ok(canonical)
     }
 
+    fn validate_existing_path(&mut self, path: &str) -> Result<String, BackendError> {
+        match self.canonical_path(path) {
+            Ok(canonical) => Ok(canonical),
+            // A dangling symlink has no REALPATH target, but LSTAT/unlink/rename
+            // still operate on the link itself. Its canonical parent is enough
+            // to prove that the link's directory entry is inside the profile.
+            Err(BackendError::NotFound) => self.canonical_new_path(path),
+            Err(error) => Err(error),
+        }
+    }
+
     fn path_exists(&mut self, path: &str) -> Result<bool, BackendError> {
         match self.runtime.block_on(self.sftp.lstat(path.to_owned())) {
             Ok(_) => Ok(true),
@@ -329,7 +340,7 @@ impl RemoteFileSystem for RusshBackend {
     fn metadata(&mut self, path: &str) -> Result<RemoteMetadata, BackendError> {
         // REALPATH checks the resolved target against the profile root; LSTAT
         // preserves the original path's symlink type for the caller.
-        self.canonical_path(path)?;
+        self.validate_existing_path(path)?;
         let attrs = self
             .runtime
             .block_on(self.sftp.lstat(path.to_owned()))
@@ -383,7 +394,7 @@ impl RemoteFileSystem for RusshBackend {
     }
 
     fn remove_file(&mut self, path: &str) -> Result<(), BackendError> {
-        self.canonical_path(path)?;
+        self.validate_existing_path(path)?;
         self.runtime
             .block_on(self.sftp.remove(path.to_owned()))
             .map(|_| ())
@@ -402,7 +413,7 @@ impl RemoteFileSystem for RusshBackend {
     }
 
     fn remove_directory(&mut self, path: &str) -> Result<(), BackendError> {
-        let canonical = self.canonical_path(path)?;
+        let canonical = self.validate_existing_path(path)?;
         if canonical == self.remote_root {
             return Err(BackendError::PermissionDenied);
         }
@@ -413,7 +424,7 @@ impl RemoteFileSystem for RusshBackend {
     }
 
     fn rename(&mut self, from: &str, to: &str) -> Result<(), BackendError> {
-        self.canonical_path(from)?;
+        self.validate_existing_path(from)?;
         let destination_exists = self.path_exists(to)?;
         if destination_exists {
             return Err(BackendError::AlreadyExists);
