@@ -1,7 +1,7 @@
 diff --git a/mk/fstools.mk b/mk/fstools.mk
 --- a/mk/fstools.mk
 +++ b/mk/fstools.mk
-@@ -17,6 +17,10 @@
+@@ -17,8 +17,12 @@
  	ln -s ../../recipes $@.partial/recipes
  	$(MAKE) fstools_fetch PODMAN_BUILD=$(GOING_TO_PODMAN_AGAIN)
  
