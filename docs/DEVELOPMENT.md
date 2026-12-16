@@ -50,6 +50,17 @@ bash scripts/redox/verify-boot.sh
 - `preflight.sh` verifies the pinned checkout, rootless Podman, FUSE, QEMU and image artifact.
 - `run.sh` launches the image headlessly with a serial console attached to the terminal, records the interactive transcript (including typed guest commands) and stores the QEMU command, image checksum and exit status; use Ctrl-C to stop QEMU.
 
+### Download and run the latest Redox image locally
+
+For a local CachyOS/Arch Linux x86-64 QEMU node, install `github-cli`, `jq`, `git`, `make`, `qemu-desktop` and `edk2-ovmf`, authenticate `gh`, then run:
+
+```sh
+bash scripts/redox/boot-latest.sh --download-only
+bash scripts/redox/boot-latest.sh
+```
+
+The launcher retrieves the latest successful `main`-branch image artifact, checks its build configuration and SHA-256 evidence, checks out the matching pinned Redox QEMU definitions, and boots with 2048 MiB RAM, four virtual CPUs, UEFI, standard VGA and E1000 user-mode NAT networking. The disk persists at `.cache/redox-runtime/build/x86_64/desktop/harddrive.img`; no host directories are shared. See `docs/specifications/runtime/LOCAL_REDOX_QEMU_NODE.md` for the full procedure and limitations.
+
 ### GitHub Actions Redox build
 
 The dedicated **Build Redox** workflow is available under GitHub Actions → Build Redox → Run workflow. It is deliberately manual because compiling Redox is resource-intensive and must not run on every commit.
