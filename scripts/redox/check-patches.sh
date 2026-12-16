@@ -6,11 +6,8 @@ validate_pin
 need git
 
 daemon_recipe="$ORUN_ROOT/patches/redox/0002-orun-sftp-daemon-package.patch"
-grep -Fq 'cookbook_cargo_packages orun-sftp-daemon' "$daemon_recipe" ||
-  die "daemon cookbook recipe must select the orun-sftp-daemon Cargo workspace package"
-if grep -Fq 'COOKBOOK_CARGO_PATH=' "$daemon_recipe"; then
-  die "daemon cookbook recipe uses an unsupported Cargo path variable"
-fi
+grep -Fq 'COOKBOOK_CARGO_PATH=crates/orun-sftp-daemon' "$daemon_recipe" ||
+  die "daemon cookbook recipe must point Cargo at the standalone daemon manifest"
 
 fstools_patch="$ORUN_ROOT/patches/redox/0003-fstools-cargo-workspace-boundary.patch"
 grep -Fq "installer/source/Cargo.toml" "$fstools_patch" ||
