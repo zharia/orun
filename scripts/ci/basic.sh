@@ -72,6 +72,7 @@ grep -q 'verify-sftp-guest.py' .github/workflows/ws10-redox-guest-integration.ym
 grep -q 'ssh_wrong_host_key_rejection=passed' tests/redox/verify-sftp-guest.py
 grep -q 'dangling_symlink=passed' tests/redox/verify-sftp-guest.py
 grep -q 'Permission denied' tests/redox/verify-sftp-guest.py
+grep -Fq "printf 'ORUN_FROM_HOST" .github/workflows/ws10-redox-adapter.yml
 grep -q 'openssh_server_exercises_live_sftp_operations_when_configured' crates/orun-sftp-russh/src/lib.rs
 if grep -q 'ListenAddress 127.0.0.1' .github/workflows/ws10-redox-guest-integration.yml; then
   echo "QEMU guest cannot reach a loopback-only host SFTP listener." >&2
