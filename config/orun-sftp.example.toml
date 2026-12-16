@@ -6,7 +6,7 @@
 host = "sftp.example.net"
 port = 22
 username = "sftp-user"
-password_env = "ORUN_SFTP_ARCHIVE_PASSWORD"
+password_file = "/etc/orun/secrets/archive.password"
 host_key = "ssh-ed25519 BASE64_PUBLIC_KEY_FROM_YOUR_TRUSTED_KNOWN_HOSTS"
 remote_root = "/"
 connect_timeout_secs = 10
