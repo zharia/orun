@@ -5,6 +5,13 @@ on:
     workflows: ["Build Redox"]
     types: [completed]
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Build Redox workflow run containing the image artifact
+        required: true
+        type: string
+        default: "49675683886"
 
 permissions:
   actions: read
@@ -16,7 +23,7 @@ concurrency:
 
 jobs:
   boot:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     name: Boot Redox and verify persistent guest state
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -24,7 +31,7 @@ jobs:
       - name: Check out the exact build source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Install QEMU and console automation
         shell: bash
@@ -36,11 +43,11 @@ jobs:
       - name: Download the image produced by the triggering build
         uses: actions/download-artifact@v4
         with:
-          name: redox-x86_64-desktop-${{ github.event.workflow_run.id }}
+          name: redox-x86_64-desktop-${{ github.event.workflow_run.id || inputs.build_run_id }}
           path: .cache/redox/build/x86_64/desktop
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ github.event.workflow_run.id || inputs.build_run_id }}
 
       - name: Check out the pinned Redox build system
         shell: bash
@@ -69,7 +76,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: redox-boot-evidence-${{ github.event.workflow_run.id }}
+          name: redox-boot-evidence-${{ github.event.workflow_run.id || inputs.build_run_id }}
           path: .orun/evidence/
           if-no-files-found: warn
           retention-days: 14
