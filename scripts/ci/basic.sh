@@ -20,8 +20,8 @@ grep -q 'make container_touch' scripts/redox/build.sh
 grep -q 'mkdir -p build' scripts/redox/build.sh
 grep -q 'GNU_CONFIG_GET' patches/redox/0001-pinned-gnu-config-mirror.patch
 grep -q 'raw.githubusercontent.com/chipp/gnu-config/00b15927496058d23e6258a28d8996f87cf1f191/config.sub' patches/redox/0001-pinned-gnu-config-mirror.patch
-grep -q 'git reset --hard "$REDOX_REVISION"' scripts/redox/prepare.sh
-grep -q 'git clean -fd -e /build/ -e /.config' scripts/redox/prepare.sh
+grep -q 'git -C "$REDOX_CHECKOUT" reset --hard "$REDOX_REVISION"' scripts/redox/prepare.sh
+grep -q 'git -C "$REDOX_CHECKOUT" clean -fd -e /build/ -e /.config' scripts/redox/prepare.sh
 grep -q 'apply --check' scripts/redox/prepare.sh
 grep -q 'PREFIX_BINARY=$REDOX_PREFIX_BINARY' scripts/redox/build.sh
 grep -q 'REDOX_PREFIX_BINARY=0' config/redox.env
