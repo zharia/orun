@@ -557,6 +557,7 @@ fn map_backend_error(error: BackendError) -> Error {
 mod tests {
     use super::*;
     use std::collections::{HashMap, HashSet};
+    use std::sync::{Arc, Mutex};
     use syscall::dirent::{DirentHeader, DirentIter};
 
     #[derive(Default)]
@@ -564,6 +565,7 @@ mod tests {
         files: HashMap<String, Vec<u8>>,
         directories: HashSet<String>,
         handles: HashMap<u64, String>,
+        closed_handles: Arc<Mutex<Vec<u64>>>,
         next_handle: u64,
     }
 
@@ -627,7 +629,9 @@ mod tests {
         ) -> std::result::Result<(), BackendError> {
             self.handles
                 .remove(&handle.0)
-                .map(|_| ())
+                .map(|_| {
+                    self.closed_handles.lock().unwrap().push(handle.0);
+                })
                 .ok_or(BackendError::InvalidHandle)
         }
 
@@ -845,7 +849,18 @@ mod tests {
 
     #[test]
     fn close_releases_backend_handle_and_invalidates_scheme_resource() {
-        let mut scheme = scheme();
+        let mut scheme = SftpScheme::new();
+        let backend = MemoryBackend::fixture();
+        let closed_handles = backend.closed_handles.clone();
+        scheme
+            .add_profile(
+                ProfileMount {
+                    name: ProfileName::parse("archive").unwrap(),
+                    remote_root: orun_sftp_core::RemoteRoot::parse("/srv/root").unwrap(),
+                },
+                backend,
+            )
+            .unwrap();
         let ctx = context();
         let file = opened_id(
             scheme
@@ -857,13 +872,13 @@ mod tests {
             .get(orun_sftp_core::SchemeHandle::from_raw(file as u64))
             .unwrap()
             .backend_handle;
-        assert!(scheme.backends.get(&ProfileName::parse("archive").unwrap()).unwrap()
-            .handles.contains_key(&backend_handle.0));
 
         scheme.on_close(file);
 
-        assert!(scheme.handles.get(orun_sftp_core::SchemeHandle::from_raw(file as u64)).is_err());
-        assert!(!scheme.backends.get(&ProfileName::parse("archive").unwrap()).unwrap()
-            .handles.contains_key(&backend_handle.0));
+        assert!(scheme
+            .handles
+            .get(orun_sftp_core::SchemeHandle::from_raw(file as u64))
+            .is_err());
+        assert_eq!(*closed_handles.lock().unwrap(), vec![backend_handle.0]);
     }
 }
