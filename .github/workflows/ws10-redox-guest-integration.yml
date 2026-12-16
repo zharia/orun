@@ -203,7 +203,8 @@ jobs:
               raise SystemExit("SFTP daemon absent from generated package index")
           print(f"Validated {len(packages)} packages, including orun-sftp-daemon")
           PY
-          find repo -type f -print0 | sort -z | xargs -0 sha256sum > repo/SHA256SUMS
+          (cd repo && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          rm -rf "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
           cp -a repo "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
 
       - name: Upload signed Redox package repository
