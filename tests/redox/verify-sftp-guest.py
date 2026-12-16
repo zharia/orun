@@ -40,7 +40,7 @@ def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int) -> None
         'host = "10.0.2.2"',
         "port = 2222",
         'username = "runner"',
-        'password_env = "ORUN_SFTP_ARCHIVE_PASSWORD"',
+        'password_file = "/home/user/sftp-password"',
         f'host_key = "{host_key}"',
         'remote_root = "/home/runner"',
         "connect_timeout_secs = 10",
@@ -88,7 +88,8 @@ def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int) -> None
             child.sendline(config_command)
             child.expect_exact(PROMPT)
             child.sendline(
-                "export ORUN_SFTP_ARCHIVE_PASSWORD=" + shlex.quote(password)
+                "printf '%s' " + shlex.quote(password)
+                + " > /home/user/sftp-password && chmod 600 /home/user/sftp-password"
             )
             child.expect_exact(PROMPT)
             child.sendline("export ORUN_SFTP_DEBUG=1")
