@@ -41,11 +41,44 @@ grep -q 'workflow_run:' .github/workflows/redox-boot-verification.yml
 grep -q 'workflow_dispatch:' .github/workflows/redox-boot-verification.yml
 grep -q 'actions/download-artifact@v4' .github/workflows/redox-boot-verification.yml
 grep -q 'persistence_across_qemu_restart' scripts/redox/verify-boot.py
-grep -q 'cookbook_cargo_packages orun-sftp-daemon' patches/redox/0002-orun-sftp-daemon-package.patch
-if grep -q 'COOKBOOK_CARGO_PATH=' patches/redox/0002-orun-sftp-daemon-package.patch; then
-  echo "Daemon cookbook recipe uses an unsupported Cargo path variable." >&2
+grep -q 'COOKBOOK_CARGO_PATH=crates/orun-sftp-daemon' patches/redox/0002-orun-sftp-daemon-package.patch
+grep -q '^cookbook_cargo
+
+# SFTP is delivered as a signed Redox package repository; guest installation
+# must not mutate the base disk image from the host.
+grep -q 'workflow_dispatch:' .github/workflows/build-redox.yml
+grep -q 'make "r.orun-sftp-daemon,--with-package-deps"' .github/workflows/ws10-redox-guest-integration.yml
+grep -q 'orun-sftp-package-repo-' .github/workflows/ws10-redox-guest-integration.yml
+grep -q 'pkg test' tests/redox/verify-sftp-guest.py
+grep -q 'pkg install orun-sftp-daemon' tests/redox/verify-sftp-guest.py
+grep -q -- '--repo-url' tests/redox/verify-sftp-guest.py
+grep -q 'SHA256SUMS' scripts/redox/update-sftp-image.sh
+if grep -Eq 'prepare\.sh|make .*rp\.orun-sftp-daemon|fuse-overlayfs|slirp4netns' scripts/redox/update-sftp-image.sh; then
+  echo "Host package staging must not build Redox packages or mutate the guest disk." >&2
   exit 1
 fi
+grep -q '^  workflow_dispatch:' .github/workflows/ws10-redox-guest-integration.yml
+grep -q 'actions/download-artifact@v4' .github/workflows/ws10-redox-guest-integration.yml
+grep -q 'verify-sftp-guest.py' .github/workflows/ws10-redox-guest-integration.yml
+grep -q 'ssh_wrong_host_key_rejection=passed' tests/redox/verify-sftp-guest.py
+grep -q 'dangling_symlink=passed' tests/redox/verify-sftp-guest.py
+grep -q 'Permission denied' tests/redox/verify-sftp-guest.py
+grep -Fq "printf 'ORUN_FROM_HOST" .github/workflows/ws10-redox-adapter.yml
+grep -q 'openssh_server_exercises_live_sftp_operations_when_configured' crates/orun-sftp-russh/src/lib.rs
+if grep -q 'ListenAddress 127.0.0.1' .github/workflows/ws10-redox-guest-integration.yml; then
+  echo "QEMU guest cannot reach a loopback-only host SFTP listener." >&2
+  exit 1
+fi
+
+if grep -REn 'make (pull|clean|distclean)|podman_bootstrap\.sh|git pull' scripts/redox; then
+  echo "Unsafe or non-pinned upstream operation found in Redox automation." >&2
+  exit 1
+fi
+
+bash scripts/ci/integration.sh --ci
+
+printf 'Basic script, source-pin and non-destructive automation checks passed.\n'
+ patches/redox/0002-orun-sftp-daemon-package.patch
 
 # SFTP is delivered as a signed Redox package repository; guest installation
 # must not mutate the base disk image from the host.
