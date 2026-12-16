@@ -138,27 +138,34 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             child.expect_exact("No such file or directory", timeout=15)
             child.expect(PROMPT)
 
-            # Configure the remote repository and install into this disposable
-            # guest. The base image itself must not contain the daemon.
-            child.sendline(
-                "if [ \"$(id -u)\" -eq 0 ]; then echo ROOT; "
-                "elif command -v sudo >/dev/null 2>&1; then echo SUDO; "
-                "else echo NO_PACKAGE_PRIVILEGE; fi"
-            )
-            privilege = child.expect_exact(
-                ["ROOT", "SUDO", "NO_PACKAGE_PRIVILEGE"],
-                timeout=15,
-            )
+            # Read the numeric uid separately. Matching marker words in a
+            # compound command is unsafe because the interactive shell echoes input.
+            child.sendline("id -u")
+            child.expect(re.compile(r"\\r\\n([0-9]+)\\r\\n"), timeout=15)
+            uid = int(child.match.group(1))
             child.expect(PROMPT)
-            if privilege == 2:
-                raise RuntimeError("guest needs root or sudo privileges to install Redox packages")
-            pkg_prefix = "" if privilege == 0 else "sudo "
+            if uid == 0:
+                pkg_prefix = ""
+                privilege = "root"
+            else:
+                child.sendline("command -v sudo")
+                sudo_result = child.expect(
+                    [re.compile(r"\\r\\n([^\\r\\n]*sudo)\\r\\n"), PROMPT],
+                    timeout=15,
+                )
+                if sudo_result == 1:
+                    raise RuntimeError(
+                        f"guest uid {uid} has neither root nor sudo package-install privileges"
+                    )
+                child.expect(PROMPT)
+                pkg_prefix = "sudo "
+                privilege = "sudo"
             repo_config = (
                 "mkdir -p /etc/pkg.d && printf '%s\\n' "
                 + shlex.quote(repo_url)
                 + " > /etc/pkg.d/50_orun"
             )
-            if privilege == 1:
+            if privilege == "sudo":
                 repo_config = "sudo sh -c " + shlex.quote(repo_config)
             child.sendline(repo_config)
             child.expect(PROMPT)
