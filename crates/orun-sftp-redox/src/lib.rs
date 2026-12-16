@@ -25,7 +25,7 @@ use syscall::error::{
 };
 use syscall::flag::{
     AT_REMOVEDIR, O_ACCMODE, O_APPEND, O_CREAT, O_DIRECTORY, O_EXCL, O_RDONLY, O_RDWR, O_TRUNC,
-    O_WRONLY, O_NONBLOCK, O_NOFOLLOW,
+    O_WRONLY,
 };
 use syscall::schemev2::NewFdFlags;
 
@@ -100,7 +100,7 @@ impl SftpScheme {
                 .metadata_handle(file.backend_handle)
                 .map_err(map_backend_error),
             OpenResourceRecord::Directory(directory) => {
-                let scheme_path = SchemePath::from_parts(directory.profile.clone(), directory.path);
+                let scheme_path = SchemePath::from_parts(directory.profile.clone(), directory.path.clone());
                 let resolved = self.resolved(&scheme_path)?;
                 self.backends
                     .get_mut(&directory.profile)
