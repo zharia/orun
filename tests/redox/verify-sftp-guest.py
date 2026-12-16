@@ -141,7 +141,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             # Read the numeric uid separately. Matching marker words in a
             # compound command is unsafe because the interactive shell echoes input.
             child.sendline("id -u")
-            child.expect(re.compile(r"\\r\\n([0-9]+)\\r\\n"), timeout=15)
+            child.expect(re.compile(r"\r\n([0-9]+)\r\n"), timeout=15)
             uid = int(child.match.group(1))
             child.expect(PROMPT)
             if uid == 0:
@@ -150,7 +150,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             else:
                 child.sendline("command -v sudo")
                 sudo_result = child.expect(
-                    [re.compile(r"\\r\\n([^\\r\\n]*sudo)\\r\\n"), PROMPT],
+                    [re.compile(r"\r\n([^\r\n]*sudo)\r\n"), PROMPT],
                     timeout=15,
                 )
                 if sudo_result == 1:
