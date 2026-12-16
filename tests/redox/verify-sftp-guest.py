@@ -20,7 +20,7 @@ except ImportError as error:
 
 LOGIN = "redox login:"
 WELCOME = "Welcome to Redox OS!"
-PROMPT = re.compile(r"user.*\$ ")
+PROMPT = re.compile(r"root.*# ")
 
 
 def qemu_command(checkout: Path, build_dir: Path, image: Path, extra_disk: Path) -> list[str]:
@@ -97,7 +97,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
         'host = "10.0.2.2"',
         "port = 2222",
         'username = "runner"',
-        'password_file = "/home/user/sftp-password"',
+        'password_file = "/root/sftp-password"',
         f'host_key = "{host_key}"',
         'remote_root = "/home/runner"',
         "connect_timeout_secs = 10",
@@ -106,13 +106,13 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
     config_command = (
         "printf '%s\\n' "
         + " ".join(shlex.quote(line) for line in config_lines)
-        + " > /home/user/sftp.toml"
+        + " > /root/sftp.toml"
     )
     wrong_key_lines = [line.replace(host_key, wrong_host_key) for line in config_lines]
     wrong_key_config_command = (
         "printf '%s\\n' "
         + " ".join(shlex.quote(line) for line in wrong_key_lines)
-        + " > /home/user/sftp-wrong-key.toml"
+        + " > /root/sftp-wrong-key.toml"
     )
 
     command = qemu_command(checkout, build_dir, guest_image, extra_disk)
@@ -130,7 +130,9 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
         child.logfile_read = log
         try:
             child.expect_exact(LOGIN)
-            child.sendline("user")
+            child.sendline("root")
+            child.expect_exact("Password:")
+            child.sendline("password")
             child.expect_exact(WELCOME)
             child.expect(PROMPT)
 
@@ -138,40 +140,19 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             child.expect_exact("No such file or directory", timeout=15)
             child.expect(PROMPT)
 
-            # Read the numeric uid separately. Matching marker words in a
-            # compound command is unsafe because the interactive shell echoes input.
-            child.sendline("id -u")
-            child.expect(re.compile(r"\r\n([0-9]+)\r\n"), timeout=15)
-            uid = int(child.match.group(1))
-            child.expect(PROMPT)
-            if uid == 0:
-                pkg_prefix = ""
-                privilege = "root"
-            else:
-                child.sendline("command -v sudo")
-                sudo_result = child.expect(
-                    [re.compile(r"\r\n([^\r\n]*sudo)\r\n"), PROMPT],
-                    timeout=15,
-                )
-                if sudo_result == 1:
-                    raise RuntimeError(
-                        f"guest uid {uid} has neither root nor sudo package-install privileges"
-                    )
-                child.expect(PROMPT)
-                pkg_prefix = "sudo "
-                privilege = "sudo"
+            # The standard Redox test image documents root/password access.
+            # Use root for package installation rather than relying on sudo,
+            # which is not part of the base desktop image.
             repo_config = (
                 "mkdir -p /etc/pkg.d && printf '%s\\n' "
                 + shlex.quote(repo_url)
                 + " > /etc/pkg.d/50_orun"
             )
-            if privilege == "sudo":
-                repo_config = "sudo sh -c " + shlex.quote(repo_config)
             child.sendline(repo_config)
             child.expect(PROMPT)
-            child.sendline(pkg_prefix + "pkg test")
+            child.sendline("pkg test")
             child.expect(PROMPT, timeout=90)
-            child.sendline(pkg_prefix + "pkg install orun-sftp-daemon")
+            child.sendline("pkg install orun-sftp-daemon")
             install_result = child.expect(
                 [PROMPT, r"(?i)(continue|proceed).*(y/n|yes/no)"],
                 timeout=180,
@@ -179,7 +160,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             if install_result == 1:
                 child.sendline("y")
                 child.expect(PROMPT, timeout=180)
-            child.sendline(pkg_prefix + "pkg info orun-sftp-daemon")
+            child.sendline("pkg info orun-sftp-daemon")
             child.expect_exact("orun-sftp-daemon", timeout=30)
             child.expect(PROMPT)
             child.sendline("ls /usr/bin/orun-sftp-daemon")
@@ -188,7 +169,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
 
             child.sendline(
                 "printf '%s' " + shlex.quote(password)
-                + " > /home/user/sftp-password && chmod 600 /home/user/sftp-password"
+                + " > /root/sftp-password && chmod 600 /root/sftp-password"
             )
             child.expect(PROMPT)
 
@@ -197,7 +178,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             # Keep the negative test free of shell-specific redirection and
             # subshell syntax: ion's parser differs from POSIX shells.
             child.sendline(
-                "/usr/bin/orun-sftp-daemon /home/user/sftp-wrong-key.toml"
+                "/usr/bin/orun-sftp-daemon /root/sftp-wrong-key.toml"
             )
             child.expect_exact(
                 "could not connect SFTP profile archive", timeout=30
@@ -210,7 +191,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             child.expect(PROMPT)
 
             child.sendline(
-                "/usr/bin/orun-sftp-daemon /home/user/sftp.toml "
+                "/usr/bin/orun-sftp-daemon /root/sftp.toml "
                 ">/tmp/orun-sftp-daemon.log 2>&1 &"
             )
             child.expect(PROMPT)
