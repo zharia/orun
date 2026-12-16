@@ -366,3 +366,6 @@ The probe deliberately performs no network connection and opens no listener. It 
 This is a candidate stack, not an accepted transport decision. The target compile must pass first; then a guest test must prove TCP connectivity, DNS resolution and entropy readiness in the actual Ọ̀run image. Host-key verification must be implemented with an explicit known-host trust store and tests for unknown/changed keys before any real connection is accepted. The scheme daemon will instantiate only the SSH client and SFTP client APIs; no server or listener code is to be integrated.
 
 The first probe workflow run #26 stopped before compilation because the standalone probe had not yet declared its own empty Cargo workspace. The package boundary was corrected. Run #27 is validating the corrected probe against the current branch head; its result is pending.
+
+
+The inspected Russh 0.66.1 client Handler contract has a fail-closed default: `check_server_key` returns `Ok(false)`, and the client aborts key exchange when the callback rejects the server key. This is preferable to the earlier WIP recipe's accept-all example, but it is not a known-hosts implementation. Production code must override the callback to compare the presented key against the configured trust store and must test unknown and changed keys.
