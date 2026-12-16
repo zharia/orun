@@ -528,10 +528,7 @@ impl HandleTable {
         self.insert_resource(OpenResourceRecord::Directory(record))
     }
 
-    fn insert_resource(
-        &mut self,
-        record: OpenResourceRecord,
-    ) -> Result<SchemeHandle, HandleError> {
+    fn insert_resource(&mut self, record: OpenResourceRecord) -> Result<SchemeHandle, HandleError> {
         let id = self.next_id.ok_or(HandleError::Exhausted)?;
         self.next_id = id.checked_add(1);
         let handle = SchemeHandle(id);
@@ -553,10 +550,7 @@ impl HandleTable {
         }
     }
 
-    pub fn get_directory(
-        &self,
-        handle: SchemeHandle,
-    ) -> Result<&OpenDirectoryRecord, HandleError> {
+    pub fn get_directory(&self, handle: SchemeHandle) -> Result<&OpenDirectoryRecord, HandleError> {
         match self.records.get(&handle).ok_or(HandleError::Invalid)? {
             OpenResourceRecord::Directory(record) => Ok(record),
             OpenResourceRecord::File(_) => Err(HandleError::WrongKind),
@@ -570,7 +564,9 @@ impl HandleTable {
         }
         match self.records.remove(&handle).ok_or(HandleError::Invalid)? {
             OpenResourceRecord::File(record) => Ok(record),
-            OpenResourceRecord::Directory(_) => unreachable!("resource kind checked before removal"),
+            OpenResourceRecord::Directory(_) => {
+                unreachable!("resource kind checked before removal")
+            }
         }
     }
 
