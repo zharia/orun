@@ -277,10 +277,16 @@ impl RemoteFileSystem for RusshBackend {
             return Err(BackendError::PermissionDenied);
         }
         let len = buffer.len().min(u32::MAX as usize) as u32;
-        let data = self
+        let data = match self
             .runtime
             .block_on(self.sftp.read(open.remote.clone(), offset, len))
-            .map_err(map_sftp_error)?;
+        {
+            Ok(data) => data,
+            Err(SftpError::Status(status)) if status.status_code == StatusCode::Eof => {
+                return Ok(0);
+            }
+            Err(error) => return Err(map_sftp_error(error)),
+        };
         let count = data.data.len().min(buffer.len());
         buffer[..count].copy_from_slice(&data.data[..count]);
         Ok(count)
