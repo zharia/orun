@@ -130,3 +130,66 @@ fn main() -> ExitCode {
         }
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn unique_path(label: &str) -> std::path::PathBuf {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock")
+            .as_nanos();
+        env::temp_dir().join(format!("orun-sftp-{label}-{}-{nonce}", std::process::id()))
+    }
+
+    #[test]
+    fn reads_owner_private_password_file_and_trims_line_ending() {
+        let path = unique_path("secret");
+        fs::write(&path, b"correct horse battery staple\n").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+
+        assert_eq!(
+            read_password_file(path.to_str().unwrap()).unwrap(),
+            "correct horse battery staple"
+        );
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn rejects_group_or_other_readable_password_file() {
+        let path = unique_path("permissive");
+        fs::write(&path, b"secret").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+
+        assert!(read_password_file(path.to_str().unwrap()).is_err());
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn rejects_symlink_password_file() {
+        use std::os::unix::fs::symlink;
+
+        let target = unique_path("target");
+        let link = unique_path("link");
+        fs::write(&target, b"secret").unwrap();
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o600)).unwrap();
+        symlink(&target, &link).unwrap();
+
+        assert!(read_password_file(link.to_str().unwrap()).is_err());
+        fs::remove_file(link).unwrap();
+        fs::remove_file(target).unwrap();
+    }
+
+    #[test]
+    fn rejects_empty_password_file() {
+        let path = unique_path("empty");
+        fs::write(&path, b"").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+
+        assert!(read_password_file(path.to_str().unwrap()).is_err());
+        fs::remove_file(path).unwrap();
+    }
+}
