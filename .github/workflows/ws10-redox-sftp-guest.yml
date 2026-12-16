@@ -38,6 +38,11 @@ jobs:
           echo "BUILD_RUN_ID=$build_run_id" >> "$GITHUB_ENV"
           gh run view "$build_run_id" --json headSha,conclusion
 
+      - name: Validate guest test harness syntax
+        run: |
+          bash -n tests/redox/verify-sftp-guest.sh
+          python3 -m py_compile tests/redox/verify-sftp-guest.py
+
       - name: Run live guest SFTP integration
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
