@@ -6,6 +6,7 @@ use std::{
     process::ExitCode,
     time::Duration,
 };
+use std::os::unix::fs::PermissionsExt;
 
 use orun_sftp_core::{ProfileMount, ProfileName, RemoteRoot};
 use orun_sftp_redox::{SftpScheme, serve};
@@ -25,7 +26,7 @@ struct ProfileConfig {
     #[serde(default = "default_port")]
     port: u16,
     username: String,
-    password_env: String,
+    password_file: String,
     /// OpenSSH public-key line pinned to this profile's remote host.
     host_key: String,
     remote_root: String,
@@ -33,6 +34,28 @@ struct ProfileConfig {
     connect_timeout_secs: u64,
     #[serde(default = "default_request_timeout")]
     request_timeout_secs: u64,
+}
+
+fn read_password_file(path: &str) -> Result<String, Box<dyn Error>> {
+    let metadata = fs::symlink_metadata(path)?;
+    if !metadata.file_type().is_file() {
+        return Err(format!("password secret is not a regular file: {path}").into());
+    }
+    if metadata.permissions().mode() & 0o177 != 0 {
+        return Err(format!("password file must be private to its owner (mode 0600 or stricter): {path}").into());
+    }
+    let bytes = fs::read(path)?;
+    if bytes.is_empty() || bytes.len() > 4096 {
+        return Err(format!("password file is empty or exceeds 4096 bytes: {path}").into());
+    }
+    let mut password = String::from_utf8(bytes)?;
+    while password.ends_with('\\n') || password.ends_with('\\r') {
+        password.pop();
+    }
+    if password.is_empty() {
+        return Err(format!("password file contains no password: {path}").into());
+    }
+    Ok(password)
 }
 
 fn default_port() -> u16 {
@@ -59,7 +82,7 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     let mut scheme = SftpScheme::new();
     for (profile_name, profile) in config.profiles {
-        if profile.host.is_empty() || profile.username.is_empty() || profile.password_env.is_empty()
+        if profile.host.is_empty() || profile.username.is_empty() || profile.password_file.is_empty()
         {
             return Err(format!("profile {profile_name} has an empty required field").into());
         }
@@ -68,11 +91,8 @@ fn run() -> Result<(), Box<dyn Error>> {
             return Err(format!("profile {profile_name} has an invalid port or timeout").into());
         }
 
-        let password = env::var(&profile.password_env).map_err(|_| {
-            format!(
-                "profile {profile_name} requires environment variable {}",
-                profile.password_env
-            )
+        let password = read_password_file(&profile.password_file).map_err(|error| {
+            format!("profile {profile_name} password secret is unavailable or unsafe: {error}")
         })?;
         let name = ProfileName::parse(&profile_name)
             .map_err(|error| format!("invalid profile name {profile_name}: {error:?}"))?;
