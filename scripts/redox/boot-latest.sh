@@ -198,13 +198,13 @@ META
   rm -rf "$tmp_image" "$tmp_evidence"
 fi
 [[ -s "$image" ]] || die "Redox image is missing or empty: $image"
+# The downloaded artifact is SHA-256 verified before installation above.
+# harddrive.img is subsequently the user's writable guest disk; its contents
+# are expected to change as Redox writes files and updates filesystem metadata.
+# Never compare its live checksum with the immutable download checksum here.
 actual_sha="$(sha256sum "$image" | awk '{print $1}')"
-if [[ -f "$RUN_METADATA" ]] && grep -Fxq "build_run_id=$run_id" "$RUN_METADATA"; then
-  recorded_sha="$(sed -n 's/^image_sha256=//p' "$RUN_METADATA")"
-  [[ "$recorded_sha" == "$actual_sha" ]] || die "cached image checksum differs from its download record; delete $image and rerun"
-fi
-printf 'Disk image: %s (%s bytes)\n' "$image" "$(stat -c %s "$image")"
-printf 'SHA-256: %s\n' "$actual_sha"
+printf 'Persistent guest disk: %s (%s bytes)\n' "$image" "$(stat -c %s "$image")"
+printf 'Current disk SHA-256 (informational; changes during guest use): %s\n' "$actual_sha"
 
 if [[ "$download_only" == true ]]; then
   printf 'Download complete. Run this script again without --download-only to boot.\n'
