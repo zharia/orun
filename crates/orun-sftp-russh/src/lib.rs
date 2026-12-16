@@ -19,6 +19,7 @@ use russh_sftp::{
 };
 use tokio::runtime::{Builder, Runtime};
 
+const MAX_READ_PACKET: usize = 32 * 1024;
 const MAX_WRITE_PACKET: usize = 32 * 1024;
 
 pub struct ConnectionConfig {
@@ -218,14 +219,6 @@ impl RusshBackend {
         self.handles.get(&handle.0).ok_or(BackendError::InvalidHandle)
     }
 
-    fn open_handle_mut(
-        &mut self,
-        handle: BackendHandle,
-    ) -> Result<&mut OpenHandle, BackendError> {
-        self.handles
-            .get_mut(&handle.0)
-            .ok_or(BackendError::InvalidHandle)
-    }
 }
 
 impl RemoteFileSystem for RusshBackend {
@@ -299,7 +292,7 @@ impl RemoteFileSystem for RusshBackend {
         if !open.access.can_read() {
             return Err(BackendError::PermissionDenied);
         }
-        let len = buffer.len().min(u32::MAX as usize) as u32;
+        let len = buffer.len().min(MAX_READ_PACKET) as u32;
         let data = match self
             .runtime
             .block_on(self.sftp.read(open.remote.clone(), offset, len))
