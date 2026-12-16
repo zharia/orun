@@ -134,3 +134,18 @@ The current code now contains the transport-independent pieces required before t
 ### CI status
 
 Basic Testing run #176 remains reported as in progress without a fresh update from GitHub. Run #178 was cancelled when a subsequent push superseded its commit. The latest profile-routing and handle-table commits have not yet produced a completed CI result. Therefore the Rust changes remain **unverified by CI**; do not treat the tests as passing until a run against the current branch head completes.
+
+
+## 8. Basic Testing result and handle-counter correction
+
+Basic Testing run #184 completed successfully against commit
+`011237a0eec2258e7c381cc5b3a83bdf5f7c0719`:
+
+- Patch hygiene: passed.
+- Existing shell automation checks: passed.
+- `cargo fmt --all -- --check`: passed.
+- `cargo test --workspace --lib`: passed, 19 tests.
+
+The preceding run #182 exposed a real boundary defect in the handle allocator: allocating `u64::MAX` failed because the implementation attempted to increment before returning the final valid ID. The allocator now stores the next ID as `Option<u64>`, allowing the final ID exactly once and then reporting exhaustion without wrapping. The regression test now passes in #184.
+
+This is the first green CI result for the new Rust core. It validates formatting and host-side unit tests only; it does not validate Redox target compilation, scheme registration, SSH/SFTP interoperability, or guest runtime behavior.
