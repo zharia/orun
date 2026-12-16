@@ -28,8 +28,6 @@ need gh
 need python3
 need sha256sum
 need find
-need tar
-need date
 
 if [[ -s "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
   die "repository server is already running (PID $(cat "$PID_FILE")); use --stop first"
@@ -39,9 +37,9 @@ rm -rf "$REPO_DIR"
 mkdir -p "$REPO_DIR"
 
 workflow="ws10-redox-guest-integration.yml"
-run_id="$(gh run list --repo "$(git -C "$ORUN_ROOT" remote get-url origin | sed -E 's#.*github.com[:/]([^/]+/[^/.]+)(\.git)?$#\1#')" --workflow "$workflow" --branch workstream/ws-10-redox-sftp --status success --limit 20 --json databaseId --jq '.[0].databaseId')"
+run_id="$(gh run list --repo "$(gh repo view --json nameWithOwner --jq .nameWithOwner)" --workflow "$workflow" --branch workstream/ws-10-redox-sftp --status success --limit 20 --json databaseId --jq '.[0].databaseId')"
 [[ -n "$run_id" && "$run_id" != null ]] || die "no successful package repository workflow run found"
-repo_full="$(git -C "$ORUN_ROOT" remote get-url origin | sed -E 's#.*github.com[:/]([^/]+/[^/.]+)(\.git)?$#\1#')"
+repo_full="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 artifact_name="${ARTIFACT_PREFIX}${run_id}"
 work_dir="$(mktemp -d)"
 trap 'rm -rf "$work_dir"' EXIT
@@ -50,6 +48,8 @@ gh run download "$run_id" --repo "$repo_full" --name "$artifact_name" --dir "$wo
 # Artifact is expected to contain the repository root directly.
 if [[ -d "$work_dir/repo" ]]; then cp -a "$work_dir/repo/." "$REPO_DIR/"; else cp -a "$work_dir/." "$REPO_DIR/"; fi
 [[ -s "$REPO_DIR/id_ed25519.pub.toml" ]] || die "artifact is missing repository signing public key"
+[[ -s "$REPO_DIR/SHA256SUMS" ]] || die "artifact is missing its SHA-256 manifest"
+(cd "$REPO_DIR" && sha256sum --check --strict SHA256SUMS)
 arch_dir="$REPO_DIR/$REDOX_ARCH-unknown-redox"
 [[ -s "$arch_dir/repo.toml" ]] || die "artifact is missing architecture repository index"
 python3 - "$arch_dir" <<'PY'
