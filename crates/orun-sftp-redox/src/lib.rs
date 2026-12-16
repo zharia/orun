@@ -997,8 +997,9 @@ mod tests {
             scheme.read(directory, &mut [0u8; 1], 0, 0, &ctx).unwrap_err().errno,
             EISDIR
         );
+        let mut storage = [0u8; 128];
         let buffer = DirentBuf::new(
-            &mut [0u8; 128][..],
+            &mut storage[..],
             std::mem::size_of::<DirentHeader>() as u16,
         )
         .unwrap();
