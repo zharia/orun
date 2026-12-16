@@ -43,7 +43,9 @@ Environment overrides:
   ORUN_CACHE_DIR               Cache root (default: repository .cache)
   ORUN_QEMU_MEMORY_MIB         Guest RAM in MiB (default: 2048)
   ORUN_QEMU_CPUS               Guest CPU count (default: 4)
-  ORUN_QEMU_NETWORK_DEVICE     e1000 or virtio (default: e1000)\n  ORUN_QEMU_ACCEL              auto, kvm, or tcg (default: auto)\n  ORUN_QEMU_PACKET_CAPTURE     1 to enable network.pcap capture (default: 0)
+  ORUN_QEMU_NETWORK_DEVICE     e1000 or virtio (default: e1000)
+  ORUN_QEMU_ACCEL              auto, kvm, or tcg (default: auto)
+  ORUN_QEMU_PACKET_CAPTURE     1 to enable network.pcap capture (default: 0)
   ORUN_QEMU_FIRMWARE           Explicit OVMF_CODE firmware file
   ORUN_QEMU_VARS               Explicit matching OVMF_VARS template
 USAGE
@@ -319,9 +321,9 @@ printf 'Acceleration: %s\n' "$acceleration_name"
 printf 'RAM: %s MiB | CPUs: %s | Network: %s (user-mode NAT)\n' "$MEMORY_MIB" "$CPU_COUNT" "$NETWORK_DEVICE"
 printf 'Display: standard VGA | OVMF code: %s\n' "$firmware"
 printf 'Packet capture: %s\n' "$PACKET_CAPTURE"
-printf 'OVMF variables: %s\\n' "$vars_disk"
-printf 'Persistent disks: %s and %s\\n' "$image" "$extra_disk"
-printf 'Close the QEMU window or press Ctrl-C in this terminal to stop the VM.\\n'
-printf 'No host directories are shared with the guest.\\n\\n'
+printf 'OVMF variables: %s\n' "$vars_disk"
+printf 'Persistent disks: %s and %s\n' "$image" "$extra_disk"
+printf 'Close the QEMU window or press Ctrl-C in this terminal to stop the VM.\n'
+printf 'No host directories are shared with the guest.\n\n'
 
 exec qemu-system-x86_64 "${qemu_args[@]}"
