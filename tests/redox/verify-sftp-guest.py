@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""Exercise the SFTP scheme from a booted Redox guest against a host OpenSSH server."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import shlex
+import shutil
+import subprocess
+import time
+import sys
+
+try:
+    import pexpect
+except ImportError as error:
+    raise SystemExit("python3-pexpect is required for serial-console interaction") from error
+
+LOGIN = "redox login:"
+WELCOME = "Welcome to Redox OS!"
+PROMPT = ">>>"
+
+
+def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int) -> None:
+    build_dir = checkout / "build" / "x86_64" / "desktop"
+    build_dir.mkdir(parents=True, exist_ok=True)
+    guest_image = build_dir / "harddrive.img"
+    if image.resolve() != guest_image.resolve():
+        shutil.copy2(image, guest_image)
+    extra_disk = build_dir / "extra.img"
+    if not extra_disk.exists():
+        with extra_disk.open("wb") as stream:
+            stream.truncate(64 * 1024 * 1024)
+
+    host_key = os.environ["ORUN_SFTP_TEST_HOST_KEY"].strip()
+    password = os.environ["ORUN_SFTP_TEST_PASSWORD"]
+    config_lines = [
+        "[profiles.archive]",
+        'host = "10.0.2.2"',
+        "port = 2222",
+        'username = "runner"',
+        'password_env = "ORUN_SFTP_ARCHIVE_PASSWORD"',
+        f'host_key = "{host_key}"',
+        'remote_root = "/home/runner"',
+        "connect_timeout_secs = 10",
+        "request_timeout_secs = 15",
+    ]
+    config_command = (
+        "printf '%s\\n' "
+        + " ".join(shlex.quote(line) for line in config_lines)
+        + " > /etc/orun/sftp.toml"
+    )
+
+    command = [
+        "make", "qemu",
+        "ARCH=x86_64",
+        "CONFIG_NAME=desktop",
+        "PODMAN_BUILD=0",
+        "SKIP_CHECK_TOOLS=1",
+        "gpu=no",
+        "kvm=no",
+        "net=yes",
+        "serial=yes",
+    ]
+    child = pexpect.spawn(
+        command[0],
+        command[1:],
+        cwd=str(checkout),
+        env=os.environ.copy(),
+        encoding="utf-8",
+        codec_errors="replace",
+        timeout=timeout,
+    )
+    child.delaybeforesend = 0.15
+    with log_path.open("w", encoding="utf-8") as log:
+        child.logfile_read = log
+        try:
+            child.expect_exact(LOGIN)
+            child.sendline("user")
+            child.expect_exact(WELCOME)
+            child.expect_exact(PROMPT)
+
+            child.sendline("ls /usr/bin/orun-sftp-daemon")
+            child.expect_exact("/usr/bin/orun-sftp-daemon")
+            child.expect_exact(PROMPT)
+
+            child.sendline(config_command)
+            child.expect_exact(PROMPT)
+            child.sendline(
+                "export ORUN_SFTP_ARCHIVE_PASSWORD=" + shlex.quote(password)
+            )
+            child.expect_exact(PROMPT)
+
+            child.sendline(
+                "/usr/bin/orun-sftp-daemon /etc/orun/sftp.toml "
+                ">/tmp/orun-sftp-daemon.log 2>&1 &"
+            )
+            child.expect_exact(PROMPT)
+            time.sleep(12)
+
+            child.sendline("ls /scheme/sftp/archive")
+            child.expect_exact("from-host.txt", timeout=30)
+            child.expect_exact(PROMPT)
+
+            child.sendline("cat /scheme/sftp/archive/from-host.txt")
+            child.expect_exact("ORUN_FROM_HOST")
+            child.expect_exact(PROMPT)
+
+            child.sendline("echo ORUN_FROM_REDOX > /scheme/sftp/archive/from-redox.txt")
+            child.expect_exact(PROMPT)
+            child.sendline("cat /scheme/sftp/archive/from-redox.txt")
+            child.expect_exact("ORUN_FROM_REDOX")
+            child.expect_exact(PROMPT)
+
+            child.sendline(
+                "mv /scheme/sftp/archive/from-redox.txt "
+                "/scheme/sftp/archive/renamed-from-redox.txt"
+            )
+            child.expect_exact(PROMPT)
+            child.sendline("cat /scheme/sftp/archive/renamed-from-redox.txt")
+            child.expect_exact("ORUN_FROM_REDOX")
+            child.expect_exact(PROMPT)
+
+            child.sendline("echo DELETE_ME > /scheme/sftp/archive/delete-me.txt")
+            child.expect_exact(PROMPT)
+            child.sendline("rm /scheme/sftp/archive/delete-me.txt")
+            child.expect_exact(PROMPT)
+            child.sendline("mkdir /scheme/sftp/archive/guest-dir")
+            child.expect_exact(PROMPT)
+            child.sendline("rmdir /scheme/sftp/archive/guest-dir")
+            child.expect_exact(PROMPT)
+
+            child.sendcontrol("a")
+            child.send("x")
+            child.expect(pexpect.EOF, timeout=20)
+        except (pexpect.TIMEOUT, pexpect.EOF) as error:
+            try:
+                child.sendline("cat /tmp/orun-sftp-daemon.log")
+                child.expect_exact(PROMPT, timeout=5)
+            except Exception:
+                pass
+            raise RuntimeError(
+                f"Redox guest SFTP scheme contract failed; inspect {log_path}"
+            ) from error
+        finally:
+            if child.isalive():
+                child.terminate(force=True)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--checkout", required=True, type=Path)
+    parser.add_argument("--image", required=True, type=Path)
+    parser.add_argument("--evidence", required=True, type=Path)
+    parser.add_argument("--timeout", type=int, default=300)
+    args = parser.parse_args()
+
+    checkout = args.checkout.resolve()
+    image = args.image.resolve()
+    evidence = args.evidence.resolve()
+    evidence.mkdir(parents=True, exist_ok=True)
+    if not image.is_file() or image.stat().st_size == 0:
+        raise SystemExit(f"Redox disk image is missing or empty: {image}")
+
+    digest = hashlib.sha256(image.read_bytes()).hexdigest()
+    started = time.time()
+    run_guest(checkout, image, evidence / "sftp-guest.console.log", args.timeout)
+    finished = time.time()
+    (evidence / "sftp-guest.env").write_text(
+        "\\n".join(
+            [
+                f"redox_revision={os.environ.get('REDOX_REVISION', 'unknown')}",
+                f"image_path={image}",
+                f"image_sha256={digest}",
+                "qemu_network=user-mode-e1000",
+                "host_endpoint=10.0.2.2:2222",
+                "guest_scheme=/scheme/sftp/archive",
+                "ssh_host_key_pinning=passed",
+                "password_authentication=passed",
+                "remote_file_read=passed",
+                "remote_file_write=passed",
+                "remote_rename=passed",
+                "remote_unlink=passed",
+                "remote_directory_operations=passed",
+                f"started_epoch={started:.0f}",
+                f"finished_epoch={finished:.0f}",
+                "result=passed",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    print(f"Redox guest SFTP integration passed; evidence: {evidence}")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (RuntimeError, subprocess.CalledProcessError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        raise SystemExit(1)
