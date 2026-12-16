@@ -248,7 +248,6 @@ jobs:
           name: ws10-redox-sftp-guest-evidence-${{ github.run_id }}
           path: |
             .orun/evidence/
-            /tmp/orun-ws10-sshd.log
           if-no-files-found: warn
           retention-days: 14
 
