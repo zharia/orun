@@ -24,7 +24,7 @@ The first golden path is a usable Redox OS instance running under QEMU on x86-64
 
 ## Run the latest Redox image locally
 
-On CachyOS/Arch Linux x86-64, install `github-cli`, `jq`, `git`, `make`, `qemu-desktop` and `edk2-ovmf`, authenticate with `gh auth login`, then run:
+On CachyOS/Arch Linux x86-64, install `github-cli`, `jq`, `curl`, `unzip`, `qemu-desktop` and `edk2-ovmf`, authenticate with `gh auth login`, then run:
 
 ```sh
 bash scripts/redox/boot-latest.sh --download-only
