@@ -57,6 +57,8 @@ For a local CachyOS/Arch Linux x86-64 QEMU node, install `github-cli`, `jq`, `gi
 ```sh
 bash scripts/redox/boot-latest.sh --download-only
 bash scripts/redox/boot-latest.sh
+# Explicitly archive the existing guest disk and install a newer build:
+bash scripts/redox/boot-latest.sh --update-image
 ```
 
 The launcher retrieves the latest successful `main`-branch image artifact, checks its build configuration and SHA-256 evidence, checks out the matching pinned Redox QEMU definitions, and boots with 2048 MiB RAM, four virtual CPUs, UEFI, standard VGA and E1000 user-mode NAT networking. The disk persists at `.cache/redox-runtime/build/x86_64/desktop/harddrive.img`; no host directories are shared. See `docs/specifications/runtime/LOCAL_REDOX_QEMU_NODE.md` for the full procedure and limitations.
