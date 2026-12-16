@@ -79,27 +79,6 @@ impl SftpScheme {
         self.profiles.resolve(path).map_err(map_profile_error)
     }
 
-    fn open_directory(
-        &mut self,
-        profile: ProfileName,
-        path: RemotePath,
-        absolute_path: &str,
-    ) -> Result<OpenResult> {
-        let backend = self.backends.get_mut(&profile).ok_or(Error::new(ENOENT))?;
-        let entries = backend
-            .read_directory(absolute_path)
-            .map_err(map_backend_error)?;
-        let snapshot = DirectorySnapshot::new(entries).map_err(map_backend_error)?;
-        let handle = self
-            .handles
-            .insert_directory(OpenDirectoryRecord {
-                profile,
-                path,
-                snapshot,
-            })
-            .map_err(map_handle_error)?;
-        Ok(open_result(handle.raw())?)
-    }
 
     fn metadata_for_resource(&mut self, id: usize) -> Result<RemoteMetadata> {
         if id == 0 {
@@ -218,7 +197,7 @@ impl SftpScheme {
         let create = flags & O_CREAT != 0;
         let exclusive = flags & O_EXCL != 0;
         let truncate = flags & O_TRUNC != 0;
-        let append = flags & O_APPEND != 0;
+        let append = flags & O_APPEND != 0 || fcntl_flags as usize & O_APPEND != 0;
         if exclusive && !create || truncate && !access.can_write() {
             return Err(Error::new(EINVAL));
         }
@@ -268,16 +247,21 @@ impl SftpScheme {
         let backend_handle = backend
             .open(&resolved.remote_path, access, options)
             .map_err(map_backend_error)?;
-        let handle = self
-            .handles
-            .insert(OpenFileRecord {
-                profile,
-                path: path.remote_path().clone(),
-                backend_handle,
-                access,
-                append,
-            })
-            .map_err(map_handle_error)?;
+        let handle = match self.handles.insert(OpenFileRecord {
+            profile: profile.clone(),
+            path: path.remote_path().clone(),
+            backend_handle,
+            access,
+            append,
+        }) {
+            Ok(handle) => handle,
+            Err(error) => {
+                if let Some(backend) = self.backends.get_mut(&profile) {
+                    let _ = backend.close(backend_handle);
+                }
+                return Err(map_handle_error(error));
+            }
+        };
         open_result(handle.raw())
     }
 }
