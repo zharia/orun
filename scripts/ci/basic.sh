@@ -49,7 +49,7 @@ grep -q 'actions/cache/restore@v4' .github/workflows/build-redox.yml
 grep -q 'actions/cache/save@v4' .github/workflows/build-redox.yml
 grep -q 'redox-base.oci.tar' .github/workflows/build-redox.yml
 grep -q 'restore-keys:' .github/workflows/build-redox.yml
-grep -q 'patches/redox/\\*.patch' .github/workflows/build-redox.yml
+grep -q 'patches/redox/\*.patch' .github/workflows/build-redox.yml
 grep -q 'upload-artifact@v4' .github/workflows/build-redox.yml
 grep -q 'redox-x86_64-desktop-' .github/workflows/build-redox.yml
 
