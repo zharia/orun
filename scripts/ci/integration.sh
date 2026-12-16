@@ -6,7 +6,7 @@ cd "$root"
 case "${1:---ci}" in
   --ci)
     bash -n scripts/redox/common.sh scripts/redox/prepare.sh scripts/redox/build.sh \
-      scripts/redox/preflight.sh scripts/redox/run.sh scripts/redox/verify-boot.sh
+      scripts/redox/preflight.sh scripts/redox/run.sh scripts/redox/verify-boot.sh scripts/redox/boot-latest.sh
     python3 -m py_compile scripts/redox/verify-boot.py
     source config/redox.env
     [[ "$REDOX_REVISION" =~ ^[0-9a-f]{40}$ ]]
