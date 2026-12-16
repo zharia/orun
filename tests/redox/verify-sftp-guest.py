@@ -92,6 +92,12 @@ def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int) -> None
             child.expect_exact("/usr/bin/orun-sftp-daemon")
             child.expect_exact(PROMPT)
 
+            child.sendline(
+                "printf '%s' " + shlex.quote(password)
+                + " > /home/user/sftp-password && chmod 600 /home/user/sftp-password"
+            )
+            child.expect_exact(PROMPT)
+
             child.sendline(wrong_key_config_command)
             child.expect_exact(PROMPT)
             child.sendline(
@@ -108,11 +114,6 @@ def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int) -> None
             child.expect_exact(PROMPT)
 
             child.sendline(config_command)
-            child.expect_exact(PROMPT)
-            child.sendline(
-                "printf '%s' " + shlex.quote(password)
-                + " > /home/user/sftp-password && chmod 600 /home/user/sftp-password"
-            )
             child.expect_exact(PROMPT)
             child.sendline("export ORUN_SFTP_DEBUG=1")
             child.expect_exact(PROMPT)
