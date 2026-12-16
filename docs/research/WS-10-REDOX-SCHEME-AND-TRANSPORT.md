@@ -289,3 +289,14 @@ Run #15 completed successfully against commit `fa1427a4732de1beabbc44845100151a9
 - Basic Testing #227 passed patch hygiene, shell automation, formatting and all 31 core library tests.
 
 This is meaningful target-compatibility evidence for the adapter and its pinned dependency graph. It is still a `cargo check`, not a linked executable or a guest boot. No SSH/SFTP transport is present yet, so this does not demonstrate a remote connection or usable mounted filesystem.
+
+
+## 14. Root and directory-open flag hardening
+
+The adapter now rejects write, create, truncate, exclusive-create and append modes on the synthetic scheme root. It also rejects writable creation of a remote directory rather than silently weakening the requested access mode.
+
+Dedicated adapter workflow run #17 passed against commit `6f1079690cb787fc39e5b6a65259965f3e9f18c8`:
+- all 8 adapter tests passed;
+- `x86_64-unknown-redox` cross-compilation passed.
+
+Basic Testing run #231 passed against the preceding documentation commit; run #222 passed the 31 core tests for the source before this final adapter-only flag correction. The adapter workflow is the authoritative validation for the 8 current adapter tests and Redox target check.
