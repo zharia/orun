@@ -5,6 +5,13 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 validate_pin
 need git
 
+daemon_recipe="$ORUN_ROOT/patches/redox/0002-orun-sftp-daemon-package.patch"
+grep -Fq 'PACKAGE_PATH=crates/orun-sftp-daemon' "$daemon_recipe" ||
+  die "daemon cookbook recipe must set PACKAGE_PATH for cookbook_cargo"
+if grep -Fq 'COOKBOOK_CARGO_PATH=' "$daemon_recipe"; then
+  die "daemon cookbook recipe uses an unsupported Cargo path variable"
+fi
+
 tmp_root="$(mktemp -d)"
 trap 'rm -rf "$tmp_root"' EXIT
 checkout="$tmp_root/redox"
