@@ -574,7 +574,7 @@ mod tests {
             .unwrap();
         let mut contents = [0u8; 64];
         let count = backend.read(source, 0, &mut contents).unwrap();
-        assert_eq!(&contents[..count], b"ORUN_FROM_HOST\\n");
+        assert_eq!(&contents[..count], b"ORUN_FROM_HOST\n");
         backend.close(source).unwrap();
 
         let unique = format!(
