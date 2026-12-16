@@ -24,7 +24,7 @@ The first golden path is a usable Redox OS instance running under QEMU on x86-64
 
 ## Run the latest Redox image locally
 
-On CachyOS/Arch Linux x86-64, install `github-cli`, `jq`, `git`, `make`, `qemu-desktop` and `edk2-ovmf`, authenticate with `gh auth login`, then run:
+On CachyOS/Arch Linux x86-64, install `github-cli`, `jq`, `curl`, `unzip`, `qemu-desktop` and `edk2-ovmf`, authenticate with `gh auth login`, then run:
 
 ```sh
 bash scripts/redox/boot-latest.sh --download-only
@@ -106,7 +106,7 @@ This is an architectural direction, not a declaration that these capabilities ar
 
 ## Project status
 
-**Status: Redox image built; guest verification pending.** A pinned x86-64 desktop image has been built successfully in GitHub Actions and retained as a downloadable artifact. The separate QEMU verification workflow is being corrected and has not yet demonstrated guest userspace, command execution or persistence across restart. No working Ọ̀run virtual-computer runtime is claimed. Roadmap items remain incomplete until supported by code, tests and recorded evidence.
+**Status: Redox boots locally with persistent guest state; SFTP client scheme under active integration.** The operator has confirmed functioning Redox userspace and that a file survives shutdown and restart on the persistent guest disk. The automated clean-runner boot verification remains a separate acceptance gate. WS-10 has a native scheme adapter, Russh SFTP backend, daemon and passing target-compatibility/OpenSSH backend tests; live SFTP access from a booted guest remains outstanding. Roadmap items remain incomplete until supported by code, tests and recorded evidence.
 
 ## Getting started
 
