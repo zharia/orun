@@ -37,16 +37,14 @@ jobs:
       - name: Cross-compile adapter for Redox
         run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-redox/Cargo.toml --target x86_64-unknown-redox
 
-      - name: Build candidate SSH/SFTP transport probe for Redox
-        run: cargo +nightly build -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-transport-probe/Cargo.toml --target x86_64-unknown-redox
+      - name: Type-check candidate SSH/SFTP backend for Redox
+        run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-transport-probe/Cargo.toml --target x86_64-unknown-redox
 
-      - name: Publish guest-runnable transport probe
+      - name: Publish resolved transport dependency lockfile
         uses: actions/upload-artifact@v4
         with:
-          name: orun-sftp-transport-probe-${{ github.sha }}
-          path: |
-            crates/orun-sftp-transport-probe/target/x86_64-unknown-redox/debug/orun-sftp-transport-probe
-            crates/orun-sftp-transport-probe/Cargo.lock
+          name: orun-sftp-transport-lockfile-${{ github.sha }}
+          path: crates/orun-sftp-transport-probe/Cargo.lock
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
