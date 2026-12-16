@@ -686,7 +686,6 @@ mod profile_tests {
     }
 }
 
-
 #[cfg(test)]
 mod backend_contract_tests {
     use super::*;
@@ -721,10 +720,7 @@ mod backend_contract_tests {
                 file.clear();
             }
 
-            self.next_handle = self
-                .next_handle
-                .checked_add(1)
-                .ok_or(BackendError::Other)?;
+            self.next_handle = self.next_handle.checked_add(1).ok_or(BackendError::Other)?;
             let handle = BackendHandle(self.next_handle);
             self.handles.insert(handle, (path.to_owned(), access));
             Ok(handle)
@@ -875,7 +871,9 @@ mod backend_contract_tests {
     #[test]
     fn backend_enforces_open_access_and_handle_lifecycle() {
         let mut backend = FakeRemoteFileSystem::default();
-        backend.files.insert("/remote/read-only".into(), b"data".to_vec());
+        backend
+            .files
+            .insert("/remote/read-only".into(), b"data".to_vec());
         let handle = backend
             .open(
                 "/remote/read-only",
