@@ -6,6 +6,7 @@ on:
       - workstream/ws-10-redox-sftp
     paths:
       - "tests/redox/trigger-sftp-smoke"
+  workflow_dispatch:
 
 permissions:
   contents: read
