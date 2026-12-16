@@ -402,7 +402,7 @@ The CI probe remains a type-check, not a linked guest executable. An attempted `
 The pinned desktop image now receives the daemon through `patches/redox/0002-orun-sftp-daemon-package.patch`:
 
 - adds `orun-sftp-daemon` to the pinned desktop package set;
-- adds a cookbook recipe that fetches the Ọ̀run source at commit `b17b84afe3ba63e646c1ae6ee3b445fb825eccb2`;
+- adds a cookbook recipe that fetches the Ọ̀run source at commit `99a529d1ee99a428f9f827809f994dd59bce1325`;
 - builds the standalone daemon package through the Redox cookbook Cargo environment with its committed `Cargo.lock`;
 - installs the daemon binary and an example profile file.
 
