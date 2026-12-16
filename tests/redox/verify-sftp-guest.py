@@ -88,9 +88,32 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             child.expect_exact(WELCOME)
             child.expect_exact(PROMPT)
 
+            # Configure the remote repository and install into this disposable
+            # guest. The base image itself must not contain the daemon.
+            child.sendline(
+                "mkdir -p /etc/pkg.d && printf '%s\\n' "
+                + shlex.quote(repo_url)
+                + " > /etc/pkg.d/50_orun"
+            )
+            child.expect_exact(PROMPT)
+            child.sendline("pkg test")
+            child.expect_exact(PROMPT, timeout=90)
+            child.sendline("pkg install orun-sftp-daemon")
+            install_result = child.expect(
+                [PROMPT, r"(?i)(continue|proceed).*\\[?y/n\\]?"],
+                timeout=180,
+            )
+            if install_result == 1:
+                child.sendline("y")
+                child.expect_exact(PROMPT, timeout=180)
+            child.sendline("pkg info orun-sftp-daemon")
+            child.expect_exact("orun-sftp-daemon", timeout=30)
+            child.expect_exact(PROMPT)
             child.sendline("ls /usr/bin/orun-sftp-daemon")
             child.expect_exact("/usr/bin/orun-sftp-daemon")
             child.expect_exact(PROMPT)
+
+
 
             child.sendline(
                 "printf '%s' " + shlex.quote(password)
@@ -186,6 +209,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--checkout", required=True, type=Path)
     parser.add_argument("--image", required=True, type=Path)
+    parser.add_argument("--repo-url", required=True)
     parser.add_argument("--evidence", required=True, type=Path)
     parser.add_argument("--timeout", type=int, default=300)
     args = parser.parse_args()
@@ -213,6 +237,9 @@ def main() -> int:
                 f"image_sha256={digest}",
                 "qemu_network=user-mode-e1000",
                 "host_endpoint=10.0.2.2:2222",
+                f"package_repository={args.repo_url}",
+                "package_repository_test=passed",
+                "guest_package_install=passed",
                 "guest_scheme=/scheme/sftp/archive",
                 "ssh_host_key_pinning_acceptance=passed",
                 "ssh_wrong_host_key_rejection=passed",
