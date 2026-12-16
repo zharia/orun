@@ -17,7 +17,18 @@ bash "$(dirname -- "${BASH_SOURCE[0]}")/prepare.sh"
 validate_checkout
 
 image="$REDOX_CHECKOUT/build/$REDOX_ARCH/$REDOX_CONFIG/harddrive.img"
-[[ -s "$image" ]] || die "reusable Redox disk image is missing: $image"
+if [[ ! -s "$image" ]]; then
+  # boot-latest.sh keeps the user's persistent downloaded guest disk here.
+  # Link it into the pinned Redox checkout so upstream's mount/push targets
+  # operate on that same image without making another multi-gigabyte copy.
+  runtime_image="$ORUN_CACHE_DIR/redox-runtime/build/$REDOX_ARCH/$REDOX_CONFIG/harddrive.img"
+  if [[ -s "$runtime_image" ]]; then
+    mkdir -p "$(dirname "$image")"
+    ln -s "$runtime_image" "$image"
+    printf 'Using the existing boot-latest guest image: %s\n' "$runtime_image"
+  fi
+fi
+[[ -s "$image" ]] || die "reusable Redox disk image is missing. Run scripts/redox/boot-latest.sh --download-only first, or place harddrive.img at $image"
 
 if pgrep -af '[q]emu-system[^ ]*.*harddrive\.img' >/dev/null; then
   die "a QEMU process appears to be using a Redox harddrive image; shut down the guest before updating it"
