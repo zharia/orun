@@ -9,6 +9,9 @@ on:
       - "crates/orun-sftp-redox/**"
       - "crates/orun-sftp-russh/**"
       - "crates/orun-sftp-daemon/**"
+      - "patches/redox/**"
+      - "scripts/redox/**"
+      - "config/redox.env"
       - "crates/orun-sftp-transport-probe/**"
       - ".github/workflows/ws10-redox-adapter.yml"
   workflow_dispatch:
@@ -31,6 +34,9 @@ jobs:
 
       - name: Test native adapter API integration on host
         run: cargo test --manifest-path crates/orun-sftp-redox/Cargo.toml
+
+      - name: Validate Redox cookbook patches against the pinned upstream source
+        run: bash scripts/redox/check-patches.sh
 
       - name: Provision chrooted OpenSSH SFTP integration server
         run: |
