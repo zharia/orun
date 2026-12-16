@@ -1,4 +1,4 @@
-name: WS-10 Redox adapter API check
+name: WS-10 Redox adapter and transport compatibility
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
     paths:
       - "crates/orun-sftp-core/**"
       - "crates/orun-sftp-redox/**"
+      - "crates/orun-sftp-transport-probe/**"
       - ".github/workflows/ws10-redox-adapter.yml"
   workflow_dispatch:
 
@@ -15,7 +16,7 @@ permissions:
 
 jobs:
   redox-adapter:
-    name: Compile against redox-scheme 0.12.0
+    name: Scheme adapter and SSH/SFTP target compile
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -31,3 +32,6 @@ jobs:
 
       - name: Cross-compile adapter for Redox
         run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-redox/Cargo.toml --target x86_64-unknown-redox
+
+      - name: Cross-compile candidate SSH/SFTP transport stack for Redox
+        run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-transport-probe/Cargo.toml --target x86_64-unknown-redox
