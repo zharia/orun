@@ -165,6 +165,16 @@ impl RusshBackend {
         Ok(canonical)
     }
 
+    fn path_exists(&mut self, path: &str) -> Result<bool, BackendError> {
+        match self.runtime.block_on(self.sftp.lstat(path.to_owned())) {
+            Ok(_) => Ok(true),
+            Err(SftpError::Status(status)) if status.status_code == StatusCode::NoSuchFile => {
+                Ok(false)
+            }
+            Err(error) => Err(map_sftp_error(error)),
+        }
+    }
+
     fn canonical_new_path(&mut self, path: &str) -> Result<String, BackendError> {
         let (parent, name) = path.rsplit_once('/').ok_or(BackendError::InvalidInput)?;
         if name.is_empty() || name == "." || name == ".." || name.contains('/') {
@@ -213,19 +223,20 @@ impl RemoteFileSystem for RusshBackend {
         access: AccessMode,
         options: OpenOptions,
     ) -> Result<BackendHandle, BackendError> {
-        let (canonical, exists) = match self.canonical_path(path) {
-            Ok(path) => (path, true),
-            Err(BackendError::NotFound) if options.create => {
-                (self.canonical_new_path(path)?, false)
-            }
-            Err(error) => return Err(error),
-        };
+        // REALPATH may normalize a nonexistent leaf on some servers, so use
+        // LSTAT—not REALPATH success—to decide whether the object exists.
+        let exists = self.path_exists(path)?;
         if exists && options.create && options.exclusive {
             return Err(BackendError::AlreadyExists);
         }
         if !exists && !options.create {
             return Err(BackendError::NotFound);
         }
+        let canonical = if exists {
+            self.canonical_path(path)?
+        } else {
+            self.canonical_new_path(path)?
+        };
 
         let mut flags = match access {
             AccessMode::ReadOnly => OpenFlags::READ,
@@ -380,7 +391,7 @@ impl RemoteFileSystem for RusshBackend {
     }
 
     fn create_directory(&mut self, path: &str) -> Result<(), BackendError> {
-        if self.canonical_path(path).is_ok() {
+        if self.path_exists(path)? {
             return Err(BackendError::AlreadyExists);
         }
         let canonical = self.canonical_new_path(path)?;
@@ -403,11 +414,11 @@ impl RemoteFileSystem for RusshBackend {
 
     fn rename(&mut self, from: &str, to: &str) -> Result<(), BackendError> {
         self.canonical_path(from)?;
-        let destination = match self.canonical_path(to) {
-            Ok(_) => return Err(BackendError::AlreadyExists),
-            Err(BackendError::NotFound) => self.canonical_new_path(to)?,
-            Err(error) => return Err(error),
-        };
+        let destination_exists = self.path_exists(to)?;
+        if destination_exists {
+            return Err(BackendError::AlreadyExists);
+        }
+        let destination = self.canonical_new_path(to)?;
         self.runtime
             .block_on(self.sftp.rename(from.to_owned(), destination))
             .map(|_| ())
