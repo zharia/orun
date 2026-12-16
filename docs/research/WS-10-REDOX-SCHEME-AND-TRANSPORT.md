@@ -369,3 +369,29 @@ Probe workflow #27 passed against code commit `82a3e97ab483bb2f62de4544b64dc8309
 
 
 The inspected Russh 0.66.1 client Handler contract has a fail-closed default: `check_server_key` returns `Ok(false)`, and the client aborts key exchange when the callback rejects the server key. This is preferable to the earlier WIP recipe's accept-all example, but it is not a known-hosts implementation. Production code must override the callback to compare the presented key against the configured trust store and must test unknown and changed keys.
+
+
+## 19. Initial Russh backend and daemon integration
+
+The candidate transport has now been used to implement an initial `RemoteFileSystem` backend in `crates/orun-sftp-russh`:
+
+- Uses Russh's client API and russh-sftp's raw SFTP v3 session API, not the higher-level `File::sync_all` helper. The latter can report success when the fsync extension is absent; the backend instead checks the negotiated `fsync@openssh.com` v1 extension and returns Unsupported when it is unavailable.
+- Pins the host's OpenSSH public-key material per profile. OpenSSH comment metadata is deliberately ignored during key comparison; host certificates are rejected until a CA trust model exists.
+- Password authentication is implemented. Private-key authentication is not yet implemented.
+- Implements remote file open/read/write/close, handle FSTAT, directory snapshots, mkdir/rmdir, remove, rename, FSETSTAT length changes and conditional fsync.
+- Maps SFTP EOF to a successful zero-byte read and caps individual read/write requests at 32 KiB.
+- Uses LSTAT to determine path existence (REALPATH can normalize a nonexistent leaf on some servers). Remote-root checks resolve existing paths and canonicalize parents for new paths. This is not a substitute for a server-side chroot: SFTP has no atomic openat-style operation, so a remote symlink/rename race remains between validation and the subsequent request.
+- Bridges the synchronous scheme backend to a per-profile current-thread Tokio runtime. This is correct for the current sequential request loop but does not provide parallel request throughput.
+
+A chrooted OpenSSH SFTP server was added to CI. The backend integration step passed on branch code commit `5656557f16ff979895a065659868176e5042a499`:
+- file create, write, read, handle FSTAT, truncate, conditional fsync, close and rename;
+- directory listing, mkdir and rmdir;
+- rejection of a path outside the configured remote root;
+- rejection of an unpinned server host key;
+- rejection of an invalid password after host-key verification.
+
+The adapter host tests and Redox target check also passed in that run. The subsequent backend target check was blocked by an obsolete direct type-reference in the probe crate; the reference was removed because the probe now depends directly on the backend crate. The latest workflow run #50 is validating that correction and the new daemon package.
+
+A runnable scheme daemon now exists at `crates/orun-sftp-daemon`. It reads a TOML profile file (default `/etc/orun/sftp.toml`), obtains passwords from named environment variables, pins host keys, connects configured profiles, and registers the local `sftp` scheme. An example configuration is at `config/orun-sftp.example.toml`.
+
+The CI probe remains a type-check, not a linked guest executable. An attempted `cargo build` using build-std alone reached the linker but failed because the workflow runner has no Redox cross-linker/sysroot configured; it incorrectly fell back to the host linker. Actual binary linking and guest boot must therefore use the repository's Redox cookbook/toolchain path, not plain build-std alone. No claim of a working guest mount is made yet.
