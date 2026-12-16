@@ -64,7 +64,8 @@ done
 [[ "$CPU_COUNT" =~ ^[1-9][0-9]*$ ]] || die "guest CPU count must be a positive integer"
 [[ "$NETWORK_DEVICE" == e1000 || "$NETWORK_DEVICE" == virtio ]] || die "network device must be e1000 or virtio"
 
-for tool in gh jq git make qemu-system-x86_64 sha256sum unzip find awk base64 curl stat; do need "$tool"; done
+for tool in gh jq sha256sum unzip find awk base64 curl stat sed grep date install realpath cp mv rm; do need "$tool"; done
+if [[ "$download_only" != true ]]; then need qemu-system-x86_64; fi
 gh auth status >/dev/null 2>&1 || die "GitHub CLI is not authenticated; run: gh auth login"
 
 mkdir -p "$CACHE_ROOT" "$EVIDENCE_ROOT"
@@ -90,19 +91,8 @@ cmp -s "$ROOT/config/redox.env" "$CACHE_ROOT/build-redox.env" ||
   die "latest image build used a different config/redox.env; refusing an unverified boot"
 
 # Fetch the exact upstream make/qemu definitions for this image.
-if [[ ! -d "$GUEST_ROOT/.git" ]]; then
-  [[ ! -e "$GUEST_ROOT" ]] || [[ -z "$(find "$GUEST_ROOT" -mindepth 1 -maxdepth 1 -print -quit)" ]] ||
-    die "runtime directory exists but is not an empty Redox checkout: $GUEST_ROOT"
-  mkdir -p "$GUEST_ROOT"
-  git -C "$GUEST_ROOT" init
-  git -C "$GUEST_ROOT" remote add origin "$REDOX_SOURCE_URL"
-fi
-origin="$(git -C "$GUEST_ROOT" remote get-url origin)"
-[[ "$origin" == "$REDOX_SOURCE_URL" ]] || die "cached Redox runtime checkout has unexpected origin: $origin"
-git -C "$GUEST_ROOT" fetch --no-tags --depth=1 origin "$REDOX_REVISION"
-git -C "$GUEST_ROOT" checkout --detach -f FETCH_HEAD
-[[ "$(git -C "$GUEST_ROOT" rev-parse HEAD)" == "$REDOX_REVISION" ]] ||
-  die "runtime checkout did not resolve to the pinned Redox revision"
+# Published disk images are bootable artifacts; runtime use must not clone
+# Redox sources or invoke the upstream build system.
 mkdir -p "$BUILD_ROOT"
 
 image="$BUILD_ROOT/harddrive.img"
@@ -230,40 +220,51 @@ fi
 [[ -n "$firmware" && -s "$firmware" ]] || die "OVMF firmware not found; install edk2-ovmf or set ORUN_QEMU_FIRMWARE"
 firmware="$(realpath "$firmware")"
 
-# The upstream Redox make target supplies the correct machine, firmware,
-# disk controller and serial-console wiring for this pinned Redox revision.
-# Create the same minimal config used by the CI QEMU verifier if absent.
-if [[ ! -e "$GUEST_ROOT/.config" ]]; then
-  cat > "$GUEST_ROOT/.config" <<CONFIG
-PODMAN_BUILD?=0
-ARCH?=$REDOX_ARCH
-CONFIG_NAME?=$REDOX_CONFIG
-REPO_BINARY?=$REDOX_REPO_BINARY
-USE_SELINUX?=$REDOX_USE_SELINUX
-CONFIG
+# Reproduce the pinned upstream x86_64 QEMU defaults directly. Booting the
+# published image is deliberately independent of the Redox source tree/Makefile.
+extra_disk="$BUILD_ROOT/extra.img"
+if [[ ! -e "$extra_disk" ]]; then
+  need truncate
+  truncate -s 1G "$extra_disk"
+fi
+[[ -s "$extra_disk" ]] || die "secondary Redox disk is empty: $extra_disk"
+
+kvm_args=(-cpu core2duo)
+if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+  kvm_args=(-enable-kvm -cpu host)
 fi
 
-export REDOX_REVISION
-export QEMU_MEM="$MEMORY_MIB"
-export QEMU_SMP="$CPU_COUNT"
+qemu_args=(
+  -d guest_errors
+  -name "Redox OS $REDOX_ARCH"
+  -smp "$CPU_COUNT"
+  -m "$MEMORY_MIB"
+  -machine q35
+  -device qemu-xhci
+  -chardev stdio,id=debug,signal=off,mux=on
+  -serial chardev:debug
+  -mon chardev=debug
+  -netdev user,id=net0
+  -object "filter-dump,id=f1,netdev=net0,file=$BUILD_ROOT/network.pcap"
+  -vga std
+  -drive "file=$image,format=raw,if=none,id=drv0"
+  -device nvme,drive=drv0,serial=NVME_SERIAL
+  -drive "file=$extra_disk,format=raw,if=none,id=drv1"
+  -device nvme,drive=drv1,serial=NVME_EXTRA
+  -bios "$firmware"
+  "${kvm_args[@]}"
+)
+if [[ "$NETWORK_DEVICE" == virtio ]]; then
+  qemu_args+=(-device virtio-net,netdev=net0)
+else
+  qemu_args+=(-device e1000,netdev=net0,id=nic0)
+fi
 
-printf '\nLaunching Redox in QEMU...\n'
-printf 'RAM: %s MiB | CPUs: %s | Network: %s (user-mode NAT)\n' "$MEMORY_MIB" "$CPU_COUNT" "$NETWORK_DEVICE"
-printf 'Display: standard VGA | Firmware: %s\n' "$firmware"
-printf 'Disk changes are persistent in %s\n' "$image"
-printf 'Close the QEMU window or press Ctrl-C in this terminal to stop the VM.\n'
-printf 'No host directories are shared with the guest.\n\n'
+printf '\\nLaunching Redox in QEMU...\\n'
+printf 'RAM: %s MiB | CPUs: %s | Network: %s (user-mode NAT)\\n' "$MEMORY_MIB" "$CPU_COUNT" "$NETWORK_DEVICE"
+printf 'Display: standard VGA | Firmware: %s\\n' "$firmware"
+printf 'Persistent disks: %s and %s\\n' "$image" "$extra_disk"
+printf 'Close the QEMU window or press Ctrl-C in this terminal to stop the VM.\\n'
+printf 'No host directories are shared with the guest.\\n\\n'
 
-cd "$GUEST_ROOT"
-exec make qemu \
-  "ARCH=$REDOX_ARCH" \
-  "CONFIG_NAME=$REDOX_CONFIG" \
-  PODMAN_BUILD=0 \
-  SKIP_CHECK_TOOLS=1 \
-  "QEMU_MEM=$MEMORY_MIB" \
-  "QEMU_SMP=$CPU_COUNT" \
-  "FIRMWARE=$firmware" \
-  "gpu=vga" \
-  "kvm=$(if [[ -r /dev/kvm && -w /dev/kvm ]]; then printf yes; else printf no; fi)" \
-  "net=$NETWORK_DEVICE" \
-  serial=yes
+exec qemu-system-x86_64 "${qemu_args[@]}"
