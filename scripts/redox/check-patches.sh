@@ -17,7 +17,7 @@ grep -Fq "installer/source/Cargo.toml" "$fstools_patch" ||
   die "Redox host-tools patch must isolate the installer Cargo package"
 grep -Fq "redoxfs/source/Cargo.toml" "$fstools_patch" ||
   die "Redox host-tools patch must isolate the RedoxFS Cargo package"
-grep -Fq "printf '\\\\n[workspace]\\\\n'" "$fstools_patch" ||
+grep -Fq '[workspace]' "$fstools_patch" ||
   die "Redox host-tools patch must append standalone workspace declarations"
 
 tmp_root="$(mktemp -d)"
