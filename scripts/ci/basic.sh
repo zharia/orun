@@ -48,6 +48,7 @@ grep -q '^+cookbook_cargo$' patches/redox/0002-orun-sftp-daemon-package.patch
 # must not mutate the base disk image from the host.
 grep -q 'workflow_dispatch:' .github/workflows/build-redox.yml
 grep -q 'make "r.orun-sftp-daemon,--with-package-deps"' .github/workflows/ws10-redox-guest-integration.yml
+grep -q 'make container_touch' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'orun-sftp-package-repo-' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'pkg test' tests/redox/verify-sftp-guest.py
 grep -q 'pkg install orun-sftp-daemon' tests/redox/verify-sftp-guest.py
