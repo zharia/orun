@@ -270,3 +270,22 @@ This is a compiled, tested host-side SchemeSync adapter, not yet a functioning S
 - Metadata fields unavailable through the current backend contract (notably remote ownership and timestamps) are not fabricated as authoritative values; the adapter currently supplies conservative synthetic stat fields.
 
 The next gates are therefore target compilation and guest registration, followed by a real outbound SFTP backend. Do not mark WS-10 complete or ADR-0002 accepted until those gates and end-to-end interoperability tests pass.
+
+
+## 13. First successful Redox target cross-compilation
+
+The dedicated adapter workflow now goes beyond host API compilation. It installs nightly Rust plus `rust-src`, runs the adapter's host-side contract tests, then executes:
+
+```sh
+cargo +nightly check -Z build-std=std,panic_abort \
+  --manifest-path crates/orun-sftp-redox/Cargo.toml \
+  --target x86_64-unknown-redox
+```
+
+Run #15 completed successfully against commit `fa1427a4732de1beabbc44845100151a95188b77`:
+
+- all 7 adapter tests passed;
+- `x86_64-unknown-redox` cross-compilation passed;
+- Basic Testing #227 passed patch hygiene, shell automation, formatting and all 31 core library tests.
+
+This is meaningful target-compatibility evidence for the adapter and its pinned dependency graph. It is still a `cargo check`, not a linked executable or a guest boot. No SSH/SFTP transport is present yet, so this does not demonstrate a remote connection or usable mounted filesystem.
