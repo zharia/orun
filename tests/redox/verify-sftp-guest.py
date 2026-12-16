@@ -202,11 +202,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 raise RuntimeError("wrong host key was not rejected as expected")
 
             run_command(child, config_command)
-            run_command(child, "export ORUN_SFTP_DEBUG=1")
-            run_command(
-                child,
-                "export ORUN_SFTP_LOG_FILE=/home/root/sftp-daemon.log",
-            )
+            run_command(child, "rm -f /tmp/orun-sftp-daemon.log")
             # Ion backgrounds the daemon with detached console streams. The
             # daemon therefore writes structured startup/failure diagnostics
             # to a guest file, while readiness is still established by a real
@@ -217,7 +213,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             )
             time.sleep(2)
             daemon_log = run_command(
-                child, "cat /home/root/sftp-daemon.log", timeout=15
+                child, "cat /tmp/orun-sftp-daemon.log", timeout=15
             )
             output = ""
             last_probe_error = ""
