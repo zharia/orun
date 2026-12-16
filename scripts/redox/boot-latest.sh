@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Download the latest successful Ọ̀run Redox build and boot it locally.
-# The guest disk remains in .cache/redox and is not recreated between runs.
+# The guest disk remains in .cache/redox-runtime and is not recreated between runs.
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -22,7 +22,7 @@ need() { command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"
 
 usage() {
   cat <<'USAGE'
-Usage: bash scripts/redox/boot-latest.sh [--download-only] [--help]
+Usage: bash scripts/redox/boot-latest.sh [--download-only] [--update-image] [--help]
 
 Finds the latest successful Build Redox workflow on main, downloads its
 x86_64 desktop disk image, verifies it against the build evidence, and boots
@@ -33,7 +33,8 @@ Defaults:
   Guest CPUs:      4
   Network:         QEMU user-mode NAT (outbound access; no host bridge)
   Display:         QEMU standard VGA
-  Guest disk:      persistent .cache/redox/build/x86_64/desktop/harddrive.img
+  Guest disk:      persistent .cache/redox-runtime/build/x86_64/desktop/harddrive.img
+  Image updates:   opt-in with --update-image; previous disks are archived
 
 Environment overrides:
   ORUN_GITHUB_REPOSITORY       GitHub owner/repository (default: zharia/orun)
@@ -46,9 +47,11 @@ USAGE
 }
 
 download_only=false
+update_image=false
 while (($#)); do
   case "$1" in
     --download-only) download_only=true ;;
+    --update-image) update_image=true ;;
     --help|-h) usage; exit 0 ;;
     *) die "unknown argument: $1 (use --help)" ;;
   esac
@@ -77,10 +80,6 @@ artifact_name="redox-x86_64-desktop-$run_id"
 evidence_name="redox-build-evidence-$run_id"
 
 [[ "$run_sha" =~ ^[0-9a-f]{40}$ ]] || die "GitHub returned an invalid build commit"
-artifact_json="$(gh api "repos/$REPO/actions/runs/$run_id/artifacts")"
-jq -e --arg name "$artifact_name" '.artifacts[] | select(.name == $name and .expired == false)' <<<"$artifact_json" >/dev/null ||
-  die "latest successful build has no unexpired image artifact: $artifact_name"
-
 printf 'Build #%s | run %s | commit %s\n' "$run_number" "$run_id" "$run_sha"
 
 # Confirm the image was built with the same source/configuration pin.
@@ -107,33 +106,58 @@ git -C "$GUEST_ROOT" checkout --detach -f FETCH_HEAD
 mkdir -p "$BUILD_ROOT"
 
 image="$BUILD_ROOT/harddrive.img"
-if [[ -s "$image" && -f "$RUN_METADATA" ]] &&
-   grep -Fxq "build_run_id=$run_id" "$RUN_METADATA"; then
-  printf 'The latest build image is already downloaded.\n'
-else
+cached_run_id=""
+if [[ -f "$RUN_METADATA" ]]; then
+  cached_run_id="$(sed -n 's/^build_run_id=//p' "$RUN_METADATA")"
+fi
+
+download_image=true
+if [[ -s "$image" && -n "$cached_run_id" ]]; then
+  if [[ "$cached_run_id" == "$run_id" ]]; then
+    printf 'The latest build image is already downloaded.\\n'
+    download_image=false
+  elif [[ "$update_image" != true ]]; then
+    printf 'A newer build is available, but preserving the existing persistent guest disk from run %s.\\n' "$cached_run_id"
+    printf 'Use --update-image to archive that disk and install the latest image.\\n'
+    download_image=false
+  else
+    archive="$CACHE_ROOT/redox-images/$cached_run_id"
+    mkdir -p "$archive"
+    cp -n "$image" "$archive/harddrive.img" || die "could not archive previous guest disk"
+    cp -f "$RUN_METADATA" "$archive/build.env"
+    printf 'Previous guest disk archived at %s\\n' "$archive"
+  fi
+elif [[ -e "$image" && -z "$cached_run_id" ]]; then
+  die "an unmanaged disk image already exists at $image; move it aside before using this launcher"
+fi
+
+if [[ "$download_image" == true ]]; then
+  artifact_json="$(gh api "repos/$REPO/actions/runs/$run_id/artifacts")"
+  jq -e --arg name "$artifact_name" '.artifacts[] | select(.name == $name and .expired == false)' <<<"$artifact_json" >/dev/null ||
+    die "latest successful build has no unexpired image artifact: $artifact_name"
   tmp_image="$CACHE_ROOT/redox-image-download"
   tmp_evidence="$CACHE_ROOT/redox-evidence-download"
   rm -rf "$tmp_image" "$tmp_evidence"
   mkdir -p "$tmp_image" "$tmp_evidence"
-  printf 'Downloading disk image artifact %s...\n' "$artifact_name"
+  printf 'Downloading disk image artifact %s...\\n' "$artifact_name"
   gh run download "$run_id" --repo "$REPO" --name "$artifact_name" --dir "$tmp_image"
   downloaded_image="$(find "$tmp_image" -type f -name harddrive.img -print -quit)"
   [[ -n "$downloaded_image" && -s "$downloaded_image" ]] || die "downloaded artifact does not contain harddrive.img"
 
-  printf 'Downloading build checksum evidence...\n'
+  printf 'Downloading build checksum evidence...\\n'
   if gh run download "$run_id" --repo "$REPO" --name "$evidence_name" --dir "$tmp_evidence" >/dev/null 2>&1; then
     checksum_file="$(find "$tmp_evidence" -type f -name image.sha256 -print -quit)"
     if [[ -n "$checksum_file" ]]; then
       expected_sha="$(awk 'NR==1 {print $1}' "$checksum_file")"
-      actual_sha="$(sha256sum "$downloaded_image" | awk '{print $1}')"
+      downloaded_sha="$(sha256sum "$downloaded_image" | awk '{print $1}')"
       [[ "$expected_sha" =~ ^[0-9a-f]{64}$ ]] || die "build evidence contains an invalid SHA-256"
-      [[ "$actual_sha" == "$expected_sha" ]] || die "downloaded disk image SHA-256 does not match build evidence"
-      printf 'Image SHA-256 verified: %s\n' "$actual_sha"
+      [[ "$downloaded_sha" == "$expected_sha" ]] || die "downloaded disk image SHA-256 does not match build evidence"
+      printf 'Image SHA-256 verified: %s\\n' "$downloaded_sha"
     else
-      printf 'warning: no image.sha256 in build evidence; relying on GitHub artifact transport integrity.\n' >&2
+      printf 'warning: no image.sha256 in build evidence; relying on GitHub artifact transport integrity.\\n' >&2
     fi
   else
-    printf 'warning: build-evidence artifact unavailable; relying on GitHub artifact transport integrity.\n' >&2
+    printf 'warning: build-evidence artifact unavailable; relying on GitHub artifact transport integrity.\\n' >&2
   fi
 
   install -m 0644 "$downloaded_image" "$image.new"
@@ -149,7 +173,6 @@ downloaded_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 META
   rm -rf "$tmp_image" "$tmp_evidence"
 fi
-
 [[ -s "$image" ]] || die "Redox image is missing or empty: $image"
 actual_sha="$(sha256sum "$image" | awk '{print $1}')"
 if [[ -f "$RUN_METADATA" ]] && grep -Fxq "build_run_id=$run_id" "$RUN_METADATA"; then
