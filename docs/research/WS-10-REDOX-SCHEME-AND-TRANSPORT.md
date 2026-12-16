@@ -327,4 +327,16 @@ The adapter's metadata_for_resource now uses the backend handle for files and re
 
 A regression was added to the adapter's rename/stat test: open a file, rename it through the scheme, then verify fsize and fstat still succeed on the original open descriptor before unlinking the renamed path. This test is specifically intended to catch a regression to pathname-based metadata.
 
-Validation for this change is pending on the latest branch head. The previous green adapter run #19 and Basic Testing #240 predate this change; they do not validate it.
+Validation completed against branch head `d4a6d31922155e9630f62bd48059470285209aa5` (the documentation-only descendants do not alter code): adapter workflow #25 passed all 10 adapter tests and the `x86_64-unknown-redox` cross-check; Basic Testing #247 passed formatting, hygiene, shell automation and all 31 core tests. The intermediate failures were useful: #24 exposed a missing clone and removed test-only flag imports; #244 caught formatting. Both were corrected before the green runs.
+
+
+## 17. Redox TCP and DNS substrate: source evidence, not yet a transport pass
+
+The current Redox libc mirror provides direct evidence that the OS exposes outbound TCP through the userspace networking scheme:
+
+- In [relibc's Redox socket backend](https://github.com/redox-os/relibc/blob/master/src/platform/redox/socket.rs), AF_INET/SOCK_STREAM opens `/scheme/tcp`; connect duplicates the socket with an IPv4-address-and-port path. This is a native Redox scheme interface, not a Linux socket implementation.
+- The same backend maps AF_INET/SOCK_DGRAM to `/scheme/udp`.
+- [relibc's Redox netdb backend](https://github.com/redox-os/relibc/blob/master/src/header/netdb/redox.rs) reads the configured DNS server from `/etc/net/dns`. Name resolution therefore has a concrete Redox configuration dependency.
+- These are source-level findings in the current public mirror. They do not prove that the exact Ọ̀run guest image starts the network stack, has a configured interface/DNS server, or supports the precise Rust standard-library/Tokio APIs required by a selected client.
+
+Transport-selection consequence: do not treat “Redox has TCP” as equivalent to “Tokio + russh works on the target.” The next gate should be a small, isolated target probe that exercises `std::net::TcpStream`, `ToSocketAddrs`, bounded connect/read/write timeouts, and the entropy/crypto dependency selected by the SSH implementation. Only after that probe compiles and runs in a guest should the SSH client be selected. No inbound socket/listener is required by this client-only design.
