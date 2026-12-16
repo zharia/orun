@@ -1,6 +1,6 @@
 # Redox SFTP Client Scheme
 
-- Status: Proposed
+- Status: Implementation in progress; live guest interoperability pending
 - Workstream: WS-10
 - Scope: outbound SFTP client and local Redox scheme only
 
@@ -70,6 +70,7 @@ The first implementation may use one authenticated SSH connection per profile wi
 - Support non-interactive authentication suitable for a daemon. Private keys and passwords are supplied at runtime from protected configuration/secret storage, never compiled into binaries or disk images.
 - Never log passwords, private-key material, authentication payloads or secret configuration.
 - Do not put credentials in scheme paths, process arguments, diagnostic output or ordinary environment variables.
+- The initial daemon reads passwords from a regular, non-symlink secret file that is not group/other accessible; it rejects empty or oversized secret files.
 - Constrain every resolved remote path to the profile's configured root. Reject traversal and verify symlink handling so a remote symlink cannot escape the configured root.
 - Bound connection, authentication, operation and idle timeouts; cap packet sizes, directory response sizes, outstanding requests and open handles.
 - Treat remote filenames and metadata as untrusted input. Handle non-UTF-8 names according to Redox's path representation without lossy collisions.
@@ -87,8 +88,8 @@ Profiles should declare:
 - host and port;
 - remote root;
 - username;
-- authentication source reference;
-- known-hosts/trust source;
+- authentication source reference (currently a private runtime password file, owned by the daemon user and mode 0600 or stricter);
+- known-hosts/trust source (currently an explicitly pinned OpenSSH public-key line);
 - connection and operation timeout policy;
 - concurrency/resource limits.
 
