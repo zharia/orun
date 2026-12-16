@@ -9,7 +9,7 @@ It does not compile Redox locally. It downloads the latest successful image arti
 Install the host packages:
 
 ```sh
-sudo pacman -S --needed github-cli jq git make qemu-desktop edk2-ovmf
+sudo pacman -S --needed github-cli jq curl unzip qemu-desktop edk2-ovmf
 ```
 
 Authenticate the GitHub CLI with access to read public repository Actions artifacts:
@@ -19,7 +19,7 @@ gh auth login
 gh auth status
 ```
 
-The launcher expects `gh`, `jq`, `git`, `make`, `qemu-system-x86_64`, `sha256sum`, `unzip`, `find`, `awk`, and `base64`.
+The launcher expects `gh`, `jq`, `curl`, `qemu-system-x86_64` (boot only), `sha256sum`, `unzip`, `find`, `awk`, and `base64`. Git and Make are not runtime dependencies.
 
 ## Download and boot
 
@@ -85,4 +85,4 @@ Memory is constrained to at least 2048 MiB. The default is exactly 2048 MiB.
 - A successful image build is not proof that Redox reaches a usable desktop or has working internet connectivity. The guest's actual state remains subject to the QEMU boot-verification gate.
 - QEMU user-mode networking provides NAT; it is not a bridged LAN node.
 - The current launcher does not install Redox updates, create snapshots, migrate guest data between image versions, or configure inbound port forwarding.
-- The first launch requires internet access to retrieve the GitHub Actions artifact and pinned Redox build-system source.
+- The first launch requires internet access only to retrieve the GitHub Actions artifact. It does not clone Redox sources or run a build.
