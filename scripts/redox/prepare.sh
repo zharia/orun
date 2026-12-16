@@ -24,14 +24,19 @@ if ! command -v fusermount3 >/dev/null 2>&1 && ! command -v fusermount >/dev/nul
   die "fusermount3 or fusermount is required for host-side image assembly"
 fi
 
-patch_file="$ORUN_ROOT/patches/redox/0001-pinned-gnu-config-mirror.patch"
-[[ -s "$patch_file" ]] || die "required upstream compatibility patch is missing: $patch_file"
+patch_files=( "$ORUN_ROOT"/patches/redox/*.patch )
+(( ${#patch_files[@]} > 0 )) || die "no upstream Redox patches are available"
+for patch_file in "${patch_files[@]}"; do
+  [[ -s "$patch_file" ]] || die "required upstream compatibility patch is missing: $patch_file"
+done
 
 mkdir -p "$(dirname "$REDOX_CHECKOUT")"
 if [[ -e "$REDOX_CHECKOUT" ]]; then
-  if git -C "$REDOX_CHECKOUT" apply --reverse --check "$patch_file" >/dev/null 2>&1; then
-    git -C "$REDOX_CHECKOUT" apply --reverse "$patch_file"
-  fi
+  for patch_file in "${patch_files[@]}"; do
+    if git -C "$REDOX_CHECKOUT" apply --reverse --check "$patch_file" >/dev/null 2>&1; then
+      git -C "$REDOX_CHECKOUT" apply --reverse "$patch_file"
+    fi
+  done
   [[ -d "$REDOX_CHECKOUT/.git" ]] || die "$REDOX_CHECKOUT exists but is not a Git checkout"
   status="$(git -C "$REDOX_CHECKOUT" status --porcelain)"
   unexpected="$(printf '%s\n' "$status" | grep -vE '^\?\? \.config$' || true)"
@@ -51,9 +56,11 @@ else
   git -C "$REDOX_CHECKOUT" checkout --detach "$REDOX_REVISION"
 fi
 
-git -C "$REDOX_CHECKOUT" apply --check "$patch_file" ||
-  die "pinned GNU config mirror patch no longer applies cleanly to the selected Redox revision"
-git -C "$REDOX_CHECKOUT" apply "$patch_file"
+for patch_file in "${patch_files[@]}"; do
+  git -C "$REDOX_CHECKOUT" apply --check "$patch_file" ||
+    die "Redox patch no longer applies cleanly to the selected revision: $patch_file"
+  git -C "$REDOX_CHECKOUT" apply "$patch_file"
+done
 
 actual="$(git -C "$REDOX_CHECKOUT" rev-parse HEAD)"
 [[ "$actual" == "$REDOX_REVISION" ]] || die "checkout did not resolve to pinned commit"
