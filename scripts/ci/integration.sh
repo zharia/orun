@@ -6,16 +6,19 @@ cd "$root"
 case "${1:---ci}" in
   --ci)
     bash -n scripts/redox/common.sh scripts/redox/prepare.sh scripts/redox/build.sh \
-      scripts/redox/preflight.sh scripts/redox/run.sh
+      scripts/redox/preflight.sh scripts/redox/run.sh scripts/redox/verify-boot.sh
+    python3 -m py_compile scripts/redox/verify-boot.py
     source config/redox.env
     [[ "$REDOX_REVISION" =~ ^[0-9a-f]{40}$ ]]
+    grep -q 'Check out Ọ̀run verification harness' .github/workflows/redox-boot-verification.yml
+    grep -q 'The current verification harness uses a different Redox build configuration' .github/workflows/redox-boot-verification.yml
+    grep -q 'actions/download-artifact@v4' .github/workflows/redox-boot-verification.yml
     {
       echo '### Redox/QEMU Integration'
-      echo 'Automation contract checks passed.'
-      echo 'A guest build/boot was **not** executed in hosted CI: it requires a long, host-specific rootless Podman build and interactive QEMU console.'
-      echo 'Run `bash scripts/redox/build.sh` and `bash scripts/redox/run.sh` on a supported Linux host; record the resulting evidence bundle.'
+      echo 'Shell syntax, Python compilation, pinned-source and boot-workflow provenance checks passed.'
+      echo 'A guest boot was **not** executed by this contract job; the separate Redox Boot Verification workflow performs the QEMU console and restart-persistence test.'
     } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
-    echo '::notice::Guest build/boot not executed; this job validates the automation contract only.'
+    echo '::notice::Guest boot is exercised by the separate Redox Boot Verification workflow, not this contract job.'
     ;;
   preflight)
     exec bash scripts/redox/preflight.sh
