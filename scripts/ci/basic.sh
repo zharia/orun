@@ -47,27 +47,21 @@ if grep -q 'COOKBOOK_CARGO_PATH=' patches/redox/0002-orun-sftp-daemon-package.pa
   exit 1
 fi
 
-# The expensive image build is manual; keep its entrypoint and artifacts coupled.
+# SFTP is delivered as a signed Redox package repository; guest installation
+# must not mutate the base disk image from the host.
 grep -q 'workflow_dispatch:' .github/workflows/build-redox.yml
-grep -q 'make "rp.orun-sftp-daemon"' scripts/redox/update-sftp-image.sh
-grep -q 'kernel_rebuild=not_requested' scripts/redox/update-sftp-image.sh
-grep -q 'redox-runtime/build' scripts/redox/update-sftp-image.sh
-if grep -q '^  push:' .github/workflows/build-redox.yml; then
-  echo "Full Redox image builds must remain explicitly manual." >&2
+grep -q 'make "r.orun-sftp-daemon,--with-package-deps"' .github/workflows/ws10-redox-guest-integration.yml
+grep -q 'orun-sftp-package-repo-' .github/workflows/ws10-redox-guest-integration.yml
+grep -q 'pkg test' tests/redox/verify-sftp-guest.py
+grep -q 'pkg install orun-sftp-daemon' tests/redox/verify-sftp-guest.py
+grep -q -- '--repo-url' tests/redox/verify-sftp-guest.py
+grep -q 'SHA256SUMS' scripts/redox/update-sftp-image.sh
+if grep -Eq 'prepare\.sh|make .*rp\.orun-sftp-daemon|fuse-overlayfs|slirp4netns' scripts/redox/update-sftp-image.sh; then
+  echo "Host package staging must not build Redox packages or mutate the guest disk." >&2
   exit 1
 fi
-grep -q 'bash scripts/redox/build.sh' .github/workflows/build-redox.yml
-grep -q 'Source revision' .github/workflows/build-redox.yml
-grep -q 'actions/cache/restore@v4' .github/workflows/build-redox.yml
-grep -q 'actions/cache/save@v4' .github/workflows/build-redox.yml
-grep -q 'redox-base.oci.tar' .github/workflows/build-redox.yml
-grep -q 'restore-keys:' .github/workflows/build-redox.yml
-grep -q "patches/redox/\\*.patch" .github/workflows/build-redox.yml
-grep -q 'upload-artifact@v4' .github/workflows/build-redox.yml
-grep -q 'redox-x86_64-desktop-' .github/workflows/build-redox.yml
 grep -q '^  workflow_dispatch:' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'actions/download-artifact@v4' .github/workflows/ws10-redox-guest-integration.yml
-grep -q 'update-sftp-image.sh' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'verify-sftp-guest.py' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'ssh_wrong_host_key_rejection=passed' tests/redox/verify-sftp-guest.py
 grep -q 'dangling_symlink=passed' tests/redox/verify-sftp-guest.py
