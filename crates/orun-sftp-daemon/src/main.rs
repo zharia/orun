@@ -74,19 +74,21 @@ fn default_request_timeout() -> u64 {
 
 fn diagnostic(message: &str) {
     eprintln!("{message}");
-    if let Some(path) = env::var_os("ORUN_SFTP_LOG_FILE") {
-        let result = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)
-            .and_then(|mut file| writeln!(file, "{message}"));
-        if let Err(error) = result {
-            eprintln!("orun-sftp-daemon: could not append diagnostic log: {error}");
-        }
+    // Redox Ion detaches background process console streams. Keep a fixed,
+    // unconditionally available guest-side log so startup failures remain
+    // observable even when environment export is unavailable in the shell.
+    let result = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open("/tmp/orun-sftp-daemon.log")
+        .and_then(|mut file| writeln!(file, "{message}"));
+    if let Err(error) = result {
+        eprintln!("orun-sftp-daemon: could not append diagnostic log: {error}");
     }
 }
 
 fn run() -> Result<(), Box<dyn Error>> {
+    diagnostic("orun-sftp-daemon: process started");
     let config_path = env::args()
         .nth(1)
         .unwrap_or_else(|| "/etc/orun/sftp.toml".to_owned());
@@ -115,6 +117,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         let remote_root = RemoteRoot::parse(&profile.remote_root)
             .map_err(|error| format!("invalid remote root for {profile_name}: {error:?}"))?;
 
+        diagnostic(&format!("connecting outbound SFTP profile: {profile_name}"));
         let backend = RusshBackend::connect(ConnectionConfig {
             host: profile.host,
             port: profile.port,
@@ -126,6 +129,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             request_timeout: Duration::from_secs(profile.request_timeout_secs),
         })
         .map_err(|error| format!("could not connect SFTP profile {profile_name}: {error:?}"))?;
+        diagnostic(&format!("connected outbound SFTP profile: {profile_name}"));
 
         scheme
             .add_profile(ProfileMount { name, remote_root }, backend)
