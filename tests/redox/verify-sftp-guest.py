@@ -95,14 +95,30 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             # Configure the remote repository and install into this disposable
             # guest. The base image itself must not contain the daemon.
             child.sendline(
+                "if [ \"$(id -u)\" -eq 0 ]; then echo ROOT; "
+                "elif command -v sudo >/dev/null 2>&1; then echo SUDO; "
+                "else echo NO_PACKAGE_PRIVILEGE; fi"
+            )
+            privilege = child.expect_exact(
+                ["ROOT", "SUDO", "NO_PACKAGE_PRIVILEGE"],
+                timeout=15,
+            )
+            child.expect_exact(PROMPT)
+            if privilege == 2:
+                raise RuntimeError("guest needs root or sudo privileges to install Redox packages")
+            pkg_prefix = "" if privilege == 0 else "sudo "
+            repo_config = (
                 "mkdir -p /etc/pkg.d && printf '%s\\n' "
                 + shlex.quote(repo_url)
                 + " > /etc/pkg.d/50_orun"
             )
+            if privilege == 1:
+                repo_config = "sudo sh -c " + shlex.quote(repo_config)
+            child.sendline(repo_config)
             child.expect_exact(PROMPT)
-            child.sendline("pkg test")
+            child.sendline(pkg_prefix + "pkg test")
             child.expect_exact(PROMPT, timeout=90)
-            child.sendline("pkg install orun-sftp-daemon")
+            child.sendline(pkg_prefix + "pkg install orun-sftp-daemon")
             install_result = child.expect(
                 [PROMPT, r"(?i)(continue|proceed).*(y/n|yes/no)"],
                 timeout=180,
@@ -110,7 +126,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             if install_result == 1:
                 child.sendline("y")
                 child.expect_exact(PROMPT, timeout=180)
-            child.sendline("pkg info orun-sftp-daemon")
+            child.sendline(pkg_prefix + "pkg info orun-sftp-daemon")
             child.expect_exact("orun-sftp-daemon", timeout=30)
             child.expect_exact(PROMPT)
             child.sendline("ls /usr/bin/orun-sftp-daemon")
