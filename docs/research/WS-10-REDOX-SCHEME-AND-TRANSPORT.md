@@ -299,4 +299,4 @@ Dedicated adapter workflow run #17 passed against commit `6f1079690cb787fc39e5b6
 - all 8 adapter tests passed;
 - `x86_64-unknown-redox` cross-compilation passed.
 
-Basic Testing run #231 passed against the preceding documentation commit; run #222 passed the 31 core tests for the source before this final adapter-only flag correction. The adapter workflow is the authoritative validation for the 8 current adapter tests and Redox target check.
+Basic Testing run #232 passed against the source commit: formatting, patch hygiene, shell automation and all 31 core tests passed. The adapter workflow is the authoritative validation for the 8 current adapter tests and Redox target check.
