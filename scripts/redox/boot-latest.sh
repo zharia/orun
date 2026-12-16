@@ -1,0 +1,190 @@
+#!/usr/bin/env bash
+# Download the latest successful Ọ̀run Redox build and boot it locally.
+# The guest disk remains in .cache/redox and is not recreated between runs.
+set -euo pipefail
+
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck disable=SC1091
+source "$ROOT/config/redox.env"
+
+REPO="${ORUN_GITHUB_REPOSITORY:-zharia/orun}"
+CACHE_ROOT="${ORUN_CACHE_DIR:-$ROOT/.cache}"
+GUEST_ROOT="$CACHE_ROOT/redox"
+BUILD_ROOT="$GUEST_ROOT/build/$REDOX_ARCH/$REDOX_CONFIG"
+EVIDENCE_ROOT="${ORUN_EVIDENCE_DIR:-$ROOT/.orun/evidence}"
+RUN_METADATA="$CACHE_ROOT/latest-redox-build.env"
+MEMORY_MIB="${ORUN_QEMU_MEMORY_MIB:-2048}"
+CPU_COUNT="${ORUN_QEMU_CPUS:-4}"
+NETWORK_DEVICE="${ORUN_QEMU_NETWORK_DEVICE:-e1000}"
+
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+need() { command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"; }
+
+usage() {
+  cat <<'USAGE'
+Usage: bash scripts/redox/boot-latest.sh [--download-only] [--help]
+
+Finds the latest successful Build Redox workflow on main, downloads its
+x86_64 desktop disk image, verifies it against the build evidence, and boots
+it in a graphical QEMU window.
+
+Defaults:
+  Guest RAM:       2048 MiB
+  Guest CPUs:      4
+  Network:         QEMU user-mode NAT (outbound access; no host bridge)
+  Display:         QEMU standard VGA
+  Guest disk:      persistent .cache/redox/build/x86_64/desktop/harddrive.img
+
+Environment overrides:
+  ORUN_GITHUB_REPOSITORY       GitHub owner/repository (default: zharia/orun)
+  ORUN_CACHE_DIR               Cache root (default: repository .cache)
+  ORUN_QEMU_MEMORY_MIB         Guest RAM in MiB (default: 2048)
+  ORUN_QEMU_CPUS               Guest CPU count (default: 4)
+  ORUN_QEMU_NETWORK_DEVICE     e1000 or virtio (default: e1000)
+  ORUN_QEMU_FIRMWARE           Explicit OVMF firmware file
+USAGE
+}
+
+download_only=false
+while (($#)); do
+  case "$1" in
+    --download-only) download_only=true ;;
+    --help|-h) usage; exit 0 ;;
+    *) die "unknown argument: $1 (use --help)" ;;
+  esac
+  shift
+done
+
+[[ "$(uname -s)" == Linux ]] || die "this launcher targets a Linux host"
+[[ "$(uname -m)" == x86_64 ]] || die "this launcher requires an x86_64 host"
+[[ "$MEMORY_MIB" =~ ^[0-9]+$ ]] && (( MEMORY_MIB >= 2048 )) || die "guest memory must be at least 2048 MiB"
+[[ "$CPU_COUNT" =~ ^[1-9][0-9]*$ ]] || die "guest CPU count must be a positive integer"
+[[ "$NETWORK_DEVICE" == e1000 || "$NETWORK_DEVICE" == virtio ]] || die "network device must be e1000 or virtio"
+
+for tool in gh jq git make qemu-system-x86_64 sha256sum unzip find awk; do need "$tool"; done
+gh auth status >/dev/null 2>&1 || die "GitHub CLI is not authenticated; run: gh auth login"
+
+mkdir -p "$CACHE_ROOT" "$BUILD_ROOT" "$EVIDENCE_ROOT"
+
+printf 'Finding the latest successful Redox image build on main...\n'
+runs_json="$(gh api "repos/$REPO/actions/workflows/build-redox.yml/runs?branch=main&status=success&per_page=30")"
+run_json="$(jq -ce '[.workflow_runs[] | select(.conclusion == "success" and .head_branch == "main")] | sort_by(.run_number) | last' <<<"$runs_json")" ||
+  die "no successful Build Redox run was found on main"
+run_id="$(jq -r '.id' <<<"$run_json")"
+run_sha="$(jq -r '.head_sha' <<<"$run_json")"
+run_number="$(jq -r '.run_number' <<<"$run_json")"
+artifact_name="redox-x86_64-desktop-$run_id"
+evidence_name="redox-build-evidence-$run_id"
+
+[[ "$run_sha" =~ ^[0-9a-f]{40}$ ]] || die "GitHub returned an invalid build commit"
+artifact_json="$(gh api "repos/$REPO/actions/runs/$run_id/artifacts")"
+jq -e --arg name "$artifact_name" '.artifacts[] | select(.name == $name and .expired == false)' <<<"$artifact_json" >/dev/null ||
+  die "latest successful build has no unexpired image artifact: $artifact_name"
+
+printf 'Build #%s | run %s | commit %s\n' "$run_number" "$run_id" "$run_sha"
+
+image="$BUILD_ROOT/harddrive.img"
+if [[ -s "$image" && -f "$RUN_METADATA" ]] &&
+   grep -Fxq "build_run_id=$run_id" "$RUN_METADATA"; then
+  printf 'The latest build image is already downloaded.\n'
+else
+  tmp_image="$CACHE_ROOT/redox-image-download"
+  tmp_evidence="$CACHE_ROOT/redox-evidence-download"
+  rm -rf "$tmp_image" "$tmp_evidence"
+  mkdir -p "$tmp_image" "$tmp_evidence"
+  printf 'Downloading disk image artifact %s...\n' "$artifact_name"
+  gh run download "$run_id" --repo "$REPO" --name "$artifact_name" --dir "$tmp_image"
+  downloaded_image="$(find "$tmp_image" -type f -name harddrive.img -print -quit)"
+  [[ -n "$downloaded_image" && -s "$downloaded_image" ]] || die "downloaded artifact does not contain harddrive.img"
+
+  printf 'Downloading build checksum evidence...\n'
+  if gh run download "$run_id" --repo "$REPO" --name "$evidence_name" --dir "$tmp_evidence" >/dev/null 2>&1; then
+    checksum_file="$(find "$tmp_evidence" -type f -name image.sha256 -print -quit)"
+    if [[ -n "$checksum_file" ]]; then
+      expected_sha="$(awk 'NR==1 {print $1}' "$checksum_file")"
+      actual_sha="$(sha256sum "$downloaded_image" | awk '{print $1}')"
+      [[ "$expected_sha" =~ ^[0-9a-f]{64}$ ]] || die "build evidence contains an invalid SHA-256"
+      [[ "$actual_sha" == "$expected_sha" ]] || die "downloaded disk image SHA-256 does not match build evidence"
+      printf 'Image SHA-256 verified: %s\n' "$actual_sha"
+    else
+      printf 'warning: no image.sha256 in build evidence; relying on GitHub artifact transport integrity.\n' >&2
+    fi
+  else
+    printf 'warning: build-evidence artifact unavailable; relying on GitHub artifact transport integrity.\n' >&2
+  fi
+
+  install -m 0644 "$downloaded_image" "$image.new"
+  mv -f "$image.new" "$image"
+  cat > "$RUN_METADATA" <<META
+build_run_id=$run_id
+build_run_number=$run_number
+build_commit=$run_sha
+redox_source_revision=$REDOX_REVISION
+image_path=$image
+image_sha256=$(sha256sum "$image" | awk '{print $1}')
+downloaded_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+META
+  rm -rf "$tmp_image" "$tmp_evidence"
+fi
+
+[[ -s "$image" ]] || die "Redox image is missing or empty: $image"
+actual_sha="$(sha256sum "$image" | awk '{print $1}')"
+printf 'Disk image: %s (%s bytes)\n' "$image" "$(stat -c %s "$image")"
+printf 'SHA-256: %s\n' "$actual_sha"
+
+if [[ "$download_only" == true ]]; then
+  printf 'Download complete. Run this script again without --download-only to boot.\n'
+  exit 0
+fi
+
+firmware="${ORUN_QEMU_FIRMWARE:-}"
+if [[ -z "$firmware" ]]; then
+  for candidate in \
+    /usr/share/edk2/x64/OVMF_CODE.4m.fd \
+    /usr/share/edk2/x64/OVMF_CODE.fd \
+    /usr/share/OVMF/OVMF_CODE.fd \
+    /usr/share/ovmf/OVMF.fd \
+    /usr/share/qemu/edk2-x86_64-code.fd; do
+    if [[ -s "$candidate" ]]; then firmware="$candidate"; break; fi
+  done
+fi
+[[ -n "$firmware" && -s "$firmware" ]] || die "OVMF firmware not found; install edk2-ovmf or set ORUN_QEMU_FIRMWARE"
+firmware="$(realpath "$firmware")"
+
+# The upstream Redox make target supplies the correct machine, firmware,
+# disk controller and serial-console wiring for this pinned Redox revision.
+# Create the same minimal config used by the CI QEMU verifier if absent.
+if [[ ! -e "$GUEST_ROOT/.config" ]]; then
+  cat > "$GUEST_ROOT/.config" <<CONFIG
+PODMAN_BUILD?=0
+ARCH?=$REDOX_ARCH
+CONFIG_NAME?=$REDOX_CONFIG
+REPO_BINARY?=$REDOX_REPO_BINARY
+USE_SELINUX?=$REDOX_USE_SELINUX
+CONFIG
+fi
+
+export REDOX_REVISION
+export QEMU_MEM="$MEMORY_MIB"
+export QEMU_SMP="$CPU_COUNT"
+
+printf '\nLaunching Redox in QEMU...\n'
+printf 'RAM: %s MiB | CPUs: %s | Network: %s (user-mode NAT)\n' "$MEMORY_MIB" "$CPU_COUNT" "$NETWORK_DEVICE"
+printf 'Display: standard VGA | Firmware: %s\n' "$firmware"
+printf 'Disk changes are persistent in %s\n' "$image"
+printf 'Close the QEMU window or press Ctrl-C in this terminal to stop the VM.\n'
+printf 'No host directories are shared with the guest.\n\n'
+
+cd "$GUEST_ROOT"
+exec make qemu \
+  "ARCH=$REDOX_ARCH" \
+  "CONFIG_NAME=$REDOX_CONFIG" \
+  PODMAN_BUILD=0 \
+  SKIP_CHECK_TOOLS=1 \
+  "QEMU_MEM=$MEMORY_MIB" \
+  "QEMU_SMP=$CPU_COUNT" \
+  "FIRMWARE=$firmware" \
+  "gpu=vga" \
+  "kvm=$(if [[ -r /dev/kvm && -w /dev/kvm ]]; then printf yes; else printf no; fi)" \
+  "net=$NETWORK_DEVICE" \
+  serial=yes
