@@ -25,9 +25,10 @@ However, Ọ̀run's pinned Redox source recipe does not yet establish a reproduc
 ## Evidence
 
 - RedoxFS reference implementation: [scheme adapter](https://github.com/redox-os/redoxfs/blob/581378a4d6f4e2750478c1d010a65cdaca24cf03/src/mount/redox/scheme.rs) and [registration/lifecycle](https://github.com/redox-os/redoxfs/blob/581378a4d6f4e2750478c1d010a65cdaca24cf03/src/mount/redox/mod.rs).
-- RedoxFS dependency lock resolves `redox-scheme 0.12.0`, `redox_syscall 0.9.5`, and `libredox 0.1.25`.
+- RedoxFS Cargo.lock resolves `redox-scheme 0.12.0`, `redox_syscall 0.9.5`, and `libredox 0.1.25`.
 - The pinned Ọ̀run Redox recipe's kernel source is floating: `recipes/core/kernel/recipe.toml` specifies the GitLab repository but no commit.
-- The Redox cookbook's `russh` recipe is WIP, shallow-cloned without a commit pin, and builds both SFTP client and server examples. It is not sufficient evidence to select it as the SFTP transport.
+- The Redox cookbook's `russh` recipe is WIP, shallow-cloned without a commit pin, and builds both SFTP client and server examples.
+- The inspected russh client example accepts every server host key (`check_server_key` returns true); the example is not a safe trust implementation. Its Tokio networking/runtime compatibility with Redox is unproven, and `russh-sftp` is a dev-dependency in the inspected manifest rather than a normal library dependency.
 
 ## Consequences
 
