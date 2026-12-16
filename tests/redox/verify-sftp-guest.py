@@ -49,7 +49,7 @@ def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int) -> None
     config_command = (
         "printf '%s\\n' "
         + " ".join(shlex.quote(line) for line in config_lines)
-        + " > /etc/orun/sftp.toml"
+        + " > /home/user/sftp.toml"
     )
 
     command = [
@@ -93,7 +93,7 @@ def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int) -> None
             child.expect_exact(PROMPT)
 
             child.sendline(
-                "/usr/bin/orun-sftp-daemon /etc/orun/sftp.toml "
+                "/usr/bin/orun-sftp-daemon /home/user/sftp.toml "
                 ">/tmp/orun-sftp-daemon.log 2>&1 &"
             )
             child.expect_exact(PROMPT)
@@ -163,7 +163,11 @@ def main() -> int:
     if not image.is_file() or image.stat().st_size == 0:
         raise SystemExit(f"Redox disk image is missing or empty: {image}")
 
-    digest = hashlib.sha256(image.read_bytes()).hexdigest()
+    digest_hash = hashlib.sha256()
+    with image.open("rb") as image_stream:
+        for chunk in iter(lambda: image_stream.read(1024 * 1024), b""):
+            digest_hash.update(chunk)
+    digest = digest_hash.hexdigest()
     started = time.time()
     run_guest(checkout, image, evidence / "sftp-guest.console.log", args.timeout)
     finished = time.time()
