@@ -149,7 +149,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 ["ROOT", "SUDO", "NO_PACKAGE_PRIVILEGE"],
                 timeout=15,
             )
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
             if privilege == 2:
                 raise RuntimeError("guest needs root or sudo privileges to install Redox packages")
             pkg_prefix = "" if privilege == 0 else "sudo "
