@@ -1,0 +1,53 @@
+name: WS-10 Redox guest SFTP integration
+
+on:
+  push:
+    branches:
+      - workstream/ws-10-redox-sftp
+    paths:
+      - "tests/redox/trigger-sftp-smoke"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ws10-redox-sftp-guest
+  cancel-in-progress: false
+
+jobs:
+  guest-sftp:
+    name: Live SFTP mount from a booted Redox guest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out Ọ̀run
+        uses: actions/checkout@v4
+
+      - name: Resolve latest successful WS-10 Redox image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_run_id="$(gh run list --workflow build-redox.yml --branch "$GITHUB_REF_NAME" --status success --limit 10 --json databaseId --jq '.[0].databaseId // empty')"
+          [[ -n "$build_run_id" ]] || {
+            echo "No successful Build Redox run exists for $GITHUB_REF_NAME" >&2
+            exit 1
+          }
+          echo "BUILD_RUN_ID=$build_run_id" >> "$GITHUB_ENV"
+          gh run view "$build_run_id" --json headSha,conclusion
+
+      - name: Run live guest SFTP integration
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tests/redox/verify-sftp-guest.sh
+
+      - name: Upload guest SFTP evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orun-ws10-sftp-guest-evidence-${{ github.run_id }}
+          path: .orun/evidence/
+          if-no-files-found: warn
+          retention-days: 14
