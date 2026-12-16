@@ -19,7 +19,7 @@ except ImportError as error:
 
 LOGIN = "redox login:"
 WELCOME = "Welcome to Redox OS!"
-PROMPT = ">>>"
+PROMPT = "user:~$ "
 
 
 def qemu_command(checkout: Path, build_dir: Path, image: Path, extra_disk: Path) -> list[str]:
