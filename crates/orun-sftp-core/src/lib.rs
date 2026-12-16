@@ -261,3 +261,278 @@ mod tests {
         );
     }
 }
+
+
+/// Access requested when opening a remote file.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AccessMode {
+    ReadOnly,
+    WriteOnly,
+    ReadWrite,
+}
+
+impl AccessMode {
+    pub fn can_read(self) -> bool {
+        matches!(self, Self::ReadOnly | Self::ReadWrite)
+    }
+
+    pub fn can_write(self) -> bool {
+        matches!(self, Self::WriteOnly | Self::ReadWrite)
+    }
+}
+
+/// Options that the Redox scheme adapter translates from its open flags.
+/// Unsupported flag combinations must be rejected by the adapter rather than
+/// silently weakened.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct OpenOptions {
+    pub create: bool,
+    pub exclusive: bool,
+    pub truncate: bool,
+    pub append: bool,
+}
+
+/// Stable identity returned by a remote backend for an opened file or directory.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct BackendHandle(pub u64);
+
+/// Opaque handle exposed by this scheme provider to Redox callers.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct SchemeHandle(u64);
+
+impl SchemeHandle {
+    pub fn raw(self) -> u64 {
+        self.0
+    }
+}
+
+/// The object kind returned by remote SFTP metadata.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RemoteObjectKind {
+    File,
+    Directory,
+    Symlink,
+    Other,
+}
+
+/// Minimal metadata required to implement stat/fstat and directory traversal.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RemoteMetadata {
+    pub kind: RemoteObjectKind,
+    pub size: u64,
+    pub mode: u32,
+}
+
+/// One child returned by a remote directory listing.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RemoteDirectoryEntry {
+    pub name: String,
+    pub metadata: RemoteMetadata,
+}
+
+/// Backend errors are deliberately transport-neutral. The Redox adapter maps
+/// these to syscall errno values; SSH/SFTP implementations map protocol and
+/// transport failures into this type.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BackendError {
+    NotFound,
+    AlreadyExists,
+    NotDirectory,
+    IsDirectory,
+    PermissionDenied,
+    InvalidHandle,
+    Unsupported,
+    TimedOut,
+    Disconnected,
+    NoSpace,
+    InvalidInput,
+    Other,
+}
+
+/// Synchronous remote filesystem contract for a single SFTP profile.
+///
+/// Implementations must enforce the profile's remote-root boundary after
+/// resolving remote symlinks. Lexical path validation in this crate alone
+/// cannot provide that guarantee. Implementations must also bound all network
+/// operations; the eventual Redox scheme adapter must not hold a global lock
+/// while performing network I/O.
+pub trait RemoteFileSystem {
+    fn open(
+        &mut self,
+        path: &str,
+        access: AccessMode,
+        options: OpenOptions,
+    ) -> Result<BackendHandle, BackendError>;
+
+    fn close(&mut self, handle: BackendHandle) -> Result<(), BackendError>;
+
+    fn read(
+        &mut self,
+        handle: BackendHandle,
+        offset: u64,
+        buffer: &mut [u8],
+    ) -> Result<usize, BackendError>;
+
+    fn write(
+        &mut self,
+        handle: BackendHandle,
+        offset: u64,
+        buffer: &[u8],
+    ) -> Result<usize, BackendError>;
+
+    fn metadata(&mut self, path: &str) -> Result<RemoteMetadata, BackendError>;
+
+    fn read_directory(
+        &mut self,
+        path: &str,
+    ) -> Result<Vec<RemoteDirectoryEntry>, BackendError>;
+
+    fn remove_file(&mut self, path: &str) -> Result<(), BackendError>;
+
+    fn create_directory(&mut self, path: &str) -> Result<(), BackendError>;
+
+    fn remove_directory(&mut self, path: &str) -> Result<(), BackendError>;
+
+    fn rename(&mut self, from: &str, to: &str) -> Result<(), BackendError>;
+
+    fn set_len(&mut self, handle: BackendHandle, len: u64) -> Result<(), BackendError>;
+
+    fn sync(&mut self, handle: BackendHandle) -> Result<(), BackendError>;
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OpenFileRecord {
+    pub profile: ProfileName,
+    pub path: RemotePath,
+    pub backend_handle: BackendHandle,
+    pub access: AccessMode,
+    pub append: bool,
+}
+
+/// A checked mapping from Redox-visible resource IDs to backend handles.
+///
+/// IDs are monotonically allocated and never reused during this table's
+/// lifetime. A closed or unknown ID cannot accidentally address a later file.
+#[derive(Debug, Default)]
+pub struct HandleTable {
+    next_id: u64,
+    records: std::collections::HashMap<SchemeHandle, OpenFileRecord>,
+}
+
+impl HandleTable {
+    pub fn new() -> Self {
+        Self {
+            next_id: 1,
+            records: std::collections::HashMap::new(),
+        }
+    }
+
+    pub fn insert(&mut self, record: OpenFileRecord) -> Result<SchemeHandle, HandleError> {
+        let id = self.next_id;
+        self.next_id = self.next_id.checked_add(1).ok_or(HandleError::Exhausted)?;
+        let handle = SchemeHandle(id);
+        self.records.insert(handle, record);
+        Ok(handle)
+    }
+
+    pub fn get(&self, handle: SchemeHandle) -> Result<&OpenFileRecord, HandleError> {
+        self.records.get(&handle).ok_or(HandleError::Invalid)
+    }
+
+    pub fn get_mut(
+        &mut self,
+        handle: SchemeHandle,
+    ) -> Result<&mut OpenFileRecord, HandleError> {
+        self.records.get_mut(&handle).ok_or(HandleError::Invalid)
+    }
+
+    pub fn remove(&mut self, handle: SchemeHandle) -> Result<OpenFileRecord, HandleError> {
+        self.records.remove(&handle).ok_or(HandleError::Invalid)
+    }
+
+    pub fn len(&self) -> usize {
+        self.records.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.records.is_empty()
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HandleError {
+    Invalid,
+    Exhausted,
+}
+
+impl fmt::Display for HandleError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Invalid => f.write_str("invalid or closed SFTP scheme handle"),
+            Self::Exhausted => f.write_str("SFTP scheme handle identifier space exhausted"),
+        }
+    }
+}
+
+impl Error for HandleError {}
+
+#[cfg(test)]
+mod handle_tests {
+    use super::*;
+
+    fn record(path: &str, backend_id: u64) -> OpenFileRecord {
+        OpenFileRecord {
+            profile: ProfileName::parse("test").unwrap(),
+            path: SchemePath::parse(&format!("test/{path}"))
+                .unwrap()
+                .remote_path()
+                .clone(),
+            backend_handle: BackendHandle(backend_id),
+            access: AccessMode::ReadWrite,
+            append: false,
+        }
+    }
+
+    #[test]
+    fn allocates_distinct_monotonic_handles() {
+        let mut handles = HandleTable::new();
+        let first = handles.insert(record("one", 10)).unwrap();
+        let second = handles.insert(record("two", 11)).unwrap();
+        assert_ne!(first, second);
+        assert!(second.raw() > first.raw());
+        assert_eq!(handles.len(), 2);
+    }
+
+    #[test]
+    fn rejects_closed_and_unknown_handles() {
+        let mut handles = HandleTable::new();
+        let handle = handles.insert(record("one", 10)).unwrap();
+        assert_eq!(handles.remove(handle).unwrap().backend_handle, BackendHandle(10));
+        assert_eq!(handles.get(handle), Err(HandleError::Invalid));
+        assert_eq!(handles.remove(handle), Err(HandleError::Invalid));
+        assert_eq!(handles.get(SchemeHandle(999)), Err(HandleError::Invalid));
+    }
+
+    #[test]
+    fn access_mode_capabilities_are_explicit() {
+        assert!(AccessMode::ReadOnly.can_read());
+        assert!(!AccessMode::ReadOnly.can_write());
+        assert!(!AccessMode::WriteOnly.can_read());
+        assert!(AccessMode::WriteOnly.can_write());
+        assert!(AccessMode::ReadWrite.can_read());
+        assert!(AccessMode::ReadWrite.can_write());
+    }
+
+    #[test]
+    fn open_options_default_to_non_mutating_open() {
+        assert_eq!(
+            OpenOptions::default(),
+            OpenOptions {
+                create: false,
+                exclusive: false,
+                truncate: false,
+                append: false,
+            }
+        );
+    }
+}
