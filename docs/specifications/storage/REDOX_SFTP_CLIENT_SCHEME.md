@@ -64,7 +64,7 @@ The daemon is optional and is not auto-started by the image. Credentials and a t
 
 ## 6. Transport sequencing
 
-Russh 0.66.1 resolves `client::connect_stream` when its KEX completion signal is sent from inside packet processing, immediately before the session driver marks the KEX state idle and flushes. The client therefore performs a short Tokio timer hand-off before sending the first authentication request. A bare `yield_now` is not a reliable scheduling barrier on the Redox guest. The same timer hand-off is used after queuing the SFTP subsystem request, before awaiting its channel acknowledgement.
+Russh 0.66.1 resolves `client::connect_stream` when its KEX completion signal is sent from inside packet processing, immediately before the session driver marks the KEX state idle and flushes. A multi-thread runtime permits the awakened caller to race the session driver and depends on a cross-thread wake to dispatch the first authentication request; the Redox guest stalled at this point even after a timer hand-off. The synchronous adapter therefore uses a current-thread Tokio runtime. The session driver finishes its current packet-processing poll, transitions KEX to idle and flushes before the caller resumes. Awaiting the SFTP channel acknowledgement yields to that same scheduler, so no timing-based sleeps are required.
 
 The subsystem request requests a reply. The channel receive loop ignores asynchronous `WindowAdjusted` flow-control messages and waits for `Success` or `Failure`; unexpected messages, premature closure and timeouts are errors. Debug traces record the KEX hand-off, authentication request/reply, subsystem hand-off and channel acknowledgement without logging credentials.
 
@@ -86,7 +86,7 @@ Host CI covers:
 
 CI also cross-compiles the adapter and type-checks the SSH/SFTP backend and daemon for `x86_64-unknown-redox`.
 
-The package-install guest has built and installed the package and has reached TCP connection, SSH key exchange and pinned host-key verification. The latest guest attempt then stalled before password authentication: the OpenSSH server received no user-authentication packet, and the scheme path returned `No such device`. The timer-based post-KEX scheduler hand-off is the current corrective change; a subsequent booted guest run must prove that it resolves this before the filesystem contract can be accepted.
+The package-install guest has built and installed the package and has reached TCP connection, SSH key exchange and pinned host-key verification. The latest guest attempt then stalled before password authentication: the OpenSSH server received no user-authentication packet, and the scheme path returned `No such device`. A timer-based hand-off did not change the behaviour. The current corrective change is a current-thread Tokio runtime, which removes the cross-thread wake dependency between the Russh session driver and the synchronous orchestration future. A subsequent booted guest run must prove that it resolves this before the filesystem contract can be accepted.
 
 The booted guest acceptance remains the release gate. It must verify:
 1. scheme listing exposes the host-created `from-host.txt`;
