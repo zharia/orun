@@ -216,13 +216,16 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             output = run_command(child, "ls /usr/bin/orun-sftp-transport-probe", timeout=30)
             if "/usr/bin/orun-sftp-transport-probe" not in output:
                 raise RuntimeError("installed direct Russh diagnostic probe is missing")
+            output = run_command(child, "pkg info orun-sftp-transport-probe", timeout=30)
+            if "orun-sftp-transport-probe" not in output:
+                raise RuntimeError("pkg info did not report the installed direct Russh diagnostic probe")
 
             probe_environment = {
                 "ORUN_RUSSH_PROBE_HOST": "10.0.2.2",
                 "ORUN_RUSSH_PROBE_PORT": "2222",
                 "ORUN_RUSSH_PROBE_USERNAME": "runner",
                 "ORUN_RUSSH_PROBE_PASSWORD": password,
-                "ORUN_RUSSH_PROBE_HOST_KEY": os.environ["ORUN_SFTP_TEST_HOST_KEY"],
+                "ORUN_RUSSH_PROBE_HOST_KEY": host_key,
             }
             for name, value in probe_environment.items():
                 run_command(child, "export " + name + "=" + ion_quote(value))
