@@ -3,6 +3,7 @@ name: WS-10 Redox adapter and transport compatibility
 on:
   push:
     branches:
+      - main
       - workstream/ws-10-redox-sftp
     paths:
       - "crates/orun-sftp-core/**"
