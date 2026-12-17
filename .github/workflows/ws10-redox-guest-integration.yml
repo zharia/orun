@@ -12,6 +12,7 @@ on:
       - "recipes/**"
       - "patches/redox/**"
       - "crates/orun-sftp-daemon/**"
+      - "crates/orun-sftp-transport-probe/**"
       - "crates/orun-sftp-russh/**"
       - "crates/orun-sftp-core/**"
       - "Cargo.toml"
