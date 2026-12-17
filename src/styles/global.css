@@ -189,3 +189,30 @@ footer{padding:38px 0 48px;color:#8296AA;font-size:12px}.footer-inner{display:fl
 @media(max-width:700px){.industry-directory{grid-template-columns:1fr}.industry-card{display:grid;grid-template-columns:42% 1fr}.industry-card .industry-thumb{height:100%;min-height:190px;aspect-ratio:auto;border-bottom:0;border-right:1px solid var(--line)}.industry-card-copy{padding:20px}.industry-card h3{font-size:19px;margin:12px 0 8px}.industry-card p{font-size:12px;margin-bottom:14px}.hero-layout{grid-template-columns:1fr;gap:32px}.hero-with-visual{padding:76px 0 70px}.hero-visual{max-width:620px;aspect-ratio:16/9;box-shadow:9px 9px 0 rgba(8,67,134,.12)}}
 @media(max-width:420px){.industry-card{grid-template-columns:1fr}.industry-card .industry-thumb{min-height:0;aspect-ratio:16/9;border-right:0;border-bottom:1px solid var(--line)}}
 @media(prefers-reduced-motion:reduce){.industry-thumb img{transition:none}}
+
+/* Photography and a broader, disciplined colour vocabulary. */
+.industry-thumb img{filter:saturate(1.14) contrast(1.035)}
+.industry-card{border-top:2px solid var(--industry-accent,#64A6F7)}
+.industry-card:nth-child(6n+1){--industry-accent:#78B7FF}
+.industry-card:nth-child(6n+2){--industry-accent:#64D6C5}
+.industry-card:nth-child(6n+3){--industry-accent:#A5B7F5}
+.industry-card:nth-child(6n+4){--industry-accent:#9ACB83}
+.industry-card:nth-child(6n+5){--industry-accent:#73C8D9}
+.industry-card:nth-child(6n){--industry-accent:#B4A1E8}
+.industry-card .num{color:var(--industry-accent,var(--sky))}
+.industry-card .card-link{color:var(--industry-accent,var(--sky))}
+.industry-card:hover .card-link{filter:brightness(1.18)}
+.feature{border-top:2px solid rgba(100,166,247,.25)}
+.feature:nth-child(6n+1){border-top-color:#78B7FF}
+.feature:nth-child(6n+2){border-top-color:#64D6C5}
+.feature:nth-child(6n+3){border-top-color:#A5B7F5}
+.feature:nth-child(6n+4){border-top-color:#9ACB83}
+.feature:nth-child(6n+5){border-top-color:#73C8D9}
+.feature:nth-child(6n){border-top-color:#B4A1E8}
+.hero-visual{box-shadow:12px 12px 0 rgba(8,67,134,.16)}
+.hero-visual img{filter:saturate(1.13) contrast(1.04)}
+.hero-visual figcaption{left:0;right:0;bottom:0;padding:34px 18px 15px;background:linear-gradient(0deg,rgba(2,10,19,.88),transparent);letter-spacing:.035em;text-transform:none}
+.hero-visual figcaption a{color:#D8E9FA;text-decoration:underline;text-decoration-color:rgba(100,166,247,.55);text-underline-offset:3px}
+.hero-visual figcaption a:hover{color:#fff;text-decoration-color:#fff}
+.industry-thumb:after{background:linear-gradient(0deg,rgba(2,10,19,.3),transparent 55%)}
+@media(prefers-reduced-motion:reduce){.industry-thumb img{filter:none}}
