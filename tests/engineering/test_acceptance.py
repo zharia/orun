@@ -31,9 +31,24 @@ class AcceptanceFrameworkTests(unittest.TestCase):
         }
         self.assertIn("public_key_material", imports)
         self.assertIn(
-            "sys.path.insert(0, str(Path(__file__).resolve().parents[2]))",
+            "REPOSITORY_ROOT = Path(__file__).absolute().parents[2]",
             verifier.read_text(encoding="utf-8"),
         )
+        # Execute the real entry point from an unrelated working directory.
+        # A stub pexpect module isolates import-path behaviour from host deps.
+        with tempfile.TemporaryDirectory() as directory:
+            stub = Path(directory) / "pexpect.py"
+            stub.write_text("# import-path smoke-test stub\\n", encoding="utf-8")
+            env = {
+                "PATH": os.environ.get("PATH", ""),
+                "PYTHONPATH": directory,
+            }
+            result = subprocess.run(
+                [sys.executable, str(verifier), "--help"],
+                cwd=directory, env=env, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("--checkout", result.stdout)
 
     def test_ssh_public_key_comment_is_not_embedded_as_key_material(self) -> None:
         key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAExample runner@host-with-dashes"
