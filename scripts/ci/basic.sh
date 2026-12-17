@@ -52,6 +52,7 @@ grep -Fq 'COOKBOOK_SOURCE="${COOKBOOK_SOURCE}/crates/orun-sftp-daemon"' patches/
 grep -Fq 'COOKBOOK_SOURCE="${COOKBOOK_SOURCE}/crates/orun-sftp-transport-probe"' patches/redox/0002-orun-sftp-daemon-package.patch
 ! grep -Fq 'PACKAGE_PATH=' patches/redox/0002-orun-sftp-daemon-package.patch
 grep -q 'RUSSH_PROBE result=PASS' tests/redox/verify-sftp-guest.py
+grep -Fq 'for ext_info_disabled in (True, False):' tests/redox/verify-sftp-guest.py
 grep -q '^+cookbook_cargo$' patches/redox/0002-orun-sftp-daemon-package.patch
 
 # The expensive image build is manual; keep its entrypoint and artifacts coupled.
