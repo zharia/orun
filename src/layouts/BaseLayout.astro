@@ -46,25 +46,37 @@ const canonical = new URL(`/orun${routePath}`, Astro.site);
 <slot />
 <footer><div class="wrap footer-inner"><a class="brand" href="/orun/">Ọ̀run<span>.</span></a><div class="footer-note">An open research and engineering project. Capabilities are described as demonstrated, in progress or prospective—not conflated.</div><div class="footer-links"><a href="/orun/media/">Media kit</a><a href="https://github.com/zharia/orun">GitHub</a><a href="https://github.com/zharia/orun/blob/main/docs/PROJECT_SCOPE.md">Scope</a><a href="https://github.com/zharia/orun/blob/main/docs/ROADMAP.md">Technical roadmap</a></div></div></footer>
 <script>
-  const menus = [document.querySelector(".nav-explore"), document.querySelector(".mobile-nav")].filter(Boolean);
-  const syncMenuState = (menu) => {
-    const summary = menu.querySelector(":scope > summary");
+  const menus = [
+    document.querySelector<HTMLDetailsElement>(".nav-explore"),
+    document.querySelector<HTMLDetailsElement>(".mobile-nav"),
+  ].filter((menu): menu is HTMLDetailsElement => menu !== null);
+
+  const syncMenuState = (menu: HTMLDetailsElement) => {
+    const summary = menu.querySelector<HTMLElement>(":scope > summary");
     summary?.setAttribute("aria-expanded", String(menu.open));
   };
+
   menus.forEach((menu) => {
     menu.addEventListener("toggle", () => syncMenuState(menu));
-    menu.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => { menu.open = false; }));
+    menu.querySelectorAll<HTMLAnchorElement>("a").forEach((link) => {
+      link.addEventListener("click", () => { menu.open = false; });
+    });
   });
-  document.addEventListener("pointerdown", (event) => {
-    menus.forEach((menu) => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
+
+  document.addEventListener("pointerdown", (event: PointerEvent) => {
+    const target = event.target;
+    if (!(target instanceof Node)) return;
+    menus.forEach((menu) => {
+      if (menu.open && !menu.contains(target)) menu.open = false;
+    });
   });
-  document.addEventListener("keydown", (event) => {
+
+  document.addEventListener("keydown", (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
     const openMenu = menus.find((menu) => menu.open);
-    if (openMenu) {
-      openMenu.open = false;
-      openMenu.querySelector(":scope > summary")?.focus();
-    }
+    if (!openMenu) return;
+    openMenu.open = false;
+    openMenu.querySelector<HTMLElement>(":scope > summary")?.focus();
   });
-</script>
+</script>>
 </body></html>
