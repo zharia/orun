@@ -2,25 +2,8 @@ name: WS-10 Redox guest SFTP integration (main acceptance)
 run-name: WS-10 guest acceptance · ${{ github.event_name }} · ${{ github.sha }}
 
 on:
-  push:
-    branches:
-      - main
-      - workstream/ws-10-redox-sftp
-    paths:
-      - ".github/workflows/ws10-redox-sftp-guest.yml"
-      - ".github/workflows/ws10-redox-guest-integration.yml"
-      - "scripts/redox/**"
-      - "tests/redox/verify-sftp-guest.py"
-      - "config/redox.env"
-      - "recipes/**"
-      - "patches/redox/**"
-      - "crates/orun-sftp-daemon/**"
-      - "crates/orun-sftp-russh/**"
-      - "crates/orun-sftp-core/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-  schedule:
-    - cron: '13 3 * * 1'
+  # This is the expensive, final guest acceptance gate. Keep it opt-in;
+  # routine Russh iterations run the focused host probe and adapter CI.
   workflow_dispatch:
     inputs:
       base_run_id:
