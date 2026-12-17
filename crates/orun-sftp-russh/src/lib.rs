@@ -273,47 +273,58 @@ impl RusshBackend {
             // reached the wire or that the server accepted it. Wait for the
             // channel-level acknowledgement before handing the stream to the
             // SFTP codec, otherwise its INIT read can race the request dispatch.
-            tokio::time::timeout(connect_timeout, channel.request_subsystem(true, "sftp"))
-                .await
-                .map_err(|_| BackendError::TimedOut)?
-                .map_err(|error| {
-                    debug_error("SFTP subsystem request", &error);
-                    BackendError::Disconnected
-                })?;
-            trace_event("SFTP subsystem request queued; awaiting SSH channel acknowledgement");
-            let accepted = tokio::time::timeout(connect_timeout, async {
-                loop {
-                    let Some(message) = channel.wait().await else {
-                        trace_event("SSH session channel closed before subsystem acknowledgement");
-                        return Err(BackendError::Disconnected);
-                    };
-                    trace_event(&format!("received SSH channel response: {message:?}"));
-                    match message {
-                        // SSH channel flow-control notifications can arrive
-                        // before the request's definitive success/failure.
-                        // They are not subsystem acknowledgements.
-                        ChannelMsg::WindowAdjusted { .. } => continue,
-                        ChannelMsg::Success => {
-                            trace_event("SSH peer accepted the SFTP subsystem");
-                            return Ok(true);
-                        }
-                        ChannelMsg::Failure => {
-                            trace_event("SSH peer rejected the SFTP subsystem");
-                            return Ok(false);
-                        }
-                        other => {
-                            debug_error("unexpected SFTP subsystem acknowledgement", &other);
+            // Redox's current Russh session path does not reliably surface
+            // SSH_MSG_CHANNEL_SUCCESS for subsystem requests, although the
+            // peer receives the request and starts internal-sftp. On Redox,
+            // omit the optional channel reply and use the mandatory SFTP INIT
+            // / VERSION exchange below as the definitive subsystem readiness
+            // check. Other targets retain strict SSH channel acknowledgement.
+            let expect_subsystem_reply = !cfg!(target_os = "redox");
+            tokio::time::timeout(
+                connect_timeout,
+                channel.request_subsystem(expect_subsystem_reply, "sftp"),
+            )
+            .await
+            .map_err(|_| BackendError::TimedOut)?
+            .map_err(|error| {
+                debug_error("SFTP subsystem request", &error);
+                BackendError::Disconnected
+            })?;
+            if expect_subsystem_reply {
+                trace_event("SFTP subsystem request queued; awaiting SSH channel acknowledgement");
+                let accepted = tokio::time::timeout(connect_timeout, async {
+                    loop {
+                        let Some(message) = channel.wait().await else {
+                            trace_event("SSH session channel closed before subsystem acknowledgement");
                             return Err(BackendError::Disconnected);
+                        };
+                        trace_event(&format!("received SSH channel response: {message:?}"));
+                        match message {
+                            ChannelMsg::WindowAdjusted { .. } => continue,
+                            ChannelMsg::Success => {
+                                trace_event("SSH peer accepted the SFTP subsystem");
+                                return Ok(true);
+                            }
+                            ChannelMsg::Failure => {
+                                trace_event("SSH peer rejected the SFTP subsystem");
+                                return Ok(false);
+                            }
+                            other => {
+                                debug_error("unexpected SFTP subsystem acknowledgement", &other);
+                                return Err(BackendError::Disconnected);
+                            }
                         }
                     }
+                })
+                .await
+                .map_err(|_| BackendError::TimedOut)??;
+                if !accepted {
+                    return Err(BackendError::Unsupported);
                 }
-            })
-            .await
-            .map_err(|_| BackendError::TimedOut)??;
-            if !accepted {
-                return Err(BackendError::Unsupported);
+                trace_event("SFTP subsystem acknowledged; initializing SFTP protocol");
+            } else {
+                trace_event("Redox subsystem request sent without optional channel reply; validating with SFTP INIT");
             }
-            trace_event("SFTP subsystem acknowledged; initializing SFTP protocol");
             let sftp = RawSftpSession::new(channel.into_stream());
             sftp.set_timeout(request_timeout.as_secs());
             let version = tokio::time::timeout(request_timeout, sftp.init())
