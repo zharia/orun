@@ -111,6 +111,18 @@ jobs:
           ORUN_SFTP_DEBUG: "1"
         run: cargo test --manifest-path crates/orun-sftp-russh/Cargo.toml --test openssh -- --ignored --nocapture
 
+      - name: Exercise standalone direct-Russh executable against host OpenSSH
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ORUN_RUSSH_PROBE_HOST=127.0.0.1
+          export ORUN_RUSSH_PROBE_PORT=2222
+          export ORUN_RUSSH_PROBE_USERNAME="$ORUN_SFTP_TEST_USERNAME"
+          export ORUN_RUSSH_PROBE_PASSWORD="$ORUN_SFTP_TEST_PASSWORD"
+          export ORUN_RUSSH_PROBE_HOST_KEY="$ORUN_SFTP_TEST_HOST_KEY"
+          cargo run --manifest-path crates/orun-sftp-transport-probe/Cargo.toml
+          ORUN_RUSSH_PROBE_DISABLE_EXT_INFO=1 cargo run --manifest-path crates/orun-sftp-transport-probe/Cargo.toml
+
       - name: Cross-compile adapter for Redox
         run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-redox/Cargo.toml --target x86_64-unknown-redox
 
