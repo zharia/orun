@@ -375,11 +375,17 @@ jobs:
           if [[ -s .orun/evidence/ws10-guest/sftp-daemon.log ]]; then
             python3 engineering/diagnostics/normalise_sftp.py \
               .orun/evidence/ws10-guest/sftp-daemon.log \
-              --output .orun/evidence/diagnostics/sftp-events.jsonl
+              --output .orun/evidence/diagnostics/guest-sftp-events.jsonl
+          fi
+          if [[ -s .orun/evidence/host-integration/openssh-protocol.log ]]; then
+            python3 engineering/diagnostics/normalise_sftp.py \
+              .orun/evidence/host-integration/openssh-protocol.log \
+              --output .orun/evidence/diagnostics/host-sftp-events.jsonl
           fi
           python3 engineering/diagnostics/collect.py \
             --output .orun/evidence/diagnostics \
             --input guest=.orun/evidence/ws10-guest \
+            --input host-integration=.orun/evidence/host-integration \
             --input sshd=/tmp/orun-ws10-sshd.log \
             --input repository-http=/tmp/orun-sftp-repo-http.log
 
