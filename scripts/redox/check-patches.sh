@@ -9,6 +9,10 @@ daemon_recipe="$ORUN_ROOT/patches/redox/0002-orun-sftp-daemon-package.patch"
 grep -Fq 'COOKBOOK_CARGO_PATH=crates/orun-sftp-daemon' "$daemon_recipe" ||
   die "daemon cookbook recipe must point Cargo at the standalone daemon manifest"
 
+kernel_pin_patch="$ORUN_ROOT/patches/redox/0004-pin-kernel-source.patch"
+grep -Fq 'rev = "260f55f076d2fe62c03ec30c1378ca7546336c73"' "$kernel_pin_patch" ||
+  die "kernel recipe must pin the exact source revision recorded in the base image build evidence"
+
 fstools_patch="$ORUN_ROOT/patches/redox/0003-fstools-cargo-workspace-boundary.patch"
 grep -Fq "installer/source/Cargo.toml" "$fstools_patch" ||
   die "Redox host-tools patch must isolate the installer Cargo package"
