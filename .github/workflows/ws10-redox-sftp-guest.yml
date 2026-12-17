@@ -54,9 +54,9 @@ jobs:
             .cache/redox-base.oci.tar
             ~/.cargo/registry
             ~/.cargo/git
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}-
+            redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**') }}-
             redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
 
       - name: Install CI build and guest-test prerequisites
@@ -72,8 +72,8 @@ jobs:
       - name: Validate cached Redox source and build configuration
         shell: bash
         env:
-          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}
-          LEGACY_REDOX_CACHE_FINGERPRINT: ${{ hashFiles('scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-daemon/Cargo.toml', 'crates/orun-sftp-core/Cargo.toml', 'crates/orun-sftp-redox/Cargo.toml', 'crates/orun-sftp-russh/Cargo.toml') }}
+          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**') }}
+          LEGACY_REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**') }}
         run: |
           set -euo pipefail
           if [[ -d .cache/redox/.git ]]; then
@@ -87,23 +87,21 @@ jobs:
           if [[ -d .cache/redox/.git ]]; then
             cached_fingerprint="$(cat .cache/redox/.orun-cache-fingerprint 2>/dev/null || true)"
             if [[ "$cached_fingerprint" != "$REDOX_CACHE_FINGERPRINT" ]]; then
-              # One-time migration for the cache produced by the in-flight
-              # cold build at df5bae8. Its old fingerprint omitted Rust src;
-              # accept it only when every cache input is unchanged since that
-              # exact build commit. Remove this compatibility path after the
-              # source-aware cache has been seeded.
+              # Build-cache compatibility is determined by Redox source and
+              # build configuration, not application Rust sources. Cargo's
+              # own fingerprinting incrementally rebuilds changed SFTP crates;
+              # invalidating the entire Redox build tree here costs over an hour.
               legacy_base="df5bae80571bf4e9fab9f79c15e7dde5384c5593"
               if [[ "$cached_fingerprint" == "$LEGACY_REDOX_CACHE_FINGERPRINT" ]]; then
+                echo "Migrating the verified legacy cache to the Redox-build fingerprint."
+              else
                 git fetch --no-tags origin "$legacy_base"
-                if git diff --quiet "$legacy_base" HEAD -- config/redox.env scripts/redox recipes patches/redox Cargo.lock crates/orun-sftp-*; then
-                  echo "Migrating the verified df5bae8 cache to the source-aware fingerprint."
+                if git diff --quiet "$legacy_base" HEAD -- config/redox.env scripts/redox recipes patches/redox; then
+                  echo "Redox build inputs unchanged; retaining compiled outputs for Cargo incremental rebuild."
                 else
-                  echo "Legacy cache inputs changed; discarding compiled outputs."
+                  echo "Redox build inputs changed; discarding incompatible compiled outputs."
                   rm -rf .cache/redox/build
                 fi
-              else
-                echo "Redox build-input fingerprint changed; retaining pinned source/config but discarding stale compiled outputs."
-                rm -rf .cache/redox/build
               fi
             fi
           fi
@@ -275,7 +273,7 @@ jobs:
         if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
         shell: bash
         env:
-          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}
+          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**') }}
         run: printf '%s\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
 
       - name: Save reusable Redox build cache
@@ -288,7 +286,7 @@ jobs:
             .cache/redox-base.oci.tar
             ~/.cargo/registry
             ~/.cargo/git
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**') }}
 
       - name: Report reusable cache footprint
         if: always()
