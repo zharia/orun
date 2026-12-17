@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import subprocess
@@ -20,7 +21,7 @@ except ImportError as error:
 
 LOGIN = "redox login:"
 WELCOME = "Welcome to Redox OS!"
-PROMPT = ">>>"
+PROMPT = re.compile(r"user[^\\r\\n]*?\\$\\s*(?:\\x1b\\[[0-9;]*m)?")
 PROBE_PATH = "/home/user/.orun-persistence-probe"
 PROBE_VALUE = "ORUN_PERSISTENCE_PROBE_2026"
 
@@ -110,26 +111,26 @@ def run_guest(
             child.expect_exact(LOGIN)
             child.sendline("user")
             child.expect_exact(WELCOME)
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             child.sendline("pwd")
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             child.sendline("ls /")
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             if write_probe:
                 child.sendline(f"echo {PROBE_VALUE} > {PROBE_PATH}")
-                child.expect_exact(PROMPT)
+                child.expect(PROMPT)
                 child.sendline(f"cat {PROBE_PATH}")
                 child.expect_exact(PROBE_VALUE)
-                child.expect_exact(PROMPT)
+                child.expect(PROMPT)
                 child.sendline("sync")
-                child.expect_exact(PROMPT)
+                child.expect(PROMPT)
             else:
                 child.sendline(f"cat {PROBE_PATH}")
                 child.expect_exact(PROBE_VALUE)
-                child.expect_exact(PROMPT)
+                child.expect(PROMPT)
 
             # QEMU's stdio multiplexer accepts Ctrl-A X as its quit sequence.
             child.sendcontrol("a")
