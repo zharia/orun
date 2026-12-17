@@ -81,3 +81,9 @@ Run 45 ([CI run](https://github.com/zharia/orun/actions/runs/50128846155)) advan
 The verifier now normalises each public key to its algorithm and base64 key blob before constructing either TOML profile. The optional authorized_keys comment is discarded because it is not part of the cryptographic key. The shared normaliser rejects malformed public-key inputs, and acceptance unit tests cover both comment removal and malformed input. This also removes a class of runner-hostname-dependent failures rather than hard-coding the hostname seen in run 45.
 
 The next guest run must still prove wrong-key rejection, successful pinned-key authentication, TCP reachability, daemon startup, `/scheme/sftp` registration, and the read/write/append/rename/unlink/directory/symlink contract. Run 45 did **not** reach those assertions; package installation is now evidenced, but live scheme acceptance remains open.
+
+## Run 46 finding: missing verifier import
+
+Run 46 ([CI run](https://github.com/zharia/orun/actions/runs/50130726994)) passed Redox image verification, package build and publication, repository testing, guest package installation, and the host OpenSSH protocol stage. The guest verifier then failed before the wrong-host-key assertion with `NameError: name 'public_key_material' is not defined`. The SSH key normaliser had been added to `engineering/acceptance/ssh.py` and covered by unit tests, but the guest verifier called it without importing it.
+
+The verifier now imports the shared helper and explicitly adds the repository root to `sys.path` based on its own file location. This avoids depending on Python's launch-directory path behaviour when invoked as `python3 tests/redox/verify-sftp-guest.py`. Run 46 therefore proves package installation but does not prove wrong-key rejection, successful pinned-key authentication, or live `/scheme/sftp` filesystem operations. The corrected verifier must be exercised by the next guest run.
