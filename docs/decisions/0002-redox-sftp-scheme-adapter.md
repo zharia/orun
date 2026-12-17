@@ -1,6 +1,6 @@
 # ADR-0002: Native Redox scheme adapter for SFTP
 
-- Status: Accepted for the initial client-only implementation; guest runtime acceptance pending
+- Status: Accepted for the client-only implementation; live guest SSH/SFTP interoperability pending
 - Date: 2026-12-16
 - Workstream: WS-10
 
@@ -12,7 +12,7 @@ The RedoxFS reference implementation at commit `581378a4d6f4e2750478c1d010a65cda
 
 The current upstream Redox kernel source uses the scheme-v2 request/completion ABI. The RedoxFS implementation is a concrete reference for adapting filesystem operations to that ABI.
 
-However, Ọ̀run's pinned Redox source recipe does not yet establish a reproducible kernel revision: `recipes/core/kernel/recipe.toml` fetches the kernel from the GitLab repository without a commit pin. Thus the top-level Redox revision alone cannot prove which kernel/scheme ABI the image build actually uses.
+The base image build evidence records the resolved kernel dependency as `redox_syscall 0.9.4` from kernel commit `260f55f076d2fe62c03ec30c1378ca7546336c73`. The WS-10 Redox patch set now pins `recipes/core/kernel/recipe.toml` to that exact commit, making subsequent source builds reproducible for the kernel component.
 
 ## Decision
 
@@ -29,7 +29,7 @@ However, Ọ̀run's pinned Redox source recipe does not yet establish a reproduc
 
 - RedoxFS reference implementation: [scheme adapter](https://github.com/redox-os/redoxfs/blob/581378a4d6f4e2750478c1d010a65cdaca24cf03/src/mount/redox/scheme.rs) and [registration/lifecycle](https://github.com/redox-os/redoxfs/blob/581378a4d6f4e2750478c1d010a65cdaca24cf03/src/mount/redox/mod.rs).
 - RedoxFS Cargo.lock resolves `redox-scheme 0.12.0`, `redox_syscall 0.9.5`, and `libredox 0.1.25`.
-- The pinned Ọ̀run Redox recipe's kernel source is floating: `recipes/core/kernel/recipe.toml` specifies the GitLab repository but no commit.
+- The base image build evidence (`redox-build-evidence-49675683886`) resolves the kernel dependency to `260f55f076d2fe62c03ec30c1378ca7546336c73` (`redox_syscall 0.9.4`); patch `0004-pin-kernel-source.patch` pins that exact revision in the cookbook recipe.
 - The Redox cookbook's `russh` recipe is WIP, shallow-cloned without a commit pin, and builds both SFTP client and server examples.
 - The inspected russh client example accepts every server host key (`check_server_key` returns true); the example is not a safe trust implementation. Its Tokio networking/runtime compatibility with Redox is unproven, and `russh-sftp` is a dev-dependency in the inspected manifest rather than a normal library dependency.
 
@@ -41,7 +41,7 @@ However, Ọ̀run's pinned Redox source recipe does not yet establish a reproduc
 - The Russh backend uses one authenticated SSH/SFTP session per profile. Private-key authentication, connection pooling and automatic reconnect are not implemented.
 - Remote fsync is reported as unsupported unless the server advertises fsync@openssh.com v1.
 - Canonical remote-root checks are implemented, but SFTP path resolution followed by a separate mutation cannot eliminate server-side symlink/rename races. The remote account should be chrooted to the configured profile root.
-- The exact kernel commit used by the Redox build is still not recorded by the upstream recipe. Target compilation and guest runtime testing are required before claiming stable kernel ABI compatibility.
+- The exact kernel commit used by the verified base image is recorded and pinned by patch `0004-pin-kernel-source.patch`. The scheme provider uses `redox-scheme 0.12.0` and user-space `redox_syscall 0.9.5`; target compilation and live guest runtime testing remain necessary for end-to-end compatibility.
 - SFTP remains optional and does not affect the ordinary Redox boot golden path.
 
 ## Validation status and remaining acceptance gates
@@ -50,10 +50,10 @@ Completed:
 - Implemented and host-tested the native SchemeSync adapter against pinned redox-scheme 0.12.0 / redox_syscall 0.9.5.
 - Implemented the Russh SFTP backend and tested it against a chrooted OpenSSH server, including file/directory operations, root confinement, wrong-host-key rejection and invalid-password rejection.
 - Cross-compiled the adapter, Russh backend and daemon for x86_64-unknown-redox.
+- Recorded and pinned the exact kernel source commit from the base image build evidence.
 - Added a guest image package and a QEMU integration harness.
 
 Outstanding:
-- Pin and record the exact kernel commit used by the Redox image build.
 - Build the SFTP-enabled desktop image and verify the daemon/package is present in the guest.
 - Demonstrate that /scheme/sftp/<profile>/ is registered and that ordinary Redox filesystem operations reach a live remote SFTP server.
 - Verify secret-file permissions and guest networking in the actual Redox guest.
