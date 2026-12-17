@@ -13,3 +13,7 @@ footer{padding:38px 0 48px;color:#8296AA;font-size:12px}.footer-inner{display:fl
 /* Original editorial media */
 .architecture-art{display:block;width:100%;height:auto;border:1px solid var(--line);background:var(--panel)}
 .media-caption{margin:12px 0 0;color:var(--subtle);font:11px ui-monospace,monospace;line-height:1.7;letter-spacing:.02em}
+
+.architecture-figure{margin:38px 0 0;}
+.architecture-figure .architecture-art{max-width:100%;}
+.architecture-figure .media-caption{margin-top:14px;}
