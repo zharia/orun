@@ -114,7 +114,7 @@ jobs:
       - name: Cross-compile adapter for Redox
         run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-redox/Cargo.toml --target x86_64-unknown-redox
 
-      - name: Type-check candidate SSH/SFTP backend for Redox
+      - name: Cross-compile standalone direct-Russh transport probe for Redox
         run: cargo +nightly check --locked -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-transport-probe/Cargo.toml --target x86_64-unknown-redox
 
       - name: Test daemon configuration and secret handling on host
