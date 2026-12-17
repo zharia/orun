@@ -52,6 +52,14 @@ Host Cargo registry and Git checkouts, the Redox build tree and the OCI base ima
 
 Run 44 ([CI run](https://github.com/zharia/orun/actions/runs/50125537226)) established three useful facts: the restored container toolchain is reusable without bootstrap; the package build and signed repository publication succeed; and the host OpenSSH transport contract, including append semantics, passes. Its guest stage failed in the test harness before repository testing, with `NameError: name 'repo_config' is not defined`. The repository URL had already been written to `/etc/pkg.d/50_orun`; Redox `pkg` consumes that file directly, so the stale extra command was removed. This is a harness correction, not a demonstrated Redox package-manager or SFTP-scheme failure. The next guest run must establish repository reachability, package installation, daemon startup, `/scheme/sftp` registration, and the full filesystem contract before WS-10 can be marked complete.
 
+## Run 48/49 finding: Redox channel-success delivery
+
+Runs 48 ([CI run](https://github.com/zharia/orun/actions/runs/50133196974)) and 49 ([CI run](https://github.com/zharia/orun/actions/runs/50134717105)) both passed image verification, package build/publication, guest repository testing, package installation, host-key rejection, TCP reachability, SSH key exchange and password authentication. The verifier import regression is now covered by an executable unrelated-working-directory smoke test, which passed Engineering Acceptance run 28.
+
+The remaining failure was isolated to subsystem startup. The guest trace showed the SFTP subsystem request being queued, but no channel-success message reached the Redox client. Independently, the OpenSSH server log confirmed receipt of the subsystem request and startup of `internal-sftp`. The daemon then timed out before SFTP INIT, and `/scheme/sftp` remained unavailable. This is a Redox/Russh channel-reply delivery problem, not a package, TCP, host-key or password-authentication failure.
+
+The Redox target now sends the subsystem request without requesting the optional SSH channel reply and treats the mandatory SFTP INIT/VERSION exchange as the definitive readiness test. Other targets retain the explicit channel-success acknowledgement path. This is a protocol-compatible target-specific workaround: failure to start SFTP still fails the INIT exchange. The next guest run must validate this change and then exercise the full filesystem contract. WS-10 remains open until that run passes.
+
 ## CI policy
 
 The fast workflow runs formatting, transport-independent tests, Russh unit tests and Python syntax checks. Host OpenSSH protocol tests are an explicit stage, using a real server. The Redox guest workflow remains the final acceptance gate and must retain its guest console, daemon, OpenSSH, package repository and structured result evidence.
