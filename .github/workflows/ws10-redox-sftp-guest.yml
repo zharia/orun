@@ -3,6 +3,7 @@ name: WS-10 Redox guest SFTP integration
 on:
   push:
     branches:
+      - main
       - workstream/ws-10-redox-sftp
     paths:
       - ".github/workflows/ws10-redox-sftp-guest.yml"
@@ -28,7 +29,7 @@ jobs:
       - name: Check out Ọ̀run
         uses: actions/checkout@v4
 
-      - name: Resolve latest successful WS-10 Redox image
+      - name: Resolve latest successful Redox image for this branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
