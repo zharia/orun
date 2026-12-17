@@ -1,5 +1,7 @@
 # WS-10: Redox scheme and SSH/SFTP transport findings
 
+> **Status correction — 2026-12-17:** This file preserves chronological research notes. Sections 2–4 describe the *pre-implementation candidate evaluation* and are historical, not the current implementation status. Russh has since been selected and implemented in `orun-sftp-russh`; the adapter, transport and daemon pass host CI and Redox target checks. The host OpenSSH suite now verifies key exchange, password authentication, SFTP subsystem acknowledgement and filesystem operations, including append semantics. The Redox package source is pinned in `patches/redox/0002-orun-sftp-daemon-package.patch`. The package-install guest workflow is running and remains the end-to-end acceptance gate. See [ADR-0002](../decisions/0002-redox-sftp-scheme-adapter.md), the [SFTP scheme specification](../specifications/storage/REDOX_SFTP_CLIENT_SCHEME.md), and [issue #5](https://github.com/zharia/orun/issues/5) for current decisions and evidence.
+
 Date: 2026-12-16
 
 ## 1. Redox scheme integration
