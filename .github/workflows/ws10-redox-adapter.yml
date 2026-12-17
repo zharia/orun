@@ -120,14 +120,14 @@ jobs:
           export ORUN_RUSSH_PROBE_USERNAME="$ORUN_SFTP_TEST_USERNAME"
           export ORUN_RUSSH_PROBE_PASSWORD="$ORUN_SFTP_TEST_PASSWORD"
           export ORUN_RUSSH_PROBE_HOST_KEY="$ORUN_SFTP_TEST_HOST_KEY"
-          cargo run --manifest-path crates/orun-sftp-transport-probe/Cargo.toml
-          ORUN_RUSSH_PROBE_DISABLE_EXT_INFO=1 cargo run --manifest-path crates/orun-sftp-transport-probe/Cargo.toml
+          cargo run --locked --manifest-path crates/orun-sftp-transport-probe/Cargo.toml
+          ORUN_RUSSH_PROBE_DISABLE_EXT_INFO=1 cargo run --locked --manifest-path crates/orun-sftp-transport-probe/Cargo.toml
 
       - name: Cross-compile adapter for Redox
         run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-redox/Cargo.toml --target x86_64-unknown-redox
 
       - name: Cross-compile standalone direct-Russh transport probe for Redox
-        run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-transport-probe/Cargo.toml --target x86_64-unknown-redox
+        run: cargo +nightly check --locked -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-transport-probe/Cargo.toml --target x86_64-unknown-redox
 
       - name: Test daemon configuration and secret handling on host
         run: cargo test --manifest-path crates/orun-sftp-daemon/Cargo.toml
