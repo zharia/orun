@@ -247,7 +247,7 @@ impl RusshBackend {
             }
             trace_event("SSH password authentication accepted");
 
-            let channel = tokio::time::timeout(connect_timeout, ssh.channel_open_session())
+            let mut channel = tokio::time::timeout(connect_timeout, ssh.channel_open_session())
                 .await
                 .map_err(|_| BackendError::TimedOut)?
                 .map_err(|error| {
