@@ -193,12 +193,7 @@ footer{padding:38px 0 48px;color:#8296AA;font-size:12px}.footer-inner{display:fl
 /* Photography and a broader, disciplined colour vocabulary. */
 .industry-thumb img{filter:saturate(1.14) contrast(1.035)}
 .industry-card{border-top:2px solid var(--industry-accent,#64A6F7)}
-.industry-card:nth-child(6n+1){--industry-accent:#78B7FF}
-.industry-card:nth-child(6n+2){--industry-accent:#64D6C5}
-.industry-card:nth-child(6n+3){--industry-accent:#A5B7F5}
-.industry-card:nth-child(6n+4){--industry-accent:#9ACB83}
-.industry-card:nth-child(6n+5){--industry-accent:#73C8D9}
-.industry-card:nth-child(6n){--industry-accent:#B4A1E8}
+.industry-card{--industry-accent:var(--sky)}
 .industry-card .num{color:var(--industry-accent,var(--sky))}
 .industry-card .card-link{color:var(--industry-accent,var(--sky))}
 .industry-card:hover .card-link{filter:brightness(1.18)}
