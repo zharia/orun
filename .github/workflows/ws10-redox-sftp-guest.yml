@@ -259,6 +259,18 @@ jobs:
           rm -rf "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
           cp -a repo "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
 
+      - name: Export Redox base container image for reusable cache
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .cache
+          if command -v podman >/dev/null 2>&1 && podman image exists redox-base; then
+            podman save --format oci-archive --output .cache/redox-base.oci.tar redox-base || echo "Warning: could not export redox-base OCI cache." >&2
+          else
+            echo "No redox-base image is available to export."
+          fi
+
       - name: Record Redox build fingerprint for resumable cache
         if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
         shell: bash
