@@ -86,7 +86,7 @@ grep -q 'orun-sftp-package-repo-' .github/workflows/ws10-redox-guest-integration
 grep -q 'pkg test' tests/redox/verify-sftp-guest.py
 grep -q 'pkg install orun-sftp-daemon' tests/redox/verify-sftp-guest.py
 grep -q 'pkg install orun-sftp-daemon orun-sftp-transport-probe' tests/redox/verify-sftp-guest.py
-grep -q 'ORUN_RUSSH_PROBE_HOST_KEY\": host_key' tests/redox/verify-sftp-guest.py
+grep -q 'ORUN_RUSSH_PROBE_HOST_KEY": host_key' tests/redox/verify-sftp-guest.py
 grep -q -- '--repo-url' tests/redox/verify-sftp-guest.py
 grep -q 'SHA256SUMS' scripts/redox/update-sftp-image.sh
 if grep -Eq 'prepare\.sh|make .*rp\.orun-sftp-daemon|fuse-overlayfs|slirp4netns' scripts/redox/update-sftp-image.sh; then
