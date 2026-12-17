@@ -235,6 +235,7 @@ jobs:
 
       - name: Save validated Redox build cache
         if: steps.package-build.outcome == 'success' && steps.redox-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: |
