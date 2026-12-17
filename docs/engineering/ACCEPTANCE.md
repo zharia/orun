@@ -163,7 +163,7 @@ The first execution of the focused loop is recorded in WS-10 adapter workflow #1
 
 The probe is configured through `ORUN_RUSSH_PROBE_HOST`, optional `ORUN_RUSSH_PROBE_PORT` (default 2222), `ORUN_RUSSH_PROBE_USERNAME`, `ORUN_RUSSH_PROBE_PASSWORD`, and `ORUN_RUSSH_PROBE_HOST_KEY` (complete OpenSSH public-key line). Its output uses stable `RUSSH_PROBE key=value` markers for serial-log parsing. The adapter workflow now cross-compiles this executable for `x86_64-unknown-redox`, in addition to the production backend.
 
-This is the correct isolated reproducer source, but it is not yet installed or executed inside the guest: the current guest package recipe still publishes only `orun-sftp-daemon`. The next integration step is to ship this executable as a separately installable package or companion binary, then have the guest harness run it against the existing host OpenSSH fixture before starting the production daemon. That preserves the pristine base image and avoids a Redox OS rebuild. Until that guest execution exists, a successful cross-compile is not evidence that Russh works on Redox.
+The probe now has its own Redox cookbook recipe and package, separate from the production daemon and excluded from the default desktop package set. The package-repository guest workflows build and publish it alongside the daemon, install it into the unchanged base image, and execute it against the host OpenSSH fixture before daemon startup. The verifier runs both default EXT_INFO negotiation and an EXT_INFO-disabled variant, and requires the session handle and password authentication to succeed. This path still requires a manually dispatched guest run; a target cross-compile or host probe is not guest acceptance.
 
 ## Run 55 finding: guest transport stalls after KEX callback
 
@@ -174,7 +174,7 @@ The focused Linux Russh matrix and complete host OpenSSH contract pass, so the f
 Run 56 (triggered before the guest workflow was changed to manual-only) has completed package build/publication and is still progressing through cache save at the time of this note; its guest-stage result is not yet available. Do not treat the successful adapter workflow #199 as a transport fix. WS-10 and issue #5 remain open until live guest acceptance passes.
 
 
-Run 56 ([CI run](https://github.com/zharia/orun/actions/runs/50149996487), commit 49bee95838850554c5a845cc9a67ec63aba8ea62) has now failed at the same guest readiness check. Its trace again reaches pinned host-key acceptance and completes the KEX callback, with no subsequent socket poll or session-handle return. This is a second independent guest boot against the same verified base-image lineage; it confirms repeatability rather than a transient first-run fault. The probe implementation is now being changed to call Russh directly, and its Redox target compile is the next CI gate.
+Run 56 ([CI run](https://github.com/zharia/orun/actions/runs/50149996487), commit 49bee95838850554c5a845cc9a67ec63aba8ea62) has now failed at the same guest readiness check. Its trace again reaches pinned host-key acceptance and completes the KEX callback, with no subsequent socket poll or session-handle return. This is a second independent guest boot against the same verified base-image lineage; it confirms repeatability rather than a transient first-run fault. The direct Russh probe now exists and is wired into the guest package workflow. The remaining gates are its Redox target cross-compile, package build/install, and execution in the unmodified guest.
 
 
 ## Probe lockfile regeneration finding
@@ -185,3 +185,6 @@ Adapter workflow #200 (commit `2bfd67172405ec57e0bfc4c2d7c1874ad1d86346`) passed
 ## Direct Russh guest transport isolation
 
 The standalone orun-sftp-transport-probe is now packaged as a separate Redox cookbook package. The guest package-repository workflows build and publish it beside the daemon, and the guest verifier installs both packages into the unchanged base image. Before starting the production daemon, the verifier runs the probe twice against the same chrooted host OpenSSH fixture: once with default EXT_INFO negotiation and once with the EXT_INFO KEX markers disabled. Each run must report a returned connect_stream session handle and accepted password authentication. This distinguishes the direct Russh transport from the scheme adapter and filesystem layer at the actual Redox runtime boundary. The probe is diagnostic only and is not part of the default desktop package set. A successful package build or target compile is not guest acceptance; issue #5 remains open until the full filesystem contract also passes.
+
+
+The direct-probe guest integration is now wired, but no new guest execution has yet been performed after adding the companion package. The next acceptance run must use the manual guest workflow and capture both probe variants before evaluating the production daemon. The prior run 56 failure remains the last live-guest transport evidence.
