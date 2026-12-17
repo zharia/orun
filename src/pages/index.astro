@@ -46,8 +46,10 @@ const repo = 'https://github.com/zharia/orun';
 <section class="band"><div class="wrap"><div class="section-head"><div class="eyebrow">Explore Ọ̀run</div><h2>A proposition with technical, human and commercial consequences.</h2><p class="intro">Understand the problem, examine the architecture, consider the applications and follow the evidence as the project develops.</p></div><div class="link-list"><a class="link-card" href="/orun/why/"><b>Why Ọ̀run exists ↗</b><span>The problem, its history, and the intended social and technical benefits.</span></a><a class="link-card" href="/orun/about/"><b>About the project ↗</b><span>Mission, principles, stewardship and the open engineering approach.</span></a><a class="link-card" href="/orun/technology/"><b>Technology ↗</b><span>Why Redox OS, Rust and QEMU form the initial technical foundation.</span></a><a class="link-card" href="/orun/redox/"><b>Redox and schemes ↗</b><span>How Redox routes resource operations and why that matters.</span></a><a class="link-card" href="/orun/networking/"><b>Network schemes ↗</b><span>Remote SFTP filesystems today; peer-to-peer libp2p networking planned.</span></a><a class="link-card" href="/orun/architecture/"><b>How it is conceived ↗</b><span>Identity, state, hosts, runtimes, seats and security boundaries.</span></a><a class="link-card" href="/orun/applications/"><b>Applications and use-cases ↗</b><span>Financial processing, scientific computing, security operations, robotics, digital twins and game hosting—and the architecture that could support them.</span></a><a class="link-card" href="/orun/project/"><b>Project and name ↗</b><span>Origins, principles, technical foundations and open governance.</span></a><a class="link-card" href="/orun/roadmap/"><b>What exists today ↗</b><span>Demonstrated work, current gaps and the capability sequence.</span></a><a class="link-card" href={repo}><b>Read the source ↗</b><span>Specifications, decisions, implementation and engineering evidence.</span></a></div></div></section>
 
 <script>
-  const accordion = document.querySelector('[data-image-accordion]');
-  if (accordion) {
+  const initialiseIndustryAccordion = () => {
+    const accordion = document.querySelector('[data-image-accordion]');
+    if (!accordion || accordion.dataset.initialised === 'true') return;
+    accordion.dataset.initialised = 'true';
     const items = [...accordion.querySelectorAll('.image-accordion-item')];
     items.forEach((item) => {
       const toggle = item.querySelector('.image-accordion-toggle');
@@ -63,7 +65,9 @@ const repo = 'https://github.com/zharia/orun';
         });
       });
     });
-  }
+  };
+  document.addEventListener('astro:page-load', initialiseIndustryAccordion);
+  initialiseIndustryAccordion();
 </script>
 </main>
 </BaseLayout>
