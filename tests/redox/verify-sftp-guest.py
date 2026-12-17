@@ -229,7 +229,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             }
             for name, value in probe_environment.items():
                 run_command(child, "export " + name + "=" + ion_quote(value))
-            for ext_info_disabled in (False, True):
+            for ext_info_disabled in (True, False):
                 run_command(
                     child,
                     "export ORUN_RUSSH_PROBE_DISABLE_EXT_INFO=" + ("1" if ext_info_disabled else "0"),
