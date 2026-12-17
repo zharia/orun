@@ -234,14 +234,19 @@ impl RusshBackend {
                 BackendError::Disconnected
             })?;
 
-            trace_event("SSH transport established; allowing the Russh session driver to finish initial KEX dispatch");
+            trace_event("SSH transport established; yielding to the Russh session driver after KEX");
             // connect_stream resolves as soon as the KEX completion signal is
             // delivered. Russh sends that signal immediately before it marks
             // the session KEX state idle. Yield once so the spawned session
             // driver can finish that transition and flush its initial packets
             // before the first authentication request is queued.
+            trace_event("yielding once before SSH authentication");
             tokio::task::yield_now().await;
-            trace_event(&format!("Russh session driver ready for authentication; closed={}", ssh.is_closed()));
+            trace_event("session-driver yield completed");
+            // Keep diagnostics side-effect-free here: do not query Handle
+            // state between KEX and authentication. The guest trace previously
+            // stopped at this boundary, so mark the exact transition and
+            // immediately queue the authentication future.
             trace_event("queuing SSH password authentication request");
             let authenticated = tokio::time::timeout(
                 connect_timeout,
