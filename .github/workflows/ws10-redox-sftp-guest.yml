@@ -57,7 +57,6 @@ jobs:
           key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
-            redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
 
       - name: Install CI build and guest-test prerequisites
         shell: bash
