@@ -22,7 +22,19 @@ Normative interface behaviour belongs in docs/specifications/. Significant choic
 
 This is a conceptual model, not an implementation diagram.
 
+## Normative contracts
+
+- [Machine model](../specifications/machine-model.md)
+- [Identity and ownership](../specifications/identity.md)
+- [Lifecycle](../specifications/lifecycle.md)
+- [State and persistence](../specifications/state-and-persistence.md)
+- [Host compatibility](../specifications/host-compatibility.md)
+- [Snapshot and restore](../specifications/snapshot-restore.md)
+- [Migration](../specifications/migration.md)
+- [Initial threat model](../specifications/security/THREAT_MODEL.md)
+
 ## Constraints
+
 - Machine identity is not a host identifier.
 - Runtime instances are replaceable; persistent state has explicit ownership.
 - Host-specific resources and state are declared, not presumed portable.
@@ -32,7 +44,8 @@ This is a conceptual model, not an implementation diagram.
 
 ## First executable proof
 
-The first runtime target is a usable Redox OS instance running under QEMU on x86-64. The operational definition, definition of done and evidence requirements are specified in [the Redox/QEMU golden-path specification](../specifications/runtime/REDOX_QEMU_GOLDEN_PATH.md). This operating-system proof precedes the implementation of Ọ̀run identity, persistence and migration semantics.
+The first runtime target is a usable Redox OS instance running under QEMU on x86-64. The operational definition and evidence requirements are in [the Redox/QEMU golden-path specification](../specifications/runtime/REDOX_QEMU_GOLDEN_PATH.md). This OS proof precedes implementation of Ọ̀run identity, persistence and migration semantics.
 
-## Views to develop
-Lifecycle state machine; threat model and trust boundaries; state taxonomy and snapshot consistency; host compatibility and admission; control-plane/data-plane separation; seat attachment; migration transaction and recovery sequence.
+## Open design decisions
+
+Identity-key construction and custody, principal cardinality, host attestation, fencing/lease implementation, portable device model, encryption-key recovery and live migration remain open. See the Proposed ADRs and relevant specifications.

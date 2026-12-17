@@ -1,17 +1,17 @@
 # Technical specifications
 
-Specifications define required behaviour and externally observable contracts. Where used, MUST, MUST NOT, SHOULD and MAY have their RFC-style meanings.
+Specifications define required behaviour and externally observable contracts. MUST, MUST NOT, SHOULD and MAY have their RFC-style meanings.
 
-| Area | Planned document | Status |
+| Area | Document | Status |
 |---|---|---|
-| Machine model | machine-model.md | Planned |
-| Identity and ownership | identity.md | Planned |
-| Lifecycle | lifecycle.md | Planned |
-| State and persistence | state-and-persistence.md | Planned |
-| Host compatibility | host-compatibility.md | Planned |
-| Snapshot and restore | snapshot-restore.md | Planned |
-| State transfer and migration | migration.md | Planned |
-| Seats and devices | seats-and-devices.md | Planned |
-| Security threat model | security/THREAT_MODEL.md | Planned |
+| Machine model | machine-model.md | Draft for architecture review |
+| Identity and ownership | identity.md | Draft for architecture review |
+| Lifecycle | lifecycle.md | Draft for architecture review |
+| State and persistence | state-and-persistence.md | Draft for architecture review |
+| Host compatibility | host-compatibility.md | Draft for architecture review |
+| Snapshot and restore | snapshot-restore.md | Draft for architecture review |
+| State transfer and migration | migration.md | Draft for architecture review |
+| Security threat model | security/THREAT_MODEL.md | Draft for security review |
+| Redox SFTP client scheme | storage/REDOX_SFTP_CLIENT_SCHEME.md | Implementation-specific; guest acceptance tracked separately |
 
-A planned document is not an approved specification. Each specification must identify status, scope, invariants, interfaces, errors, security implications and conformance tests.
+A draft is a proposed normative contract, not proof of implementation. Each specification identifies scope, terms, invariants, failure modes, security implications and conformance tests. Acceptance requires architecture/security review and a corresponding validation plan.
