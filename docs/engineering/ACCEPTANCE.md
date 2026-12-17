@@ -46,3 +46,14 @@ Failure domains are classified as infrastructure, cache, toolchain, package, SSH
 ## Change selection
 
 The manifest associates checks with changed-path patterns. CI fetches sufficient history to select only the relevant fast checks; if Git cannot establish the base comparison, the runner deliberately falls back to the complete stage. The framework self-tests run for every fast-stage invocation. The complete SFTP guest workflow remains a separate, authoritative acceptance gate. Security-sensitive changes to authentication, host-key verification, path handling or scheme registration must run both host protocol integration and Redox guest acceptance.
+
+
+## Implementation references
+
+- [Acceptance manifest](../../engineering/acceptance/manifest.toml)
+- [Acceptance runner](../../engineering/acceptance/run.py)
+- [Failure classifier](../../engineering/acceptance/classify_failure.py)
+- [Evidence collector](../../engineering/diagnostics/collect.py)
+- [SFTP event schema](../../engineering/diagnostics/sftp-event.schema.json)
+- [OpenSSH acceptance launcher](../../tests/sftp/run-openssh-acceptance.sh)
+- [Redox cache validator](../../engineering/cache/validate-redox.sh)

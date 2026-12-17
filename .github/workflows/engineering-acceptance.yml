@@ -10,6 +10,8 @@ on:
       - "crates/orun-sftp-russh/**"
       - "Cargo.toml"
       - "Cargo.lock"
+      - "docs/**"
+      - "README.md"
       - ".github/workflows/engineering-acceptance.yml"
   pull_request:
     paths:

@@ -56,3 +56,11 @@ always = true
 cwd = "."
 timeout_seconds = 30
 command = ["python3", "-m", "unittest", "discover", "-s", "tests/engineering", "-v"]
+
+[[checks]]
+id = "documentation-links"
+stage = "fast"
+paths = ["docs/**", "README.md"]
+cwd = "."
+timeout_seconds = 30
+command = ["python3", "engineering/acceptance/check_docs.py"]
