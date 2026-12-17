@@ -175,3 +175,8 @@ Run 56 (triggered before the guest workflow was changed to manual-only) has comp
 
 
 Run 56 ([CI run](https://github.com/zharia/orun/actions/runs/50149996487), commit 49bee95838850554c5a845cc9a67ec63aba8ea62) has now failed at the same guest readiness check. Its trace again reaches pinned host-key acceptance and completes the KEX callback, with no subsequent socket poll or session-handle return. This is a second independent guest boot against the same verified base-image lineage; it confirms repeatability rather than a transient first-run fault. The probe implementation is now being changed to call Russh directly, and its Redox target compile is the next CI gate.
+
+
+## Probe lockfile regeneration finding
+
+Adapter workflow #200 (commit `2bfd67172405ec57e0bfc4c2d7c1874ad1d86346`) passed the direct Russh host matrix, complete OpenSSH backend contract, and production Redox adapter cross-compile, but stopped at the standalone probe cross-compile before daemon checks. The failure was deterministic lockfile hygiene, not a Rust API or Redox target incompatibility: the probe manifest gained a direct `russh` dependency while its checked-in `Cargo.lock` had not yet been regenerated, so Cargo refused to update it under `--locked`. The focused host tests still passed. The probe cross-compile now permits Cargo to resolve the changed manifest and the workflow's existing lockfile artifact step captures the resulting lockfile for review and commit. The daemon target check remains locked. This is a build reproducibility correction; it does not change the guest transport diagnosis or WS-10 acceptance status.
