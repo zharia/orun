@@ -35,14 +35,36 @@ const canonical = new URL(`/orun${routePath}`, Astro.site);
 <a class="brand" href="/orun/" aria-label="Ọ̀run home">Ọ̀run<span>.</span></a>
 <a class="nav-home" href="/orun/" aria-current={active === 'home' ? 'page' : undefined}>Overview</a>
 <details class="nav-explore">
-<summary><span>Explore</span><i aria-hidden="true"></i></summary>
-<div class="mega-menu"><div class="mega-intro"><strong>Understand the proposition. Examine the machinery.</strong><p>Start with the question, follow the architecture, then inspect the engineering evidence.</p><a href="/orun/roadmap/">Project status <span aria-hidden="true">↗</span></a></div>
+<summary aria-controls="explore-menu" aria-expanded="false"><span>Explore</span><i aria-hidden="true"></i></summary>
+<div class="mega-menu" id="explore-menu"><div class="mega-intro"><strong>Understand the proposition. Examine the machinery.</strong><p>Start with the question, follow the architecture, then inspect the engineering evidence.</p><a href="/orun/roadmap/">Project status <span aria-hidden="true">↗</span></a></div>
 {groups.map(group => <div class="mega-group"><span class="mega-label">{group.title}</span><p>{group.note}</p>{group.links.map(link => <a class:list={['mega-link', active === link.key && 'is-active']} href={link.href} aria-current={active === link.key ? 'page' : undefined}><strong>{link.label}</strong><small>{link.detail}</small><span class="mega-arrow" aria-hidden="true">↗</span></a>)}</div>)}
 </div></details>
 <a class="nav-history" href="/orun/project/" aria-current={active === 'project' ? 'page' : undefined}>History</a>
 <a class="nav-cta" href="https://github.com/zharia/orun" target="_blank" rel="noreferrer">Source code <span aria-hidden="true">↗</span></a>
-<details class="mobile-nav"><summary aria-label="Open site menu"><span class="menu-word">Menu</span><span class="menu-glyph" aria-hidden="true"><i></i><i></i></span></summary><div class="mobile-nav-panel"><div class="mobile-nav-heading">Explore Ọ̀run</div>{groups.map(group => <div class="mobile-nav-group"><span>{group.title}</span>{group.links.map(link => <a href={link.href} aria-current={active === link.key ? 'page' : undefined}>{link.label}<small>{link.detail}</small></a>)}</div>)}<a class="mobile-source" href="https://github.com/zharia/orun">View source on GitHub ↗</a></div></details>
+<details class="mobile-nav"><summary aria-label="Open site menu" aria-controls="mobile-menu" aria-expanded="false"><span class="menu-word">Menu</span><span class="menu-glyph" aria-hidden="true"><i></i><i></i></span></summary><div class="mobile-nav-panel" id="mobile-menu"><div class="mobile-nav-heading">Explore Ọ̀run</div>{groups.map(group => <div class="mobile-nav-group"><span>{group.title}</span>{group.links.map(link => <a href={link.href} aria-current={active === link.key ? 'page' : undefined}>{link.label}<small>{link.detail}</small></a>)}</div>)}<a class="mobile-source" href="https://github.com/zharia/orun">View source on GitHub ↗</a></div></details>
 </nav></header>
 <slot />
 <footer><div class="wrap footer-inner"><a class="brand" href="/orun/">Ọ̀run<span>.</span></a><div class="footer-note">An open research and engineering project. Capabilities are described as demonstrated, in progress or prospective—not conflated.</div><div class="footer-links"><a href="/orun/media/">Media kit</a><a href="https://github.com/zharia/orun">GitHub</a><a href="https://github.com/zharia/orun/blob/main/docs/PROJECT_SCOPE.md">Scope</a><a href="https://github.com/zharia/orun/blob/main/docs/ROADMAP.md">Technical roadmap</a></div></div></footer>
+<script>
+  const menus = [document.querySelector(".nav-explore"), document.querySelector(".mobile-nav")].filter(Boolean);
+  const syncMenuState = (menu) => {
+    const summary = menu.querySelector(":scope > summary");
+    summary?.setAttribute("aria-expanded", String(menu.open));
+  };
+  menus.forEach((menu) => {
+    menu.addEventListener("toggle", () => syncMenuState(menu));
+    menu.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => { menu.open = false; }));
+  });
+  document.addEventListener("pointerdown", (event) => {
+    menus.forEach((menu) => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const openMenu = menus.find((menu) => menu.open);
+    if (openMenu) {
+      openMenu.open = false;
+      openMenu.querySelector(":scope > summary")?.focus();
+    }
+  });
+</script>
 </body></html>
