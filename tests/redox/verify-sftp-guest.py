@@ -419,6 +419,8 @@ def main() -> int:
     checks = [
         "compatible_package_repository_verified",
         "guest_package_installation",
+        "direct_russh_guest_transport_ext_info_enabled",
+        "direct_russh_guest_transport_ext_info_disabled",
         "wrong_host_key_rejected",
         "password_authentication",
         "sftp_subsystem_and_scheme_registration",
@@ -455,6 +457,8 @@ def main() -> int:
                 f"package_repository={args.repo_url}",
                 "package_repository_test=passed",
                 "guest_package_install=passed",
+                "direct_russh_guest_transport_ext_info_enabled=passed",
+                "direct_russh_guest_transport_ext_info_disabled=passed",
                 "guest_scheme=/scheme/sftp/archive",
                 "ssh_host_key_pinning_acceptance=passed",
                 "ssh_wrong_host_key_rejection=passed",
