@@ -11,6 +11,9 @@ evidence="$ORUN_EVIDENCE_DIR/$stamp"
 mkdir -p "$evidence"
 log="$evidence/build.log"
 image="$REDOX_CHECKOUT/build/$REDOX_ARCH/$REDOX_CONFIG/harddrive.img"
+# Redox runs its build container with build/podman mounted as /root.
+# Keep this home directory inside the persisted Redox build cache.
+mkdir -p "$REDOX_CHECKOUT/build/podman"
 started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 started_epoch="$(date +%s)"
 container_reused=false
