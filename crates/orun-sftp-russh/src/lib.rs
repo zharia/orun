@@ -267,7 +267,13 @@ impl RusshBackend {
                     debug_error("SFTP subsystem request", &error);
                     BackendError::Disconnected
                 })?;
-            trace_event("SFTP subsystem request queued; awaiting SSH channel acknowledgement");
+            trace_event("SFTP subsystem request queued; yielding to the Russh session driver before awaiting acknowledgement");
+            // request_subsystem queues the packet on the session driver's
+            // outbound channel. Waiting on channel.wait() immediately can
+            // park this task before that driver has polled the queue, leaving
+            // the peer unaware of the request. Yield explicitly to flush it.
+            tokio::task::yield_now().await;
+            trace_event("SFTP subsystem request dispatched; awaiting SSH channel acknowledgement");
             let accepted = tokio::time::timeout(connect_timeout, async {
                 loop {
                     let message = channel.wait().await.ok_or(BackendError::Disconnected)?;
