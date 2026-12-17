@@ -60,6 +60,18 @@ The remaining failure was isolated to subsystem startup. The guest trace showed 
 
 The Redox target now sends the subsystem request without requesting the optional SSH channel reply and treats the mandatory SFTP INIT/VERSION exchange as the definitive readiness test. Other targets retain the explicit channel-success acknowledgement path. This is a protocol-compatible target-specific workaround: failure to start SFTP still fails the INIT exchange. The next guest run must validate this change and then exercise the full filesystem contract. WS-10 remains open until that run passes.
 
+## Host-side SFTP scheme tests
+
+The Redox adapter is testable without booting Redox or rebuilding its base system. Its host test suite constructs the real `SftpScheme`, registers an in-memory `RemoteFileSystem`, and invokes the actual `SchemeSync` handlers directly. This exercises scheme path resolution, directory handles, open flags, read/write/append, rename, unlink, truncation, metadata, directory enumeration, sync and handle lifecycle. It deliberately does not call `serve()`, create a Redox scheme socket, or claim to validate Redox kernel registration.
+
+Run the focused suite with the pinned nightly toolchain:
+
+```sh
+cargo +nightly test --manifest-path crates/orun-sftp-redox/Cargo.toml
+```
+
+The WS-10 adapter workflow runs this host suite before cross-compilation. It is triggered on `main` for changes to the SFTP core, scheme adapter, Russh backend, daemon, Redox patches/scripts and its own workflow. Thus ordinary scheme logic changes get rapid host feedback without waiting for the full Redox guest build. Keep the guest workflow for package installation, actual `/scheme/sftp` registration and end-to-end Redox acceptance. Remote symlink confinement remains a Russh-backend responsibility and must be covered by the host OpenSSH integration tests as well as guest acceptance.
+
 ## CI policy
 
 The fast workflow runs formatting, transport-independent tests, Russh unit tests and Python syntax checks. Host OpenSSH protocol tests are an explicit stage, using a real server. The Redox guest workflow remains the final acceptance gate and must retain its guest console, daemon, OpenSSH, package repository and structured result evidence.
