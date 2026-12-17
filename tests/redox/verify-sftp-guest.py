@@ -14,8 +14,18 @@ import subprocess
 import time
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from engineering.acceptance.ssh import public_key_material
+# Resolve from the script's invocation path rather than the process working
+# directory. The workflow invokes this file directly from the repository root.
+REPOSITORY_ROOT = Path(__file__).absolute().parents[2]
+sys.path.insert(0, str(REPOSITORY_ROOT))
+try:
+    from engineering.acceptance.ssh import public_key_material
+except ModuleNotFoundError as error:
+    helper = REPOSITORY_ROOT / "engineering" / "acceptance" / "ssh.py"
+    raise RuntimeError(
+        f"cannot import SSH normaliser: repository_root={REPOSITORY_ROOT}, "
+        f"helper_exists={helper.is_file()}, sys_path={sys.path!r}"
+    ) from error
 
 try:
     import pexpect
