@@ -1,28 +1,59 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1000" fill="none">
-<defs>
- <linearGradient id="wood" x1="180" y1="80" x2="1550" y2="950" gradientUnits="userSpaceOnUse"><stop stop-color="#071B2D"/><stop offset=".42" stop-color="#084386"/><stop offset=".72" stop-color="#06172A"/><stop offset="1" stop-color="#020A13"/></linearGradient>
- <linearGradient id="grain" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#64A6F7" stop-opacity=".26"/><stop offset=".5" stop-color="#0B4587" stop-opacity=".16"/><stop offset="1" stop-color="#020A13" stop-opacity=".05"/></linearGradient>
- <filter id="soft"><feGaussianBlur stdDeviation="18"/></filter>
-</defs>
-<rect width="1800" height="1000" fill="url(#wood)"/>
-<g opacity=".34" filter="url(#soft)" stroke="#64A6F7" stroke-width="46">
- <path d="M-100 720C180 610 180 320 510 350S760 690 1030 590 1350 180 1910 260"/>
- <path d="M-80 850C220 710 280 510 510 520S790 830 1110 710 1460 370 1900 430"/>
- <path d="M-60 520C210 420 300 160 560 220S850 510 1110 410 1470 90 1900 130"/>
-</g>
-<g stroke="url(#grain)" stroke-width="3" opacity=".72">
- <path d="M-60 760C190 660 210 390 470 390S770 710 1020 610 1370 220 1880 300"/>
- <path d="M-60 790C190 690 230 420 480 420S780 740 1030 640 1380 250 1880 330"/>
- <path d="M-60 820C190 720 250 450 500 450S800 770 1050 670 1400 280 1880 360"/>
- <path d="M-80 560C180 470 300 210 550 260S850 550 1110 450 1480 120 1900 180"/>
- <path d="M-80 590C180 500 320 240 570 290S870 580 1130 480 1500 150 1900 210"/>
- <path d="M-80 620C180 530 340 270 590 320S890 610 1150 510 1520 180 1900 240"/>
- <path d="M-80 880C220 780 300 570 550 580S840 860 1110 760 1470 430 1900 480"/>
- <path d="M-80 910C220 810 320 600 570 610S860 890 1130 790 1490 460 1900 510"/>
-</g>
-<g stroke="#020A13" stroke-width="2" opacity=".45">
- <path d="M-40 680C210 580 250 330 490 340S760 640 1020 550 1390 190 1860 250"/>
- <path d="M-50 940C260 820 350 650 580 670S880 920 1150 820 1510 520 1860 560"/>
-</g>
-<rect width="1800" height="1000" fill="#020A13" opacity=".28"/>
+  <defs>
+    <linearGradient id="substrate" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#061321"/>
+      <stop offset=".34" stop-color="#0B3157"/>
+      <stop offset=".68" stop-color="#061A2D"/>
+      <stop offset="1" stop-color="#020A13"/>
+    </linearGradient>
+    <linearGradient id="figure" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#64A6F7" stop-opacity="0"/>
+      <stop offset=".22" stop-color="#64A6F7" stop-opacity=".18"/>
+      <stop offset=".5" stop-color="#0B4587" stop-opacity=".06"/>
+      <stop offset=".78" stop-color="#64A6F7" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#64A6F7" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="curl" x="-5%" y="-8%" width="110%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency=".004 .032" numOctaves="2" seed="23" result="grainNoise"/>
+      <feDisplacementMap in="SourceGraphic" in2="grainNoise" scale="26" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="fine" x="-5%" y="-8%" width="110%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency=".008 .09" numOctaves="2" seed="11" result="fineNoise"/>
+      <feDisplacementMap in="SourceGraphic" in2="fineNoise" scale="9" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="fine-lines" width="1800" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 1.2H1800" stroke="#64A6F7" stroke-opacity=".15" stroke-width=".7"/>
+      <path d="M0 4.8H1800" stroke="#020A13" stroke-opacity=".48" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1800" height="1000" fill="url(#substrate)"/>
+  <g filter="url(#curl)" opacity=".95">
+    <rect x="-40" y="60" width="1880" height="880" fill="url(#figure)"/>
+    <g stroke="#64A6F7" stroke-width="2" opacity=".22">
+      <path d="M-80 180C180 110 300 245 520 190S860 115 1080 185 1440 265 1880 150"/>
+      <path d="M-80 230C180 160 300 295 520 240S860 165 1080 235 1440 315 1880 200"/>
+      <path d="M-80 280C180 210 300 345 520 290S860 215 1080 285 1440 365 1880 250"/>
+      <path d="M-80 430C170 355 340 485 560 430S900 355 1120 425 1480 510 1880 390"/>
+      <path d="M-80 480C170 405 340 535 560 480S900 405 1120 475 1480 560 1880 440"/>
+      <path d="M-80 530C170 455 340 585 560 530S900 455 1120 525 1480 610 1880 490"/>
+      <path d="M-80 700C180 625 330 760 560 700S900 625 1130 695 1490 780 1880 660"/>
+      <path d="M-80 750C180 675 330 810 560 750S900 675 1130 745 1490 830 1880 710"/>
+      <path d="M-80 800C180 725 330 860 560 800S900 725 1130 795 1490 880 1880 760"/>
+    </g>
+  </g>
+  <g filter="url(#fine)" opacity=".82">
+    <rect x="-20" y="0" width="1840" height="1000" fill="url(#fine-lines)"/>
+    <g stroke="#8ABCF4" stroke-width=".8" opacity=".28">
+      <path d="M-50 95C230 72 350 130 600 104S1000 70 1260 104 1580 132 1850 90"/>
+      <path d="M-50 350C230 327 350 385 600 359S1000 325 1260 359 1580 387 1850 345"/>
+      <path d="M-50 610C230 587 350 645 600 619S1000 585 1260 619 1580 647 1850 605"/>
+      <path d="M-50 875C230 852 350 910 600 884S1000 850 1260 884 1580 912 1850 870"/>
+    </g>
+  </g>
+  <g fill="none" stroke="#020A13" stroke-width="2" opacity=".48">
+    <path d="M-60 155C210 95 320 215 540 165S880 95 1100 160 1460 240 1880 125"/>
+    <path d="M-60 405C200 340 360 460 580 405S920 340 1140 400 1500 485 1880 365"/>
+    <path d="M-60 675C210 610 350 730 580 675S920 610 1150 670 1510 755 1880 635"/>
+  </g>
+  <rect width="1800" height="1000" fill="#020A13" opacity=".36"/>
 </svg>
