@@ -152,3 +152,6 @@ cargo test --manifest-path crates/orun-sftp-russh/Cargo.toml --test openssh russ
 ```
 
 The full backend contract is a separate, broader host test. Redox cross-compilation remains in adapter CI, but the six-hour unmodified-guest workflow is now manual-only (`workflow_dispatch`). Run it when a change has passed focused host isolation and needs final guest validation, not for every Russh source edit. This does not weaken the acceptance gate: WS-10 and issue #5 remain open until a manually dispatched guest run passes package installation, daemon startup, scheme registration, all filesystem operations and symlink confinement.
+
+
+The first execution of the focused loop is recorded in WS-10 adapter workflow #199 ([CI run](https://github.com/zharia/orun/actions/runs/50150003190), source commit d5f50b2bcb420fee94a17cd2ffbd79373cd6332f): the four-case direct Russh KEX/runtime/EXT_INFO probe passed, the complete live OpenSSH backend contract passed, and the Redox adapter cross-compilation passed. The remaining Redox transport-probe and daemon target type-check steps were still running when this note was added. These host results establish that the selected variables do not reproduce the guest failure on Linux; they do not establish Redox guest transport acceptance.
