@@ -135,3 +135,25 @@ footer{padding:38px 0 48px;color:#8296AA;font-size:12px}.footer-inner{display:fl
 
 /* Network scheme technical examples */
 .code-panel{margin:20px 0;padding:19px 22px;border:1px solid rgba(100,166,247,.32);border-left:2px solid var(--sky);background:#030D18;color:#EAF3FC;overflow-x:auto;font:13px ui-monospace,'SFMono-Regular',Consolas,monospace;line-height:1.7}.code-panel code{white-space:nowrap}
+
+/* Application narratives: clear challenge-to-capability editorial structure. */
+.usecase-section{scroll-margin-top:100px}
+.usecase-heading{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.78fr);gap:64px;align-items:end;margin-bottom:42px}
+.usecase-heading h2{max-width:690px;margin-bottom:0}
+.usecase-heading .intro{margin:0;font-size:15px}
+.usecase-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;border:1px solid var(--line);background:var(--line)}
+.usecase-panel{padding:clamp(25px,4vw,42px);background:var(--panel)}
+.usecase-label{color:var(--sky);font:10px ui-monospace,monospace;letter-spacing:.14em}
+.usecase-panel h3{max-width:470px;margin:22px 0 20px;font-size:clamp(21px,2.4vw,28px);line-height:1.25}
+.usecase-panel ul{margin:0;padding:0;list-style:none}
+.usecase-panel li{position:relative;padding:13px 0 13px 18px;border-top:1px solid rgba(100,166,247,.13);color:var(--muted);font-size:13px;line-height:1.8}
+.usecase-panel li:before{content:'';position:absolute;left:0;top:22px;width:5px;height:5px;background:var(--sky)}
+.usecase-panel li b{color:#fff;font-weight:600}
+.usecase-response{background:#071725}
+.usecase-outcome{display:grid;grid-template-columns:180px 1fr;gap:28px;padding:24px 28px;border:1px solid var(--line);border-top:0;background:#030D18}
+.usecase-outcome span{color:var(--sky);font:10px ui-monospace,monospace;letter-spacing:.13em}
+.usecase-outcome p{margin:0;color:#D0DCE7;font-size:13px;line-height:1.85}
+.usecase-caveat{display:grid;grid-template-columns:180px 1fr;gap:28px;padding:22px 28px;border-left:2px solid rgba(100,166,247,.55);background:rgba(6,19,33,.62)}
+.usecase-caveat b{color:#DCE8F3;font-size:12px}
+.usecase-caveat p{margin:0;color:var(--muted);font-size:12px;line-height:1.85}
+@media(max-width:760px){.usecase-heading,.usecase-grid{grid-template-columns:1fr}.usecase-heading{gap:18px}.usecase-outcome,.usecase-caveat{grid-template-columns:1fr;gap:10px}.usecase-outcome{padding:22px}.usecase-caveat{padding:20px}}
