@@ -1,6 +1,9 @@
 use std::{
     collections::HashMap,
+    io,
+    pin::Pin,
     sync::Arc,
+    task::{Context, Poll},
     time::Duration,
 };
 
@@ -17,7 +20,11 @@ use russh_sftp::{
     extensions::FSYNC,
     protocol::{FileAttributes, FileType, OpenFlags, SftpHandle, StatusCode},
 };
-use tokio::runtime::{Builder, Runtime};
+use tokio::{
+    io::{AsyncRead, AsyncWrite, ReadBuf},
+    net::TcpStream,
+    runtime::{Builder, Runtime},
+};
 
 const MAX_READ_PACKET: usize = 32 * 1024;
 const MAX_WRITE_PACKET: usize = 32 * 1024;
@@ -69,6 +76,96 @@ impl client::Handler for PinnedHostKey {
     }
 }
 
+
+struct TracedTcpStream {
+    inner: TcpStream,
+    read_calls: usize,
+    write_calls: usize,
+    flush_calls: usize,
+}
+
+impl TracedTcpStream {
+    fn new(inner: TcpStream) -> Self {
+        Self {
+            inner,
+            read_calls: 0,
+            write_calls: 0,
+            flush_calls: 0,
+        }
+    }
+}
+
+impl AsyncRead for TracedTcpStream {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buffer: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let this = self.as_mut().get_mut();
+        let call = this.read_calls;
+        this.read_calls += 1;
+        let before = buffer.filled().len();
+        let result = Pin::new(&mut this.inner).poll_read(cx, buffer);
+        if call < 24 {
+            let detail = match &result {
+                Poll::Ready(Ok(())) => format!("ready bytes={}", buffer.filled().len() - before),
+                Poll::Ready(Err(error)) => format!("error={error}"),
+                Poll::Pending => "pending".to_owned(),
+            };
+            trace_event(&format!("TCP poll_read #{call}: {detail}"));
+        }
+        result
+    }
+}
+
+impl AsyncWrite for TracedTcpStream {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        let this = self.as_mut().get_mut();
+        let call = this.write_calls;
+        this.write_calls += 1;
+        let result = Pin::new(&mut this.inner).poll_write(cx, bytes);
+        if call < 24 {
+            let detail = match &result {
+                Poll::Ready(Ok(written)) => format!("ready bytes={written}"),
+                Poll::Ready(Err(error)) => format!("error={error}"),
+                Poll::Pending => "pending".to_owned(),
+            };
+            trace_event(&format!("TCP poll_write #{call}: offered={} {detail}", bytes.len()));
+        }
+        result
+    }
+
+    fn poll_flush(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<io::Result<()>> {
+        let this = self.as_mut().get_mut();
+        let call = this.flush_calls;
+        this.flush_calls += 1;
+        let result = Pin::new(&mut this.inner).poll_flush(cx);
+        if call < 24 {
+            let detail = match &result {
+                Poll::Ready(Ok(())) => "ready".to_owned(),
+                Poll::Ready(Err(error)) => format!("error={error}"),
+                Poll::Pending => "pending".to_owned(),
+            };
+            trace_event(&format!("TCP poll_flush #{call}: {detail}"));
+        }
+        result
+    }
+
+    fn poll_shutdown(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.as_mut().get_mut().inner).poll_shutdown(cx)
+    }
+}
+
 struct OpenHandle {
     remote: SftpHandle,
     access: AccessMode,
@@ -88,7 +185,7 @@ impl RusshBackend {
     pub fn connect(config: ConnectionConfig) -> Result<Self, BackendError> {
         let expected_key = PublicKey::from_openssh(&config.host_key_openssh)
             .map_err(|_| BackendError::InvalidInput)?;
-        let runtime = Builder::new_multi_thread().worker_threads(1)
+        let runtime = Builder::new_multi_thread().worker_threads(2)
             .enable_all()
             .build()
             .map_err(|_| BackendError::Other)?;
@@ -97,12 +194,22 @@ impl RusshBackend {
         let request_timeout = config.request_timeout;
         trace_event("starting SSH TCP and key-exchange handshake");
         let (ssh, sftp, remote_root, fsync_supported) = runtime.block_on(async move {
-            tokio::spawn(async move {
+            let stream = tokio::time::timeout(
+                connect_timeout,
+                TcpStream::connect((config.host.as_str(), config.port)),
+            )
+            .await
+            .map_err(|_| BackendError::TimedOut)?
+            .map_err(|error| {
+                debug_error("TCP connection", &error);
+                BackendError::Disconnected
+            })?;
+            trace_event("TCP socket connected; starting SSH key exchange");
             let mut ssh = tokio::time::timeout(
                 connect_timeout,
-                client::connect(
+                client::connect_stream(
                     Arc::new(client::Config::default()),
-                    (config.host.clone(), config.port),
+                    TracedTcpStream::new(stream),
                     PinnedHostKey {
                         expected: expected_key,
                     },
@@ -177,9 +284,6 @@ impl RusshBackend {
 
             trace_event("remote root resolved; SFTP backend ready");
             Ok::<_, BackendError>((ssh, sftp, remote_root, fsync_supported))
-            })
-            .await
-            .map_err(|_| BackendError::Other)?
         })?;
 
         Ok(Self {
