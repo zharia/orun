@@ -4,11 +4,11 @@ use std::{
     error::Error,
     fs,
     fs::OpenOptions,
-    io::Write,
+    io::{Read, Write},
     process::ExitCode,
     time::Duration,
 };
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 
 use orun_sftp_core::{ProfileMount, ProfileName, RemoteRoot};
 use orun_sftp_redox::{SftpScheme, serve};
@@ -39,14 +39,21 @@ struct ProfileConfig {
 }
 
 fn read_password_file(path: &str) -> Result<String, Box<dyn Error>> {
-    let metadata = fs::symlink_metadata(path)?;
+    // Open the inode once, refuse symlinks atomically, and inspect/read that
+    // same descriptor. A symlink_metadata()+read(path) sequence is vulnerable
+    // to replacement between the check and the subsequent path-based read.
+    let mut options = OpenOptions::new();
+    options.read(true).custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    let mut file = options.open(path)?;
+    let metadata = file.metadata()?;
     if !metadata.file_type().is_file() {
         return Err(format!("password secret is not a regular file: {path}").into());
     }
-    if metadata.permissions().mode() & 0o177 != 0 {
+    if metadata.permissions().mode() & 0o7777 & !0o600 != 0 {
         return Err(format!("password file must be private to its owner (mode 0600 or stricter): {path}").into());
     }
-    let bytes = fs::read(path)?;
+    let mut bytes = Vec::with_capacity(256);
+    file.take(4097).read_to_end(&mut bytes)?;
     if bytes.is_empty() || bytes.len() > 4096 {
         return Err(format!("password file is empty or exceeds 4096 bytes: {path}").into());
     }
