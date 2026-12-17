@@ -35,10 +35,6 @@ The launcher uses 2 GiB RAM, four virtual CPUs, UEFI, a graphical VGA display an
 
 See [Local Redox QEMU node](docs/specifications/runtime/LOCAL_REDOX_QEMU_NODE.md) for installation, networking, persistence and operational details.
 
-## Optional Redox SFTP client scheme
-
-The WS-10 workstream implements an outbound-only SFTP client exposed through Redox's userspace scheme namespace at `/scheme/sftp/<profile>/<remote-path>`. It does not run an SSH/SFTP server or export local filesystems. The daemon is optional and is not auto-started. See the [SFTP scheme specification](docs/specifications/storage/REDOX_SFTP_CLIENT_SCHEME.md), [implementation decision](docs/decisions/0002-redox-sftp-scheme-adapter.md), and [daemon configuration example](config/orun-sftp.example.toml). Host and Redox target CI have passed; live guest filesystem acceptance remains in progress, so this is not yet described as a fully accepted end-to-end feature.
-
 ## Why the name Ọ̀run?
 
 **Ọ̀run** is a Yoruba word commonly translated as *heaven* or *the spiritual/invisible realm*, with meanings and usage that are richer than a single English gloss. The name is chosen for its resonance with a realm of existence that is not reducible to the immediately visible or physical.

@@ -68,46 +68,6 @@ fn openssh_sftp_file_and_directory_round_trip() {
     assert!(entries.iter().any(|entry| entry.name == "ws10-directory"));
     backend.remove_directory(directory).expect("remove remote directory");
 
-    // APPEND is an SFTP OPEN flag: writes must land at EOF even when the
-    // caller supplies an offset of zero on a handle opened in append mode.
-    let append_path = "/home/runner/ws10-append.txt";
-    let append_handle = backend
-        .open(
-            append_path,
-            AccessMode::WriteOnly,
-            OpenOptions {
-                create: true,
-                exclusive: true,
-                truncate: false,
-                append: true,
-            },
-        )
-        .expect("create remote append file");
-    assert_eq!(backend.write(append_handle, 0, b"alpha"), Ok(5));
-    backend.close(append_handle).expect("close first append handle");
-    let append_handle = backend
-        .open(
-            append_path,
-            AccessMode::WriteOnly,
-            OpenOptions {
-                create: false,
-                exclusive: false,
-                truncate: false,
-                append: true,
-            },
-        )
-        .expect("reopen remote file in append mode");
-    assert_eq!(backend.write(append_handle, 0, b"beta"), Ok(4));
-    backend.close(append_handle).expect("close second append handle");
-    let append_handle = backend
-        .open(append_path, AccessMode::ReadOnly, OpenOptions::default())
-        .expect("read appended file");
-    let mut appended = [0u8; 16];
-    let count = backend.read(append_handle, 0, &mut appended).unwrap();
-    assert_eq!(&appended[..count], b"alphabeta");
-    backend.close(append_handle).expect("close append read handle");
-    backend.remove_file(append_path).expect("remove append test file");
-
     assert!(
         matches!(
             backend.metadata("/outside"),

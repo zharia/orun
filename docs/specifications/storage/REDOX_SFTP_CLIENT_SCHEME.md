@@ -1,111 +1,124 @@
 # Redox SFTP Client Scheme
 
-- Status: Implementation and host/target CI verified; booted guest acceptance in progress
+- Status: Implementation in progress; live guest SSH/SFTP interoperability pending
 - Workstream: WS-10
-- Scope: outbound SFTP client and local Redox userspace scheme only
+- Scope: outbound SFTP client and local Redox scheme only
 
-## 1. Purpose and access model
+## 1. Purpose
 
-Provide Redox applications with file-like access to directories on remote SSH/SFTP servers. A userspace daemon initiates outbound SSH connections and registers a Redox userspace scheme. Applications access remote objects through:
+Provide Redox applications with file-like access to directories on remote SSH/SFTP servers. A userspace daemon initiates outbound SSH connections and implements a Redox userspace scheme. Applications interact with remote objects using ordinary Redox file operations.
+
+This component is a client. It does not accept inbound SSH connections and does not serve any local path, directory, file, or filesystem to another machine.
+
+## 2. Redox scheme and local access model
+
+Redox exposes filesystems through named userspace schemes. The current upstream scheme-provider implementation used by RedoxFS is the `redox-scheme` crate, with a `SchemeSync` or `SchemeAsync` implementation registered into the process namespace. The reference RedoxFS source uses `Socket::create()` and `register_sync_scheme()`; the latter registers a scheme capability into the current namespace. This is not Linux `mount(2)` or FUSE.
+
+The intended scheme name is `sftp`. Applications access it through Redox's scheme path:
 
 ```text
 /scheme/sftp/<profile>/<remote-path>
 ```
 
-This is Redox namespace/scheme registration, not Linux FUSE or a conventional POSIX mount. The daemon accepts no inbound SSH connections, serves no SFTP subsystem, and does not expose local filesystems to remote hosts. The default filesystem scheme is not modified.
+The scheme daemon owns the `sftp` name and dispatches the first path component as a configured profile. A profile identifies one remote endpoint, authentication source, host-key trust policy and remote root. Credentials MUST NOT appear in the path. The remote path is relative to that configured root.
 
-The first path component selects a configured profile. The remainder is relative to that profile's configured absolute remote root. Credentials never appear in the scheme path.
+The current build inputs are recorded: the adapter uses `redox-scheme 0.12.0`, `redox_syscall 0.9.5` and `libredox 0.1.25`; the verified base image build resolved the kernel dependency to `redox_syscall 0.9.4` from kernel commit `260f55f076d2fe62c03ec30c1378ca7546336c73`. Patch `0004-pin-kernel-source.patch` pins that exact kernel commit in the cookbook recipe. The base image evidence bundle is `redox-build-evidence-49675683886`.
 
-## 2. Components and pinned interfaces
+Do not assume a conventional POSIX mountpoint or invent a URI alias such as `sftp:`. A user-visible directory alias is a separate namespace/path-routing feature and is not part of the initial scheme implementation. Do not modify the default filesystem scheme.
 
-The implementation is split into:
-- Redox `SchemeSync` adapter (`orun-sftp-redox`);
-- transport-independent path and filesystem contract (`orun-sftp-core`);
-- Russh SSH/SFTP backend (`orun-sftp-russh`);
-- configuration, credentials and daemon lifecycle (`orun-sftp-daemon`).
+## 3. Component boundary
 
-The adapter uses `redox-scheme 0.12.0` and `redox_syscall 0.9.5`. The SSH backend uses pinned Russh and `russh-sftp 4.0.0` dependencies. The Redox package recipe pins the transport source revision; consult `patches/redox/0002-orun-sftp-daemon-package.patch` for the authoritative source SHA. The kernel source used by the base image is separately pinned by patch `0004-pin-kernel-source.patch`.
+The daemon comprises:
+- Redox scheme adapter: translates kernel-delivered scheme requests into filesystem operations.
+- SFTP filesystem layer: maps remote paths, open handles, directory cursors and metadata.
+- SSH transport/client: encrypted transport, server authentication and SFTP subsystem channel.
+- Configuration/trust provider: endpoint profiles, credentials and known-host keys.
 
-## 3. Filesystem contract
+Keep the scheme adapter independent of the SSH implementation. The provider API is pinned to `redox-scheme 0.12.0`, `redox_syscall 0.9.5` and `libredox 0.1.25`, with the kernel source pinned to the exact revision recorded in the verified base image build. The Russh stack has been selected and cross-compiled for the target; its live SSH handshake and SFTP interoperability remain under guest-level validation.
 
-The initial compatibility target is SFTP v3, subject to server capabilities.
+## 4. Filesystem contract
 
-Required operations include:
-- open/close remote file handles;
-- read/write at explicit offsets while preserving short-read and short-write behaviour;
-- create/open with create, exclusive, truncate and append handling;
-- directory enumeration with per-open iteration state and distinct end-of-directory behaviour;
-- stat/lstat and handle-based file metadata;
-- create/remove files and directories;
-- rename within the configured remote root;
-- truncate and sync only where supported by the protocol/server.
+The initial compatibility target is the SFTP v3 operation model, subject to the selected library and remote-server interoperability tests.
 
-Append requests map to SFTP `SSH_FXF_APPEND`; the host integration suite verifies appending across separate opens, including writes supplied at offset zero. Unsupported operations return deliberate errors rather than silently succeeding.
+Required operations:
+- Open and close remote file handles.
+- Read and write at explicit offsets; preserve short-read and short-write semantics.
+- Create and open existing files with correct create/exclusive/truncate/append handling where supported by Redox flags.
+- Enumerate directories with stable per-open iteration state; return end-of-directory distinctly.
+- Stat/lstat and expose remote metadata using Redox-compatible stat fields.
+- Create and remove files; create and remove directories.
+- Rename within the configured remote root; handle overwrite semantics explicitly.
+- Flush/sync where the protocol and server provide meaningful guarantees.
 
-SFTP does not provide a blanket POSIX filesystem contract. Remote ownership and mode are server-reported metadata. The client does not claim local uid/gid ownership changes, advisory locks, cross-server transactions or universal durable fsync. Remote fsync succeeds only when `fsync@openssh.com` v1 is advertised.
+Unsupported operations MUST return a deliberate, stable error (for example, operation-not-supported), not silently succeed. Map SFTP status codes to the closest Redox errno consistently. Preserve distinctions among missing path, permission denied, already exists, not-a-directory, is-a-directory, invalid path, quota/storage failure, and transport failure.
 
-## 4. Security
+Remote ownership and mode bits are server-reported metadata. The client MUST NOT imply that changing local uid/gid changes remote server ownership. chmod/chown support is capability-dependent and must be explicit.
 
-- Verify server host keys against an explicit pinned OpenSSH public-key line. Unknown/changed keys fail closed; comments are ignored; host certificates are rejected until a CA trust model exists.
-- Use password authentication from a protected runtime secret file. Passwords must never appear in TOML, arguments, environment variables, paths or logs.
-- Open the secret with `O_NOFOLLOW | O_CLOEXEC`; inspect the opened descriptor, require a regular file and owner-only read/write permissions (no group/other/special bits), then read at most 4097 bytes and reject empty or over-4096-byte secrets. This avoids a symlink substitution race between metadata checking and opening.
-- Do not automatically replay non-idempotent operations after ambiguous transport failure.
-- Resolve remote paths with SFTP REALPATH and enforce canonical containment beneath the configured profile root. This client-side check cannot close a remote symlink/rename race between validation and a later operation. The remote account should be chrooted to the profile root as defence in depth.
-- Bound network waits and resource use. The synchronous scheme adapter is sequential; a slow remote operation can delay other scheme requests.
-- Never log secret material. Treat remote names and metadata as untrusted input.
+## 5. Handles, concurrency and consistency
 
-## 5. Lifecycle and configuration
+Each open file and directory receives an opaque scheme handle bound to its remote SFTP handle and connection generation. Reject stale/unknown handles. Closing a handle releases the corresponding remote handle best-effort.
 
-The default configuration path is `/etc/orun/sftp.toml`; an alternate path may be supplied as the first daemon argument. Each profile declares host, port, username, password-file path, pinned host-key line and absolute remote root.
+Do not assume that SFTP provides POSIX local-filesystem consistency, advisory locks, atomic cross-server transactions, or durable fsync semantics. Document the actual guarantees. Rename is atomic only to the extent guaranteed by the server and protocol implementation.
 
-The password file must be a regular non-symlink file owned by the daemon user, with mode 0600 or stricter, nonempty and no larger than 4096 bytes. The daemon checks the opened file descriptor rather than performing a separate path metadata check.
+The first implementation may use one authenticated SSH connection per profile with a bounded number of SFTP channels/requests, if supported by the chosen library. All queues, in-flight requests, open handles and directory buffers must be bounded. Avoid holding the scheme dispatch loop hostage on unbounded network waits; use the pinned Redox event/async facilities or a bounded worker design.
 
-The daemon is optional and is not auto-started by the image. Credentials and a trusted pin must be provisioned before launch. Profiles connect during startup; failure aborts startup rather than registering a partially available scheme.
+## 6. Security
 
-## 6. Transport sequencing
+- Verify server host keys against an explicit known-hosts/trust store. Verification is enabled by default.
+- Do not use insecure trust-on-first-use or a permissive accept-all verifier as a default.
+- Fail closed when the host key is unknown or changed. Any explicit enrollment workflow must be an operator action that displays the key fingerprint and requires confirmation.
+- Support non-interactive authentication suitable for a daemon. Private keys and passwords are supplied at runtime from protected configuration/secret storage, never compiled into binaries or disk images.
+- Never log passwords, private-key material, authentication payloads or secret configuration.
+- Do not put credentials in scheme paths, process arguments, diagnostic output or ordinary environment variables.
+- The initial daemon reads passwords from a regular, non-symlink secret file that is not group/other accessible; it rejects empty or oversized secret files.
+- Constrain every resolved remote path to the profile's configured root. Reject traversal and verify symlink handling so a remote symlink cannot escape the configured root.
+- Bound connection, authentication, operation and idle timeouts; cap packet sizes, directory response sizes, outstanding requests and open handles.
+- Treat remote filenames and metadata as untrusted input. Handle non-UTF-8 names according to Redox's path representation without lossy collisions.
 
-Russh 0.66.1 resolves `client::connect_stream` when its KEX completion signal is sent from inside packet processing, immediately before the session driver marks the KEX state idle and flushes. A multi-thread runtime permits the awakened caller to race the session driver and depends on a cross-thread wake to dispatch the first authentication request; the Redox guest stalled at this point even after a timer hand-off. The synchronous adapter therefore uses a current-thread Tokio runtime. The session driver finishes its current packet-processing poll, transitions KEX to idle and flushes before the caller resumes. Awaiting the SFTP channel acknowledgement yields to that same scheduler, so no timing-based sleeps are required.
+## 7. Failure behaviour
 
-The subsystem request requests a reply. The channel receive loop ignores asynchronous `WindowAdjusted` flow-control messages and waits for `Success` or `Failure`; unexpected messages, premature closure and timeouts are errors. Debug traces record the KEX hand-off, authentication request/reply, subsystem hand-off and channel acknowledgement without logging credentials.
+A dropped connection invalidates or suspends the affected connection generation. Do not silently replay non-idempotent writes or mutations after an ambiguous transport failure. Return a deterministic I/O/connection error to affected operations. Reconnection may establish a new generation for subsequent opens; old handles must not be reused against it.
 
-## 7. Failure and consistency model
+Authentication failure, host-key mismatch, remote permission failure, missing files and transport loss must remain distinguishable in logs/diagnostics without disclosing secrets.
 
-A dropped connection invalidates the affected session/handle generation. The client must not silently replay a non-idempotent mutation after an ambiguous transport failure. Reconnection and private-key authentication are not implemented in this initial release.
+## 8. Configuration and lifecycle
 
-Canonical path checks and SFTP operations are separate remote requests; they are not atomic against concurrent server-side path changes. Rename atomicity and durability are server/protocol dependent. The recommended server configuration is a dedicated account chrooted to the profile root.
+Profiles should declare:
+- profile name;
+- host and port;
+- remote root;
+- username;
+- authentication source reference (currently a private runtime password file, owned by the daemon user and mode 0600 or stricter);
+- known-hosts/trust source (currently an explicitly pinned OpenSSH public-key line);
+- connection and operation timeout policy;
+- concurrency/resource limits.
 
-## 8. Testing and acceptance
+No profile is mounted automatically unless explicitly configured. The daemon must fail startup clearly for malformed configuration and must not weaken host verification to recover.
 
-Host CI covers:
-- adapter API integration;
-- SFTP operations against a chrooted OpenSSH server;
-- host-key and password rejection;
-- remote-root and symlink confinement;
-- append-mode semantics across separate opens;
-- transport negotiation and subsystem acknowledgement.
+The daemon is optional and must not be part of the minimum Redox boot dependency chain. Its absence or failure must not prevent local filesystem operation or boot.
 
-CI also cross-compiles the adapter and type-checks the SSH/SFTP backend and daemon for `x86_64-unknown-redox`.
+## 9. Testing and acceptance
 
-The package-install guest has built and installed the package and has reached TCP connection, SSH key exchange and pinned host-key verification. The latest guest attempt then stalled before password authentication: the OpenSSH server received no user-authentication packet, and the scheme path returned `No such device`. A timer-based hand-off did not change the behaviour. The current corrective change is a current-thread Tokio runtime, which removes the cross-thread wake dependency between the Russh session driver and the synchronous orchestration future. A subsequent booted guest run must prove that it resolves this before the filesystem contract can be accepted.
+1. Unit-test path normalization, root confinement, SFTP status mapping, handle lifecycle and directory iteration.
+2. Protocol-test against a deterministic SFTP test server for open/read/write/create/truncate/stat/readdir/rename/remove and failure cases.
+3. Test host-key acceptance, unknown-key rejection and changed-key rejection.
+4. Test reconnect generation handling and ambiguous write failures.
+5. Cross-compile the daemon and dependencies for the pinned Redox target.
+6. In a Redox guest, start the daemon, access a test server through the local SFTP scheme, and demonstrate read/write/list/stat/rename/remove from ordinary Redox tools or a small client.
+7. Verify no inbound SSH listener is created and no local filesystem is exposed remotely.
+8. Verify the normal Redox build/boot path works with the SFTP component omitted.
 
-The booted guest acceptance remains the release gate. It must verify:
-1. scheme listing exposes the host-created `from-host.txt`;
-2. outside-root symlink access is denied and dangling symlinks report not-found;
-3. guest reads host-created content (`ORUN_FROM_HOST`);
-4. guest writes and reads back content;
-5. append mode preserves both writes;
-6. rename and readback succeed;
-7. unlink, mkdir and rmdir succeed.
+## 10. Explicit non-goals
 
-Also verify that the daemon creates no inbound listener and that ordinary Redox boot remains independent of the optional SFTP package.
+- SFTP server or inbound SSH service.
+- Exporting local Redox filesystems or directories to remote clients.
+- Host-to-guest shared folders.
+- Database-backed storage of remote file contents.
+- New SSH cryptographic primitives or bespoke cryptography.
+- Replacing Redox's local filesystem.
+- Claiming POSIX filesystem semantics where SFTP does not provide them.
 
-## 9. Explicit non-goals
+## 11. Open implementation gates
 
-- SFTP server or inbound SSH service;
-- exporting local Redox filesystems;
-- host/guest shared folders;
-- database-backed remote file contents;
-- bespoke cryptography;
-- replacing the local Redox filesystem;
-- claiming POSIX semantics beyond SFTP/server guarantees;
-- private-key/agent authentication or automatic reconnect in this initial scope.
+- Verify the live Russh post-key-exchange handshake, password authentication, SFTP subsystem and filesystem operations in a booted guest.
+- Record guest-level evidence for ordinary Redox tools performing remote list/read/write/rename/remove and symlink confinement.
