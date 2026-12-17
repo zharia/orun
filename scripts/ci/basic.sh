@@ -48,8 +48,9 @@ grep -q 'workflow_run:' .github/workflows/redox-boot-verification.yml
 grep -q 'workflow_dispatch:' .github/workflows/redox-boot-verification.yml
 grep -q 'actions/download-artifact@v4' .github/workflows/redox-boot-verification.yml
 grep -q 'persistence_across_qemu_restart' scripts/redox/verify-boot.py
-grep -q 'PACKAGE_PATH=crates/orun-sftp-daemon' patches/redox/0002-orun-sftp-daemon-package.patch
-grep -q 'PACKAGE_PATH=crates/orun-sftp-transport-probe' patches/redox/0002-orun-sftp-daemon-package.patch
+grep -Fq 'COOKBOOK_SOURCE="${COOKBOOK_SOURCE}/crates/orun-sftp-daemon"' patches/redox/0002-orun-sftp-daemon-package.patch
+grep -Fq 'COOKBOOK_SOURCE="${COOKBOOK_SOURCE}/crates/orun-sftp-transport-probe"' patches/redox/0002-orun-sftp-daemon-package.patch
+! grep -Fq 'PACKAGE_PATH=' patches/redox/0002-orun-sftp-daemon-package.patch
 grep -q 'RUSSH_PROBE result=PASS' tests/redox/verify-sftp-guest.py
 grep -q '^+cookbook_cargo$' patches/redox/0002-orun-sftp-daemon-package.patch
 
