@@ -9,7 +9,7 @@ use std::{
         mpsc,
         Arc,
     },
-    task::{Context, Poll},
+    task::{Context, Poll, Wake, Waker},
     thread,
     time::Duration,
 };
@@ -55,6 +55,23 @@ struct PollTrace<F> {
     polls: Arc<AtomicUsize>,
     pending: Arc<AtomicUsize>,
     completed: Arc<AtomicBool>,
+    wakes: Arc<AtomicUsize>,
+}
+
+struct CountingWake {
+    inner: Waker,
+    wakes: Arc<AtomicUsize>,
+}
+
+impl Wake for CountingWake {
+    fn wake(self: Arc<Self>) {
+        self.wake_by_ref();
+    }
+
+    fn wake_by_ref(self: &Arc<Self>) {
+        self.wakes.fetch_add(1, Ordering::SeqCst);
+        self.inner.wake_by_ref();
+    }
 }
 
 impl<F: Future> Future for PollTrace<F> {
@@ -64,7 +81,12 @@ impl<F: Future> Future for PollTrace<F> {
         let this = self.get_mut();
         this.active.store(true, Ordering::SeqCst);
         this.polls.fetch_add(1, Ordering::SeqCst);
-        let result = this.inner.as_mut().poll(cx);
+        let traced_waker = Waker::from(Arc::new(CountingWake {
+            inner: cx.waker().clone(),
+            wakes: Arc::clone(&this.wakes),
+        }));
+        let mut traced_context = Context::from_waker(&traced_waker);
+        let result = this.inner.as_mut().poll(&mut traced_context);
         this.active.store(false, Ordering::SeqCst);
         match &result {
             Poll::Pending => {
@@ -81,15 +103,17 @@ fn spawn_poll_watchdog(
     polls: Arc<AtomicUsize>,
     pending: Arc<AtomicUsize>,
     completed: Arc<AtomicBool>,
+    wakes: Arc<AtomicUsize>,
 ) -> (mpsc::Sender<()>, thread::JoinHandle<()>) {
     let (stop_tx, stop_rx) = mpsc::channel();
     let handle = thread::spawn(move || {
         if stop_rx.recv_timeout(Duration::from_secs(6)).is_err() {
             println!(
-                "RUSSH_PROBE watchdog=deadline poll_active={} polls={} pending={} completed={}",
+                "RUSSH_PROBE watchdog=deadline poll_active={} polls={} pending={} wakes={} completed={}",
                 active.load(Ordering::SeqCst),
                 polls.load(Ordering::SeqCst),
                 pending.load(Ordering::SeqCst),
+                wakes.load(Ordering::SeqCst),
                 completed.load(Ordering::SeqCst),
             );
         } else {
@@ -148,11 +172,13 @@ async fn connect_and_authenticate() -> Result<(), Box<dyn std::error::Error>> {
     let polls = Arc::new(AtomicUsize::new(0));
     let pending = Arc::new(AtomicUsize::new(0));
     let completed = Arc::new(AtomicBool::new(false));
+    let wakes = Arc::new(AtomicUsize::new(0));
     let (watchdog_stop, watchdog) = spawn_poll_watchdog(
         Arc::clone(&active),
         Arc::clone(&polls),
         Arc::clone(&pending),
         Arc::clone(&completed),
+        Arc::clone(&wakes),
     );
     let traced_connect = PollTrace {
         inner: Box::pin(client::connect_stream(
@@ -164,6 +190,7 @@ async fn connect_and_authenticate() -> Result<(), Box<dyn std::error::Error>> {
         polls,
         pending,
         completed,
+        wakes,
     };
     let connect_result = tokio::time::timeout(timeout, traced_connect).await;
     let _ = watchdog_stop.send(());
