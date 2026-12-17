@@ -223,7 +223,7 @@ impl RusshBackend {
                 BackendError::Disconnected
             })?;
             trace_event("TCP socket connected; starting SSH key exchange");
-            let mut ssh = tokio::time::timeout(
+            let mut ssh = match tokio::time::timeout(
                 connect_timeout,
                 client::connect_stream(
                     Arc::new(ssh_config),
@@ -234,11 +234,17 @@ impl RusshBackend {
                 ),
             )
             .await
-            .map_err(|_| BackendError::TimedOut)?
-            .map_err(|error| {
-                debug_error("SSH connection", &error);
-                BackendError::Disconnected
-            })?;
+            {
+                Err(_) => {
+                    trace_event("SSH connect_stream timed out before returning a session handle");
+                    return Err(BackendError::TimedOut);
+                }
+                Ok(Err(error)) => {
+                    debug_error("SSH connection", &error);
+                    return Err(BackendError::Disconnected);
+                }
+                Ok(Ok(ssh)) => ssh,
+            };
 
             trace_event("SSH transport established; yielding to the Russh session driver after KEX");
             // connect_stream resolves as soon as the KEX completion signal is
