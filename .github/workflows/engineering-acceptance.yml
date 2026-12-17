@@ -35,12 +35,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
       - name: Run fast acceptance manifest
-        run: python3 engineering/acceptance/run.py --stage fast
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 engineering/acceptance/run.py --stage fast --changed-from "$BASE_SHA"
       - name: Publish acceptance evidence
         if: always()
         uses: actions/upload-artifact@v4

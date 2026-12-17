@@ -43,4 +43,4 @@ Failure domains are classified as infrastructure, cache, toolchain, package, SSH
 
 ## Change selection
 
-Changes should run the narrowest sufficient checks, while scheduled integration runs exercise the complete SFTP guest path. Security-sensitive changes to authentication, host-key verification, path handling or scheme registration must run both host protocol integration and Redox guest acceptance.
+The manifest associates checks with changed-path patterns. CI fetches sufficient history to select only the relevant fast checks; if Git cannot establish the base comparison, the runner deliberately falls back to the complete stage. The framework self-tests run for every fast-stage invocation. The complete SFTP guest workflow remains a separate, authoritative acceptance gate. Security-sensitive changes to authentication, host-key verification, path handling or scheme registration must run both host protocol integration and Redox guest acceptance.

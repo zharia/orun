@@ -3,6 +3,7 @@
 from __future__ import annotations
 import argparse
 import datetime as dt
+import fnmatch
 import json
 import os
 from pathlib import Path
@@ -10,21 +11,53 @@ import subprocess
 import time
 import tomllib
 
+from engineering.acceptance.classify_failure import classify
+
 ROOT = Path(__file__).resolve().parents[2]
+
+def select_checks(checks: list[dict], stage: str, changed_paths: list[str] | None) -> list[dict]:
+    candidates = [item for item in checks if item.get("stage") == stage]
+    if changed_paths is None:
+        return candidates
+    selected = []
+    for item in candidates:
+        patterns = item.get("paths", [])
+        if item.get("always", False) or not patterns or any(
+            fnmatch.fnmatchcase(path, pattern)
+            for path in changed_paths for pattern in patterns
+        ):
+            selected.append(item)
+    return selected
+
+
+def changed_files(base: str) -> list[str] | None:
+    if not base or set(base) == {"0"}:
+        return None
+    result = subprocess.run(["git", "diff", "--name-only", f"{base}...HEAD"],
+        cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    if result.returncode:
+        print(f"warning: unable to compute changed paths; running full stage: {result.stderr.strip()}")
+        return None
+    return [line for line in result.stdout.splitlines() if line]
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--stage", required=True, choices=("fast", "host-integration"))
     parser.add_argument("--manifest", type=Path, default=ROOT / "engineering/acceptance/manifest.toml")
     parser.add_argument("--evidence", type=Path, default=ROOT / ".orun/evidence/acceptance")
+    parser.add_argument("--changed-from", default="")
     args = parser.parse_args()
     manifest = tomllib.loads(args.manifest.resolve().read_text(encoding="utf-8"))
     if manifest.get("version") != 1:
         raise SystemExit("unsupported acceptance manifest version")
     evidence = args.evidence.resolve()
     evidence.mkdir(parents=True, exist_ok=True)
+    changed = changed_files(args.changed_from) if args.changed_from else None
+    selected = select_checks(manifest.get("checks", []), args.stage, changed)
+    print(f"Selected {len(selected)} checks for stage {args.stage}; changed-path filtering {'enabled' if changed is not None else 'disabled'}")
     results = []
-    for check in (item for item in manifest.get("checks", []) if item.get("stage") == args.stage):
+    for check in selected:
         check_id = check["id"]
         missing = [name for name in check.get("required_env", []) if not os.environ.get(name)]
         started = time.monotonic()
@@ -47,6 +80,10 @@ def main() -> int:
                 log_path.write_text(output + "\nCHECK TIMED OUT\n", encoding="utf-8")
                 result = {"id": check_id, "status": "failed", "reason": "timeout"}
         result["duration_seconds"] = round(time.monotonic() - started, 3)
+        if result["status"] == "failed":
+            category, evidence_text = classify(log_path.read_text(encoding="utf-8", errors="replace"))
+            result["failure_category"] = category
+            result["failure_evidence"] = evidence_text
         result["log"] = str(log_path.relative_to(ROOT)) if log_path.is_relative_to(ROOT) else str(log_path)
         results.append(result)
         print(f"[{result['status'].upper()}] {check_id} ({result['duration_seconds']}s)")

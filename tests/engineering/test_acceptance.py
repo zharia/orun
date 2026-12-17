@@ -12,6 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from engineering.acceptance.classify_failure import classify
+from engineering.acceptance.run import select_checks
 from engineering.diagnostics.collect import sanitise
 
 
@@ -36,6 +37,15 @@ class AcceptanceFrameworkTests(unittest.TestCase):
             report = json.loads((Path(directory) / "host-integration-results.json").read_text())
             self.assertEqual(report["summary"]["blocked"], 1)
             self.assertEqual(report["results"][0]["status"], "blocked")
+
+    def test_changed_paths_select_only_relevant_checks_and_always_checks(self) -> None:
+        checks = [
+            {"id": "core", "stage": "fast", "paths": ["crates/orun-sftp-core/**"]},
+            {"id": "transport", "stage": "fast", "paths": ["crates/orun-sftp-russh/**"]},
+            {"id": "framework", "stage": "fast", "always": True},
+        ]
+        selected = select_checks(checks, "fast", ["crates/orun-sftp-core/src/lib.rs"])
+        self.assertEqual([item["id"] for item in selected], ["core", "framework"])
 
     def test_failure_classifier_identifies_authentication(self) -> None:
         category, excerpt = classify("debug: password authentication rejected by server")
