@@ -178,7 +178,7 @@ footer{padding:38px 0 48px;color:#8296AA;font-size:12px}.footer-inner{display:fl
 .hero-with-visual{padding:clamp(76px,9vw,112px) 0 88px}
 .hero-layout{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(280px,.82fr);gap:clamp(36px,6vw,82px);align-items:center}
 .hero-with-visual .hero-inner{max-width:unset}
-.hero-with-visual .hero h1{font-size:clamp(46px,6vw,76px)}
+.hero-with-visual h1{font-size:clamp(46px,6vw,76px)}
 .hero-visual{position:relative;margin:0;min-width:0;aspect-ratio:1.38;border:1px solid rgba(100,166,247,.32);background:#04111F;box-shadow:18px 18px 0 rgba(8,67,134,.12)}
 .hero-visual img{display:block;width:100%;height:100%;object-fit:cover}
 .hero-visual:before,.hero-visual:after{content:'';position:absolute;pointer-events:none}
