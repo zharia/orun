@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import json
 import os
 from pathlib import Path
@@ -18,6 +19,22 @@ from engineering.acceptance.ssh import public_key_material
 
 
 class AcceptanceFrameworkTests(unittest.TestCase):
+    def test_guest_verifier_imports_shared_ssh_normaliser(self) -> None:
+        verifier = ROOT / "tests/redox/verify-sftp-guest.py"
+        tree = ast.parse(verifier.read_text(encoding="utf-8"))
+        imports = {
+            alias.name
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom)
+            and node.module == "engineering.acceptance.ssh"
+            for alias in node.names
+        }
+        self.assertIn("public_key_material", imports)
+        self.assertIn(
+            "sys.path.insert(0, str(Path(__file__).resolve().parents[2]))",
+            verifier.read_text(encoding="utf-8"),
+        )
+
     def test_ssh_public_key_comment_is_not_embedded_as_key_material(self) -> None:
         key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAExample runner@host-with-dashes"
         self.assertEqual(public_key_material(key), "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAExample")
