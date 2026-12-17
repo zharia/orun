@@ -22,6 +22,12 @@ except ImportError as error:
 LOGIN = "redox login:"
 PROMPT = re.compile(r"root.*# ")
 
+def ion_quote(value: str) -> str:
+    """Quote a literal for Ion using double quotes."""
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("`", "\\`")
+    return '"' + escaped + '"'
+
+
 def run_command(child: pexpect.spawn, command: str, timeout: int = 30, answer_yes: bool = False) -> str:
     """Run one Ion command and wait for a sentinel emitted by that same line."""
     marker = "__ORUN_COMMAND_COMPLETE__"
@@ -128,14 +134,14 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
         "request_timeout_secs = 15",
     ]
     config_command = (
-        "printf '%s\n' "
-        + " ".join(shlex.quote(line) for line in config_lines)
+        'printf "%s\\n" '
+        + " ".join(ion_quote(line) for line in config_lines)
         + " > /home/root/sftp.toml"
     )
     wrong_key_lines = [line.replace(host_key, wrong_host_key) for line in config_lines]
     wrong_key_config_command = (
-        "printf '%s\n' "
-        + " ".join(shlex.quote(line) for line in wrong_key_lines)
+        'printf "%s\\n" '
+        + " ".join(ion_quote(line) for line in wrong_key_lines)
         + " > /home/root/sftp-wrong-key.toml"
     )
 
@@ -172,11 +178,10 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             # The standard Redox test image documents root/password access.
             # Use root for package installation rather than relying on sudo,
             # which is not part of the base desktop image.
-            repo_config = (
-                "mkdir -p /etc/pkg.d && printf '%s\n' "
-                + shlex.quote(repo_url)
-                + " > /etc/pkg.d/50_orun"
-            )
+            # Keep repository setup to simple Ion commands. The former
+            # POSIX printf '%s\\n' command trips Ion's single-quote parser.
+            run_command(child, "mkdir -p /etc/pkg.d")
+            run_command(child, f"echo {repo_url} > /etc/pkg.d/50_orun")
             run_command(child, repo_config)
             run_command(child, "pkg test", timeout=90)
             run_command(child, "pkg install orun-sftp-daemon", timeout=180, answer_yes=True)
