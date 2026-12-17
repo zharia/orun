@@ -12,6 +12,8 @@ on:
       - "recipes/**"
       - "patches/redox/**"
       - "crates/orun-sftp-daemon/**"
+      - "crates/orun-sftp-russh/**"
+      - "crates/orun-sftp-core/**"
       - "Cargo.toml"
       - "Cargo.lock"
   workflow_dispatch:
