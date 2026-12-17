@@ -14,12 +14,12 @@ Exit: scope, governance and architecture constraints are reviewable.
 - [ ] Pin/record the upstream container image digest and remaining transitive toolchain/package provenance; the build is not yet fully hermetic.
 - [ ] Optionally validate the Nix development shell and commit its lock file; do not make native Nix Redox builds a prerequisite.
 - [x] Build a Redox x86-64 desktop disk image from the pinned source revision.
-- [ ] Launch Redox under QEMU using documented configuration.
-- [ ] Demonstrate completion of boot into functioning Redox userspace.
-- [ ] Demonstrate usable console/terminal access and execution of ordinary guest commands.
-- [ ] Demonstrate basic guest filesystem operation and write/read.
-- [ ] Demonstrate file persistence across a QEMU restart.
-- [ ] Capture a reproducible boot evidence bundle and failure diagnostics.
+- [x] Launch Redox under QEMU using the documented local configuration (user-reported).
+- [x] Demonstrate functioning Redox userspace and ordinary guest operation (user-reported).
+- [x] Demonstrate guest filesystem write/read and file persistence across a QEMU restart (user-reported).
+- [ ] Capture a reproducible boot evidence bundle with exact host/QEMU configuration and failure diagnostics.
+- [ ] Independently reproduce the complete golden path through the automated QEMU boot-verification workflow.
+- [ ] Validate the procedure from a clean supported host environment.
 - [ ] Document SFTP only as optional auxiliary tooling if supported.
 Exit: a clean supported setup produces a running, operable Redox OS instance under QEMU, including a demonstrated filesystem write/read across restart. A build, image, QEMU process or early boot message alone does not pass. See [the golden-path specification](specifications/runtime/REDOX_QEMU_GOLDEN_PATH.md).
 

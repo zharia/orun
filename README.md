@@ -8,7 +8,7 @@ A computer should be able to inhabit different compatible hosts, preserve its id
 
 Ọ̀run aims to make that proposition practical through a secure, decentralised and migratable virtual-computer platform, initially grounded in [Redox OS](https://www.redox-os.org/).
 
-[Project scope](docs/PROJECT_SCOPE.md) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/architecture/README.md) · [Decisions](docs/decisions/README.md) · [Contributing](CONTRIBUTING.md)
+[Project scope](docs/PROJECT_SCOPE.md) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/architecture/README.md) · [Design identity](docs/design/IDENTITY.md) · [Decisions](docs/decisions/README.md) · [Contributing](CONTRIBUTING.md)
 
 ---
 
@@ -16,7 +16,7 @@ A computer should be able to inhabit different compatible hosts, preserve its id
 
 **Basic description:** Ọ̀run is a platform for creating, running, preserving and moving virtual computers independently of the physical hosts on which they execute.
 
-**Full description:** Ọ̀run treats a computer as an enduring computational identity rather than a particular collection of hardware. It seeks to separate the logical machine—its identity, operating environment, persistent state, services and declared capabilities—from the host that temporarily supplies processor time, memory, storage and devices. A compatible host should be able to take over that machine, subject to explicit compatibility, security and state-transfer constraints.
+**Full description:** Ọ̀run treats a computer as an enduring computational identity rather than a particular collection of hardware. It seeks to separate the logical machine—the identity, operating environment, persistent state, services and declared capabilities—from the host that temporarily supplies processor time, memory, storage and devices. A compatible host should be able to take over that machine, subject to explicit compatibility, security and state-transfer constraints.
 
 The project is not simply another virtual-machine manager, cloud desktop or container runtime. Those technologies are useful implementation references and potential components, but Ọ̀run's central concern is the continuity and autonomy of the computer itself: what makes it the same computer when its physical embodiment changes?
 
@@ -90,6 +90,7 @@ This is an architectural direction, not a declaration that these capabilities ar
 | `docs/ROADMAP.md` | Phased delivery roadmap and exit criteria |
 | `docs/ONTOLOGY.md` | Canonical vocabulary and conceptual relationships |
 | `docs/WORKSTREAMS.md` | Parallel areas of responsibility |
+| `docs/design/IDENTITY.md` | Comprehensive brand, visual language, materials, colour, geometry and interface design specification |
 | `docs/plan/MILESTONES.md` | Milestone definitions and completion gates |
 | `docs/plan/SPRINTS.md` | Sprint cadence, planning and review records |
 | `docs/decisions/` | Architecture decision records |
