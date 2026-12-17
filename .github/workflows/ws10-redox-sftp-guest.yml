@@ -175,20 +175,21 @@ jobs:
           # The cookbook recipe clones Ọ̀run as a separate Git source. Pin it
           # to this workflow's checkout, not the historical revision embedded
           # in the Redox patch; otherwise the guest silently tests stale code.
-          python3 - "$GITHUB_WORKSPACE/.cache/redox/recipes/core/orun-sftp-daemon/recipe.toml" "$GITHUB_SHA" <<'PY'
+          python3 - "$GITHUB_WORKSPACE/.cache/redox/recipes/core/orun-sftp-daemon/recipe.toml" "$GITHUB_WORKSPACE/.cache/redox/recipes/core/orun-sftp-transport-probe/recipe.toml" "$GITHUB_SHA" <<'PY'
           import pathlib, re, sys
-          path = pathlib.Path(sys.argv[1])
-          revision = sys.argv[2]
-          text = path.read_text()
+          revision = sys.argv[3]
           pattern = r'(?ms)(\[source\]\s*.*?^rev\s*=\s*)"[0-9a-f]{40}"'
-          updated, count = re.subn(pattern, lambda m: m.group(1) + '"' + revision + '"', text, count=1)
-          if count != 1:
-              raise SystemExit(f"could not identify one pinned Ọ̀run source revision in {path}")
-          path.write_text(updated)
-          check = re.search(pattern, path.read_text())
-          if not check or f'"{revision}"' not in check.group(0):
-              raise SystemExit("Ọ̀run package source revision did not match workflow checkout")
-          print(f"Pinned orun-sftp-daemon package source to workflow commit {revision}")
+          for raw_path in sys.argv[1:3]:
+              path = pathlib.Path(raw_path)
+              text = path.read_text()
+              updated, count = re.subn(pattern, lambda m: m.group(1) + '"' + revision + '"', text, count=1)
+              if count != 1:
+                  raise SystemExit(f"could not identify one pinned Ọ̀run source revision in {path}")
+              path.write_text(updated)
+              check = re.search(pattern, path.read_text())
+              if not check or f'"{revision}"' not in check.group(0):
+                  raise SystemExit(f"Ọ̀run package source revision did not match workflow checkout: {path}")
+              print(f"Pinned {path.parent.name} package source to workflow commit {revision}")
           PY
           source config/redox.env
           actual="$(git -C .cache/redox rev-parse HEAD)"
