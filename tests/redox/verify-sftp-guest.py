@@ -14,6 +14,8 @@ import subprocess
 import time
 import sys
 
+from engineering.acceptance.ssh import public_key_material
+
 try:
     import pexpect
 except ImportError as error:
