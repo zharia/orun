@@ -1,4 +1,4 @@
-# Client-only SFTP profiles. Passwords are supplied through environment variables.
+# Client-only SFTP profiles. Passwords are read from owner-private files.
 # The daemon registers /scheme/sftp/<profile>/<remote-path> in its Redox namespace.
 # host_key must be the pinned OpenSSH public-key line for this host.
 
