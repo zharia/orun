@@ -281,24 +281,37 @@ impl RusshBackend {
                     BackendError::Disconnected
                 })?;
             trace_event("SFTP subsystem request queued; awaiting SSH channel acknowledgement");
-            let acknowledgement = tokio::time::timeout(connect_timeout, channel.wait())
-                .await
-                .map_err(|_| BackendError::TimedOut)?;
-            let Some(acknowledgement) = acknowledgement else {
-                trace_event("SSH session channel closed before subsystem acknowledgement");
-                return Err(BackendError::Disconnected);
-            };
-            trace_event(&format!("received SSH channel response: {acknowledgement:?}"));
-            match acknowledgement {
-                ChannelMsg::Success => trace_event("SSH peer accepted the SFTP subsystem"),
-                ChannelMsg::Failure => {
-                    trace_event("SSH peer rejected the SFTP subsystem");
-                    return Err(BackendError::Unsupported);
+            let accepted = tokio::time::timeout(connect_timeout, async {
+                loop {
+                    let Some(message) = channel.wait().await else {
+                        trace_event("SSH session channel closed before subsystem acknowledgement");
+                        return Err(BackendError::Disconnected);
+                    };
+                    trace_event(&format!("received SSH channel response: {message:?}"));
+                    match message {
+                        // SSH channel flow-control notifications can arrive
+                        // before the request's definitive success/failure.
+                        // They are not subsystem acknowledgements.
+                        ChannelMsg::WindowAdjusted { .. } => continue,
+                        ChannelMsg::Success => {
+                            trace_event("SSH peer accepted the SFTP subsystem");
+                            return Ok(true);
+                        }
+                        ChannelMsg::Failure => {
+                            trace_event("SSH peer rejected the SFTP subsystem");
+                            return Ok(false);
+                        }
+                        other => {
+                            debug_error("unexpected SFTP subsystem acknowledgement", &other);
+                            return Err(BackendError::Disconnected);
+                        }
+                    }
                 }
-                other => {
-                    debug_error("unexpected SFTP subsystem acknowledgement", &other);
-                    return Err(BackendError::Disconnected);
-                }
+            })
+            .await
+            .map_err(|_| BackendError::TimedOut)??;
+            if !accepted {
+                return Err(BackendError::Unsupported);
             }
             trace_event("SFTP subsystem acknowledged; initializing SFTP protocol");
             let sftp = RawSftpSession::new(channel.into_stream());
