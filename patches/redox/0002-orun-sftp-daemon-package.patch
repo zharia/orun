@@ -33,7 +33,7 @@ diff --git a/recipes/core/orun-sftp-transport-probe/recipe.toml b/recipes/core/o
 new file mode 100644
 --- /dev/null
 +++ b/recipes/core/orun-sftp-transport-probe/recipe.toml
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,15 @@
 +[package]
 +description = "Direct Russh transport diagnostic for Redox OS"
 +
