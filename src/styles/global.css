@@ -69,7 +69,7 @@ footer{padding:38px 0 48px;color:#8296AA;font-size:12px}.footer-inner{display:fl
 
 /* Refined navigation: editorial hierarchy, precise geometry, no pill controls. */
 .site-header{height:82px;display:flex;align-items:center;position:sticky;top:0;z-index:50;border-bottom:1px solid rgba(100,166,247,.16);background:rgba(2,10,19,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
-.site-header .nav{height:100%;display:flex;align-items:center;gap:clamp(22px,3vw,44px)}
+.site-header .nav{height:100%;display:flex;align-items:center;justify-content:flex-start;gap:clamp(22px,3vw,44px)}
 .site-header .brand{font-size:25px;letter-spacing:-.075em;margin-right:clamp(12px,2vw,28px)}
 .nav-home,.nav-history{height:100%;display:flex;align-items:center;position:relative;color:#AFC0D0;font-size:12px;font-weight:550;letter-spacing:.015em;white-space:nowrap}
 .nav-home:after,.nav-history:after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--sky);transform:scaleX(0);transform-origin:left;transition:transform .2s}
