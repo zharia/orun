@@ -14,9 +14,18 @@ sys.path.insert(0, str(ROOT))
 from engineering.acceptance.classify_failure import classify
 from engineering.acceptance.run import select_checks
 from engineering.diagnostics.collect import sanitise
+from engineering.acceptance.ssh import public_key_material
 
 
 class AcceptanceFrameworkTests(unittest.TestCase):
+    def test_ssh_public_key_comment_is_not_embedded_as_key_material(self) -> None:
+        key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAExample runner@host-with-dashes"
+        self.assertEqual(public_key_material(key), "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAExample")
+
+    def test_ssh_public_key_requires_algorithm_and_blob(self) -> None:
+        with self.assertRaises(ValueError):
+            public_key_material("runner@host")
+
     def test_manifest_has_unique_checks_and_known_stages(self) -> None:
         manifest = tomllib.loads((ROOT / "engineering/acceptance/manifest.toml").read_text())
         checks = manifest["checks"]
