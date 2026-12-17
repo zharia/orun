@@ -8,7 +8,7 @@ A computer should be able to inhabit different compatible hosts, preserve its id
 
 Ọ̀run aims to make that proposition practical through a secure, decentralised and migratable virtual-computer platform, initially grounded in [Redox OS](https://www.redox-os.org/).
 
-[Project scope](docs/PROJECT_SCOPE.md) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/architecture/README.md) · [Design identity](docs/design/IDENTITY.md) · [Decisions](docs/decisions/README.md) · [Contributing](CONTRIBUTING.md)
+[Project scope](docs/PROJECT_SCOPE.md) · [Roadmap](docs/ROADMAP.md) · [Architecture](docs/architecture/README.md) · [Design identity](docs/design/IDENTITY.md) · [Website visual implementation](docs/design/WEBSITE.md) · [Decisions](docs/decisions/README.md) · [Contributing](CONTRIBUTING.md)
 
 ---
 
