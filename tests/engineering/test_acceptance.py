@@ -1,0 +1,54 @@
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from engineering.acceptance.classify_failure import classify
+from engineering.diagnostics.collect import sanitise
+
+
+class AcceptanceFrameworkTests(unittest.TestCase):
+    def test_manifest_has_unique_checks_and_known_stages(self) -> None:
+        manifest = tomllib.loads((ROOT / "engineering/acceptance/manifest.toml").read_text())
+        checks = manifest["checks"]
+        identifiers = [check["id"] for check in checks]
+        self.assertEqual(len(identifiers), len(set(identifiers)))
+        self.assertTrue(all(check["stage"] in {"fast", "host-integration"} for check in checks))
+        self.assertTrue(all(check["command"] for check in checks))
+
+    def test_host_stage_is_blocked_when_server_context_is_absent(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            env = {"PATH": os.environ.get("PATH", ""), "PYTHONPATH": str(ROOT)}
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "engineering/acceptance/run.py"),
+                 "--stage", "host-integration", "--evidence", directory],
+                cwd=ROOT, env=env, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            report = json.loads((Path(directory) / "host-integration-results.json").read_text())
+            self.assertEqual(report["summary"]["blocked"], 1)
+            self.assertEqual(report["results"][0]["status"], "blocked")
+
+    def test_failure_classifier_identifies_authentication(self) -> None:
+        category, excerpt = classify("debug: password authentication rejected by server")
+        self.assertEqual(category, "ssh-authentication")
+        self.assertIn("password authentication", excerpt)
+
+    def test_diagnostics_redact_credentials_and_private_keys(self) -> None:
+        source = "password=hunter2\n-----BEGIN OPENSSH PRIVATE KEY-----\nsecret-bytes\n-----END OPENSSH PRIVATE KEY-----"
+        result = sanitise(source)
+        self.assertNotIn("hunter2", result)
+        self.assertNotIn("secret-bytes", result)
+        self.assertIn("[REDACTED]", result)
+
+
+if __name__ == "__main__":
+    unittest.main()

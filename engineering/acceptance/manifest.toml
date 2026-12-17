@@ -26,7 +26,7 @@ id = "python-syntax"
 stage = "fast"
 cwd = "."
 timeout_seconds = 30
-command = ["python3", "-m", "compileall", "-q", "tests/redox", "engineering"]
+command = ["python3", "-m", "compileall", "-q", "tests/redox", "tests/engineering", "engineering"]
 
 [[checks]]
 id = "openssh-protocol"
@@ -35,3 +35,10 @@ cwd = "."
 timeout_seconds = 180
 required_env = ["ORUN_SFTP_TEST_HOST", "ORUN_SFTP_TEST_PORT", "ORUN_SFTP_TEST_USERNAME", "ORUN_SFTP_TEST_PASSWORD", "ORUN_SFTP_TEST_HOST_KEY", "ORUN_SFTP_TEST_WRONG_HOST_KEY"]
 command = ["bash", "tests/sftp/run-openssh-acceptance.sh"]
+
+[[checks]]
+id = "acceptance-framework-tests"
+stage = "fast"
+cwd = "."
+timeout_seconds = 30
+command = ["python3", "-m", "unittest", "discover", "-s", "tests/engineering", "-v"]
