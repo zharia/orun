@@ -1,4 +1,4 @@
-use std::{env, process::ExitCode, sync::Arc, time::Duration};
+use std::{borrow::Cow, env, process::ExitCode, sync::Arc, time::Duration};
 
 use russh::{
     client::{self, Handler},
@@ -53,12 +53,24 @@ async fn connect_and_authenticate() -> Result<(), Box<dyn std::error::Error>> {
     let stream = tokio::time::timeout(timeout, TcpStream::connect((host.as_str(), port))).await??;
     println!("RUSSH_PROBE tcp_connect=completed");
 
-    let config = Arc::new(client::Config::default());
+    let mut config = client::Config::default();
+    let disable_ext_info = env::var("ORUN_RUSSH_PROBE_DISABLE_EXT_INFO")
+        .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    if disable_ext_info {
+        let mut kex = config.preferred.kex.to_vec();
+        kex.retain(|algorithm| {
+            *algorithm != russh::kex::EXTENSION_SUPPORT_AS_CLIENT
+                && *algorithm != russh::kex::EXTENSION_SUPPORT_AS_SERVER
+        });
+        config.preferred.kex = Cow::Owned(kex);
+    }
+    println!("RUSSH_PROBE ext_info={}", if disable_ext_info { "disabled" } else { "enabled" });
     println!("RUSSH_PROBE connect_stream=starting");
     let mut session = match tokio::time::timeout(
         timeout,
         client::connect_stream(
-            config,
+            Arc::new(config),
             stream,
             ProbeHandler { expected_host_key },
         ),
