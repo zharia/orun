@@ -13,15 +13,7 @@ It is excluded from the root stable Cargo workspace because the pinned `redox-sc
 
 `SftpScheme` receives one `RemoteFileSystem` backend per profile. The future SSH/SFTP transport constructs those backends after loading credentials and strict host-key policy, then calls `serve(scheme)`. `serve` creates a Redox scheme socket, registers the name `sftp` in the current namespace, and services requests until the socket closes.
 
-Conceptually:
-
-```rust
-let mut scheme = SftpScheme::new();
-scheme.add_profile(profile_mount, configured_sftp_backend)?;
-orun_sftp_redox::serve(scheme)?;
-```
-
-This is an integration sketch, not a runnable binary: production backend construction, configuration loading, credentials and the SSH/SFTP transport have not yet been implemented.
+The production daemon in `crates/orun-sftp-daemon` loads protected runtime credentials and pinned host keys, constructs one Russh backend per profile, registers the resulting scheme, and serves requests. The snippet above remains a minimal API illustration rather than the daemon entry point.
 
 ## Deliberate limitations
 
@@ -30,7 +22,7 @@ This is an integration sketch, not a runnable binary: production backend constru
 - `fstat` and file `fsize` use handle-based metadata (SFTP FSTAT semantics), so an open file remains stat-able after rename; directory metadata remains path-based.
 - `fsync` delegates to the backend and never reports success by default.
 - Unsupported ownership, permission, mapping, and descriptor-passing operations are not emulated.
-- The adapter has been cross-compiled for `x86_64-unknown-redox` in CI, but has not yet been booted or exercised inside a Redox guest.
+- The adapter has been cross-compiled for `x86_64-unknown-redox` in CI and exercised in a booted guest package-installation harness. Live SFTP filesystem access remains unaccepted until the SSH handshake completes and the guest operations pass.
 
 ## Validation
 
