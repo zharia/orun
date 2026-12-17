@@ -44,9 +44,20 @@ grep -q 'persistence_across_qemu_restart' scripts/redox/verify-boot.py
 grep -q 'COOKBOOK_CARGO_PATH=crates/orun-sftp-daemon' patches/redox/0002-orun-sftp-daemon-package.patch
 grep -q '^+cookbook_cargo$' patches/redox/0002-orun-sftp-daemon-package.patch
 
+# The expensive image build is manual; keep its entrypoint and artifacts coupled.
+grep -q 'workflow_dispatch:' .github/workflows/build-redox.yml
+grep -q 'bash scripts/redox/build.sh' .github/workflows/build-redox.yml
+grep -q 'Source revision' .github/workflows/build-redox.yml
+grep -q 'actions/cache/restore@v4' .github/workflows/build-redox.yml
+grep -q 'actions/cache/save@v4' .github/workflows/build-redox.yml
+grep -q 'redox-base.oci.tar' .github/workflows/build-redox.yml
+grep -q 'restore-keys:' .github/workflows/build-redox.yml
+grep -q 'patches/redox/\*.patch' .github/workflows/build-redox.yml
+grep -q 'upload-artifact@v4' .github/workflows/build-redox.yml
+grep -q 'redox-x86_64-desktop-' .github/workflows/build-redox.yml
+
 # SFTP is delivered as a signed Redox package repository; guest installation
 # must not mutate the base disk image from the host.
-grep -q 'workflow_dispatch:' .github/workflows/build-redox.yml
 grep -q 'make "r.orun-sftp-daemon,--with-package-deps"' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'make container_touch' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'orun-sftp-package-repo-' .github/workflows/ws10-redox-guest-integration.yml
@@ -78,4 +89,4 @@ fi
 
 bash scripts/ci/integration.sh --ci
 
-printf 'Basic script, source-pin and non-destructive automation checks passed.\\n'
+printf 'Basic script, source-pin and non-destructive automation checks passed.\n'
