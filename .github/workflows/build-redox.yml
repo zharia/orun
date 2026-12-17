@@ -38,8 +38,22 @@ jobs:
             ~/.cargo/git
           key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}-
             redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
-            redox-build-${{ runner.os }}-
+
+      - name: Validate cached Redox build inputs
+        shell: bash
+        env:
+          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}
+        run: |
+          set -euo pipefail
+          if [[ -d .cache/redox/.git ]]; then
+            cached_fingerprint="$(cat .cache/redox/.orun-cache-fingerprint 2>/dev/null || true)"
+            if [[ "$cached_fingerprint" != "$REDOX_CACHE_FINGERPRINT" ]]; then
+              echo "Redox build inputs changed; retaining pinned source and OCI image but discarding stale compiled outputs."
+              rm -rf .cache/redox/build
+            fi
+          fi
 
       - name: Install Redox host build prerequisites
         shell: bash
@@ -90,6 +104,13 @@ jobs:
           set -euo pipefail
           bash scripts/redox/verify-boot.sh
 
+      - name: Record Redox build fingerprint for resumable cache
+        if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
+        shell: bash
+        env:
+          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}
+        run: printf '%s\\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
+
       - name: Export Redox base container image for future runs
         if: always()
         shell: bash
@@ -135,7 +156,7 @@ jobs:
             .cache/redox-base.oci.tar
             ~/.cargo/registry
             ~/.cargo/git
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env', 'scripts/redox/common.sh', 'scripts/redox/prepare.sh', 'scripts/redox/build.sh', 'scripts/redox/check-patches.sh', 'patches/redox/*.patch', '.github/workflows/build-redox.yml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload build evidence
         if: always()
