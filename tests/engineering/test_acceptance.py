@@ -61,7 +61,7 @@ class AcceptanceFrameworkTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             log = Path(directory) / "daemon.log"
             output = Path(directory) / "events.jsonl"
-            log.write_text("orun-sftp-event: " + json.dumps(event) + "\\n", encoding="utf-8")
+            log.write_text("orun-sftp-event: " + json.dumps(event) + "\n", encoding="utf-8")
             result = subprocess.run(
                 [sys.executable, str(ROOT / "engineering/diagnostics/normalise_sftp.py"),
                  str(log), "--output", str(output)],

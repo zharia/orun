@@ -47,7 +47,9 @@ fn openssh_sftp_file_and_directory_round_trip() {
     assert_eq!(backend.read(handle, 5, &mut contents), Ok(0));
     assert_eq!(backend.metadata_handle(handle).unwrap().size, 5);
 
-    backend.set_len(handle, 3).expect("truncate through FSETSTAT");
+    backend
+        .set_len(handle, 3)
+        .expect("truncate through FSETSTAT");
     assert_eq!(backend.metadata_handle(handle).unwrap().size, 3);
     match backend.sync(handle) {
         Ok(()) | Err(BackendError::Unsupported) => {}
@@ -100,8 +102,12 @@ fn openssh_sftp_file_and_directory_round_trip() {
     let mut appended = [0u8; 16];
     let count = backend.read(reader, 0, &mut appended).unwrap();
     assert_eq!(&appended[..count], b"alphabeta");
-    backend.close(reader).expect("close append verification handle");
-    backend.remove_file(append_path).expect("remove append test file");
+    backend
+        .close(reader)
+        .expect("close append verification handle");
+    backend
+        .remove_file(append_path)
+        .expect("remove append test file");
 
     let directory = "/home/runner/ws10-directory";
     backend
