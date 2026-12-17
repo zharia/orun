@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680" role="img" aria-labelledby="title desc">
+<title id="title">Ọ̀run conceptual architecture</title>
+<desc id="desc">Machine identity, authoritative state and interaction seats are distinct from replaceable runtime instances and physical hosts.</desc>
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#071B2D"/><stop offset="1" stop-color="#020A13"/></linearGradient>
+ <style>
+ .label{font:600 22px Arial,Helvetica,sans-serif;fill:#fff}.sub{font:16px Arial,Helvetica,sans-serif;fill:#A8B8C8}.cap{font:12px monospace;letter-spacing:2px;fill:#64A6F7}.box{fill:#061321;stroke:#0B4587;stroke-width:2}.box2{fill:#071B2D;stroke:#64A6F7;stroke-opacity:.7;stroke-width:1.5}.line{stroke:#64A6F7;stroke-width:2;fill:none}.muted{stroke:#64A6F7;stroke-opacity:.35;stroke-width:1.5;fill:none}
+ </style>
+</defs>
+<rect width="1200" height="680" fill="url(#bg)"/>
+<text x="72" y="64" class="cap">THE Ọ̀RUN MODEL / CONCEPTUAL, NOT IMPLEMENTED ARCHITECTURE</text>
+<rect x="72" y="112" width="1056" height="190" class="box"/>
+<text x="100" y="152" class="cap">THE ENDURING MACHINE</text>
+<rect x="100" y="180" width="300" height="88" class="box2"/>
+<text x="126" y="218" class="label">Machine identity</text><text x="126" y="246" class="sub">Recognition · ownership · lifecycle</text>
+<rect x="450" y="180" width="330" height="88" class="box2"/>
+<text x="476" y="218" class="label">Authoritative state</text><text x="476" y="246" class="sub">Persistent · volatile · derived · bound</text>
+<rect x="830" y="180" width="270" height="88" class="box2"/>
+<text x="856" y="218" class="label">Interaction seats</text><text x="856" y="246" class="sub">Terminal · graphical · attachable</text>
+<path d="M250 302V368M615 302V368M965 302V368" class="muted"/>
+<path d="M250 368H965" class="muted"/>
+<path d="M615 368V405" class="line"/>
+<path d="M607 395L615 405L623 395" class="line"/>
+<text x="72" y="446" class="cap">REPLACEABLE EXECUTION / COMPATIBLE HOST REQUIRED</text>
+<rect x="72" y="478" width="320" height="128" class="box"/>
+<text x="100" y="520" class="label">Runtime instance A</text><text x="100" y="550" class="sub">One execution · one host</text><text x="100" y="580" class="sub">QEMU · x86-64 (initial target)</text>
+<rect x="440" y="478" width="320" height="128" class="box"/>
+<text x="468" y="520" class="label">Runtime instance B</text><text x="468" y="550" class="sub">A later compatible execution</text><text x="468" y="580" class="sub">Transfer is a future capability</text>
+<rect x="808" y="478" width="320" height="128" class="box"/>
+<text x="836" y="520" class="label">Host resources</text><text x="836" y="550" class="sub">CPU · memory · storage · devices</text><text x="836" y="580" class="sub">Admission and trust policy</text>
+<path d="M392 542H440M760 542H808" class="muted"/>
+</svg>
