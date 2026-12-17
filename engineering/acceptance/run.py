@@ -8,13 +8,15 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import time
 import tomllib
 
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
 from engineering.acceptance.classify_failure import classify
 from engineering.diagnostics.collect import sanitise
-
-ROOT = Path(__file__).resolve().parents[2]
 
 def select_checks(checks: list[dict], stage: str, changed_paths: list[str] | None) -> list[dict]:
     candidates = [item for item in checks if item.get("stage") == stage]
