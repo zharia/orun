@@ -25,6 +25,14 @@ timeout_seconds = 120
 command = ["cargo", "fmt", "--manifest-path", "crates/orun-sftp-russh/Cargo.toml", "--", "--check"]
 
 [[checks]]
+id = "sftp-russh-openssh-test-build"
+stage = "fast"
+paths = ["crates/orun-sftp-russh/**"]
+cwd = "."
+timeout_seconds = 300
+command = ["cargo", "test", "--manifest-path", "crates/orun-sftp-russh/Cargo.toml", "--test", "openssh", "--no-run"]
+
+[[checks]]
 id = "sftp-russh-tests"
 stage = "fast"
 paths = ["crates/orun-sftp-russh/**"]
