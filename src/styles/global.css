@@ -121,9 +121,9 @@ footer{padding:38px 0 48px;color:#8296AA;font-size:12px}.footer-inner{display:fl
  .menu-glyph i{display:block;height:1px;background:var(--sky);transition:transform .18s}
  .mobile-nav[open] .menu-glyph i:first-child{transform:translateY(3px) rotate(45deg)}
  .mobile-nav[open] .menu-glyph i:last-child{transform:translateY(-3px) rotate(-45deg)}
- .mobile-nav-panel{position:fixed;display:none;top:70px;right:-18px;width:min(100vw,480px);max-height:calc(100dvh - 70px);overflow:auto;padding:27px 24px 32px;background:#061321;border:1px solid rgba(100,166,247,.24);border-top:2px solid var(--sky);.mobile-nav[open]>.mobile-nav-panel{display:block}
+ .mobile-nav-panel{position:fixed;display:none;top:70px;right:0;width:min(100vw,480px);max-height:calc(100dvh - 70px);overflow:auto;padding:27px 24px 32px;background:#061321;border:1px solid rgba(100,166,247,.24);border-top:2px solid var(--sky);box-shadow:0 24px 55px rgba(0,0,0,.45)}
+ .mobile-nav[open]>.mobile-nav-panel{display:block}
  .site-header:has(.mobile-nav[open])::after{content:'';position:fixed;inset:70px 0 0;z-index:0;pointer-events:none;background:rgba(1,7,14,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
- box-shadow:0 24px 55px rgba(0,0,0,.45)}
  .mobile-nav-heading{padding-bottom:20px;border-bottom:1px solid var(--line);font-size:22px;letter-spacing:-.04em}
  .mobile-nav-group{padding:20px 0 5px;border-bottom:1px solid rgba(100,166,247,.14)}
  .mobile-nav-group>span{display:block;margin-bottom:10px;color:var(--sky);font:10px ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase}
