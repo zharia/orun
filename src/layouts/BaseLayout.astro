@@ -1,12 +1,15 @@
 ---
 import '../styles/global.css';
-interface Props { title?: string; description?: string; }
-const { title = 'Ọ̀run — The computer is no longer a place.', description = 'An open project exploring the computer as an enduring computational entity, independent of any one physical host.' } = Astro.props;
+interface Props { title?: string; description?: string; active?: string; }
+const { title = 'Ọ̀run — The computer is no longer a place.', description = 'An open project exploring the computer as an enduring computational entity, independent of any one physical host.', active = '' } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
+const links = [{href:'/orun/',label:'Overview',key:'home'},{href:'/orun/why/',label:'Why Ọ̀run',key:'why'},{href:'/orun/architecture/',label:'Architecture',key:'architecture'},{href:'/orun/applications/',label:'Applications',key:'applications'},{href:'/orun/project/',label:'Project',key:'project'},{href:'/orun/roadmap/',label:'Roadmap',key:'roadmap'}];
 ---
 <!doctype html>
 <html lang="en"><head>
 <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="generator" content={Astro.generator} /><meta name="description" content={description} /><meta name="theme-color" content="#020A13" />
-<link rel="canonical" href={canonical} /><link rel="icon" type="image/svg+xml" href="/orun/favicon.svg" /><title>{title}</title>
-</head><body><slot /></body></html>
+<link rel="canonical" href={canonical} /><link rel="icon" type="image/svg+xml" href="/orun/favicon.svg" />
+<meta property="og:type" content="website" /><meta property="og:title" content={title} /><meta property="og:description" content={description} /><meta property="og:site_name" content="Ọ̀run" />
+<title>{title}</title>
+</head><body><header><nav class="wrap nav" aria-label="Main navigation"><a class="brand" href="/orun/" aria-label="Ọ̀run home">Ọ̀run<span>.</span></a><div class="navlinks">{links.map(link => <a href={link.href} aria-current={active === link.key ? 'page' : undefined}>{link.label}</a>)}<a class="nav-cta" href="https://github.com/zharia/orun">GitHub ↗</a></div></nav></header><slot /><footer><div class="wrap footer-inner"><a class="brand" href="/orun/">Ọ̀run<span>.</span></a><div class="footer-note">An open research and engineering project. Capabilities are described as demonstrated, in progress or prospective—not conflated.</div><div class="footer-links"><a href="https://github.com/zharia/orun">GitHub</a><a href="https://github.com/zharia/orun/blob/main/docs/PROJECT_SCOPE.md">Scope</a><a href="https://github.com/zharia/orun/blob/main/docs/ROADMAP.md">Technical roadmap</a></div></div></footer></body></html>
