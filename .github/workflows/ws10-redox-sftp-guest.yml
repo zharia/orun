@@ -1,4 +1,5 @@
 name: WS-10 Redox guest SFTP integration (main acceptance)
+run-name: WS-10 guest acceptance · ${{ github.event_name }} · ${{ github.sha }}
 
 on:
   push:
@@ -18,6 +19,8 @@ on:
       - "crates/orun-sftp-core/**"
       - "Cargo.toml"
       - "Cargo.lock"
+  schedule:
+    - cron: '13 3 * * 1'
   workflow_dispatch:
     inputs:
       base_run_id:
@@ -31,7 +34,7 @@ permissions:
 
 concurrency:
   group: ws10-redox-guest-sftp
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   guest-sftp:
@@ -51,7 +54,7 @@ jobs:
             .cache/redox-base.oci.tar
             ~/.cargo/registry
             ~/.cargo/git
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-ws10-guest-${{ github.run_id }}
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-daemon/**', 'crates/orun-sftp-russh/**') }}
           restore-keys: |
             redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
             redox-build-${{ runner.os }}-
@@ -70,26 +73,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          source config/redox.env
-          if [[ ! -d .cache/redox/.git ]]; then
-            echo "No compatible Redox source cache was restored; prepare.sh will fetch the pinned source and the package target will bootstrap its toolchain."
-            exit 0
+          if [[ -d .cache/redox/.git ]]; then
+            if ! bash engineering/cache/validate-redox.sh .cache/redox; then
+              echo "Discarding incompatible Redox source cache and rebuilding from the pinned configuration." >&2
+              rm -rf .cache/redox .cache/redox-base.oci.tar
+            fi
+          else
+            echo "No Redox source cache restored; prepare.sh will fetch the pinned source."
           fi
-          origin="$(git -C .cache/redox remote get-url origin)"
-          [[ "$origin" == "$REDOX_SOURCE_URL" ]] || {
-            echo "Cached Redox checkout has unexpected origin: $origin" >&2
-            exit 1
-          }
-          revision="$(git -C .cache/redox rev-parse HEAD)"
-          [[ "$revision" == "$REDOX_REVISION" ]] || {
-            echo "Cached Redox revision is incompatible: $revision (expected $REDOX_REVISION)." >&2
-            exit 1
-          }
-          expected_config="$(printf '%s\n' 'PODMAN_BUILD?=1' "ARCH?=$REDOX_ARCH" "CONFIG_NAME?=$REDOX_CONFIG" "REPO_BINARY?=$REDOX_REPO_BINARY" "USE_SELINUX?=$REDOX_USE_SELINUX")"
-          [[ -f .cache/redox/.config && "$(cat .cache/redox/.config)" == "$expected_config" ]] || {
-            echo "Cached Redox build configuration is incompatible; refusing to bootstrap a full OS toolchain in this guest-test job." >&2
-            exit 1
-          }
           if [[ -s .cache/redox-base.oci.tar ]]; then
             podman load --input .cache/redox-base.oci.tar
           fi
@@ -181,8 +172,10 @@ jobs:
             echo "Redox checkout revision mismatch: $actual != $REDOX_REVISION" >&2
             exit 1
           }
+          bash engineering/cache/validate-redox.sh .cache/redox
 
       - name: Build and publish the SFTP package and recursive dependencies
+        id: package-build
         shell: bash
         run: |
           set -euo pipefail
@@ -239,6 +232,17 @@ jobs:
           (cd repo && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           rm -rf "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
           cp -a repo "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
+
+      - name: Save validated Redox build cache
+        if: steps.package-build.outcome == 'success' && steps.redox-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .cache/redox
+            .cache/redox-base.oci.tar
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-daemon/**', 'crates/orun-sftp-russh/**') }}
 
       - name: Upload signed Redox package repository
         uses: actions/upload-artifact@v4
@@ -302,6 +306,16 @@ jobs:
             echo "ORUN_SFTP_TEST_PASSWORD=ws10-integration-password"
           } >> "$GITHUB_ENV"
 
+      - name: Exercise host OpenSSH transport contract
+        shell: bash
+        env:
+          ORUN_SFTP_TEST_HOST: 127.0.0.1
+          ORUN_SFTP_TEST_PORT: "2222"
+          ORUN_SFTP_TEST_USERNAME: runner
+        run: |
+          set -euo pipefail
+          python3 engineering/acceptance/run.py --stage host-integration --evidence .orun/evidence/host-integration
+
       - name: Serve the published package repository to the guest
         shell: bash
         run: |
@@ -341,6 +355,11 @@ jobs:
             fi
           done
           if [[ -s /tmp/orun-sftp-repo-http.pid ]]; then kill "$(cat /tmp/orun-sftp-repo-http.pid)" 2>/dev/null || true; fi
+          python3 engineering/diagnostics/collect.py \
+            --output .orun/evidence/diagnostics \
+            --input guest=.orun/evidence/ws10-guest \
+            --input sshd=/tmp/orun-ws10-sshd.log \
+            --input repository-http=/tmp/orun-sftp-repo-http.log
 
       - name: Upload guest integration evidence
         if: always()
