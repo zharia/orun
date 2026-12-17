@@ -729,11 +729,9 @@ mod tests {
     use super::*;
 
     #[test]
+    #[ignore = "requires the dedicated live OpenSSH acceptance harness"]
     fn openssh_server_exercises_live_sftp_operations_when_configured() {
-        let host = match std::env::var("ORUN_SFTP_TEST_HOST") {
-            Ok(value) => value,
-            Err(_) => return,
-        };
+        let host = std::env::var("ORUN_SFTP_TEST_HOST").expect("SFTP test host");
         let port = std::env::var("ORUN_SFTP_TEST_PORT")
             .expect("SFTP test port")
             .parse()
@@ -811,6 +809,39 @@ mod tests {
         backend.close(handle).unwrap();
         backend.remove_file(&renamed).unwrap();
         assert_eq!(backend.metadata(&renamed), Err(BackendError::NotFound));
+    }
+
+
+    #[test]
+    #[ignore = "requires the dedicated live OpenSSH acceptance harness"]
+    fn openssh_rejects_a_mismatched_pinned_host_key() {
+        let config = ConnectionConfig {
+            host: std::env::var("ORUN_SFTP_TEST_HOST").expect("SFTP test host"),
+            port: std::env::var("ORUN_SFTP_TEST_PORT").expect("SFTP test port").parse().expect("valid port"),
+            username: std::env::var("ORUN_SFTP_TEST_USERNAME").expect("SFTP test username"),
+            password: std::env::var("ORUN_SFTP_TEST_PASSWORD").expect("SFTP test password"),
+            host_key_openssh: std::env::var("ORUN_SFTP_TEST_WRONG_HOST_KEY").expect("wrong pinned host key"),
+            remote_root: "/home/runner".to_owned(),
+            connect_timeout: Duration::from_secs(10),
+            request_timeout: Duration::from_secs(15),
+        };
+        assert!(RusshBackend::connect(config).is_err(), "a mismatched host key must fail closed");
+    }
+
+    #[test]
+    #[ignore = "requires the dedicated live OpenSSH acceptance harness"]
+    fn openssh_rejects_an_incorrect_password() {
+        let config = ConnectionConfig {
+            host: std::env::var("ORUN_SFTP_TEST_HOST").expect("SFTP test host"),
+            port: std::env::var("ORUN_SFTP_TEST_PORT").expect("SFTP test port").parse().expect("valid port"),
+            username: std::env::var("ORUN_SFTP_TEST_USERNAME").expect("SFTP test username"),
+            password: "orun-deliberately-incorrect-password".to_owned(),
+            host_key_openssh: std::env::var("ORUN_SFTP_TEST_HOST_KEY").expect("pinned host key"),
+            remote_root: "/home/runner".to_owned(),
+            connect_timeout: Duration::from_secs(10),
+            request_timeout: Duration::from_secs(15),
+        };
+        assert_eq!(RusshBackend::connect(config).err(), Some(BackendError::PermissionDenied));
     }
 
     #[test]

@@ -1,0 +1,46 @@
+# Engineering acceptance and diagnostics
+
+## Purpose
+
+Use one evidence-producing runner for inexpensive checks and protocol integration. The Redox guest remains the authoritative OS-level acceptance gate; a successful host test or package build must never be reported as proof that the Redox scheme works.
+
+## Run checks
+
+Fast checks:
+
+```sh
+python3 engineering/acceptance/run.py --stage fast
+python3 engineering/acceptance/report.py .orun/evidence/acceptance/fast-results.json
+```
+
+The host OpenSSH protocol stage uses a prepared OpenSSH server and requires all six ORUN_SFTP_TEST_* environment variables listed in engineering/acceptance/manifest.toml:
+
+```sh
+python3 engineering/acceptance/run.py --stage host-integration
+```
+
+The live test is deliberately ignored by ordinary cargo test invocations. The dedicated runner opts into it explicitly, preventing a missing test server from being mistaken for a passing integration test.
+
+## Evidence model
+
+Each check emits a log and a versioned JSON result. The report records pass, fail or blocked separately, elapsed time and evidence path. A blocked check (for example, missing server credentials) is not a pass.
+
+Use engineering/acceptance/classify_failure.py path/to/job.log for a first-pass classification. Classifications are heuristic; retain and inspect the full log before changing code.
+
+Use engineering/diagnostics/collect.py --output .orun/evidence/diagnostics --input guest=path/to/guest.log to collect files. Text diagnostics are redacted for common secret patterns and private-key blocks. Review the bundle before publishing it; automated redaction cannot guarantee removal of every secret or personal datum.
+
+## Redox cache contract
+
+engineering/cache/validate-redox.sh validates the configured upstream, exact pinned revision and generated .config without mutating the cache. OCI image IDs are recorded when Podman is available. A cache miss is an explicit bootstrap condition; a cache hit with incompatible provenance is a hard failure.
+
+The Redox image itself must be verified against its build-produced SHA-256 evidence. Never treat a cache key as provenance or integrity proof.
+
+## CI policy
+
+The fast workflow runs formatting, transport-independent tests, Russh unit tests and Python syntax checks. Host OpenSSH protocol tests are an explicit stage, using a real server. The Redox guest workflow remains the final acceptance gate and must retain its guest console, daemon, OpenSSH, package repository and structured result evidence.
+
+Failure domains are classified as infrastructure, cache, toolchain, package, SSH authentication, SSH protocol, filesystem, test harness or unclassified. Classification does not replace root-cause analysis.
+
+## Change selection
+
+Changes should run the narrowest sufficient checks, while scheduled integration runs exercise the complete SFTP guest path. Security-sensitive changes to authentication, host-key verification, path handling or scheme registration must run both host protocol integration and Redox guest acceptance.

@@ -1,0 +1,51 @@
+name: Engineering acceptance
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "engineering/**"
+      - "tests/sftp/**"
+      - "crates/orun-sftp-core/**"
+      - "crates/orun-sftp-russh/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/engineering-acceptance.yml"
+  pull_request:
+    paths:
+      - "engineering/**"
+      - "tests/sftp/**"
+      - "crates/orun-sftp-core/**"
+      - "crates/orun-sftp-russh/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/engineering-acceptance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engineering-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fast:
+    name: Fast acceptance checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Run fast acceptance manifest
+        run: python3 engineering/acceptance/run.py --stage fast
+      - name: Publish acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engineering-acceptance-${{ github.run_id }}
+          path: .orun/evidence/acceptance/
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,44 @@
+version = 1
+
+[[checks]]
+id = "rust-format-core"
+stage = "fast"
+cwd = "."
+timeout_seconds = 120
+command = ["cargo", "fmt", "--manifest-path", "crates/orun-sftp-core/Cargo.toml", "--", "--check"]
+
+[[checks]]
+id = "rust-format-russh"
+stage = "fast"
+cwd = "."
+timeout_seconds = 120
+command = ["cargo", "fmt", "--manifest-path", "crates/orun-sftp-russh/Cargo.toml", "--", "--check"]
+
+[[checks]]
+id = "sftp-core-tests"
+stage = "fast"
+cwd = "."
+timeout_seconds = 180
+command = ["cargo", "test", "--manifest-path", "crates/orun-sftp-core/Cargo.toml"]
+
+[[checks]]
+id = "sftp-russh-tests"
+stage = "fast"
+cwd = "."
+timeout_seconds = 300
+command = ["cargo", "test", "--manifest-path", "crates/orun-sftp-russh/Cargo.toml", "--lib"]
+
+[[checks]]
+id = "python-syntax"
+stage = "fast"
+cwd = "."
+timeout_seconds = 30
+command = ["python3", "-m", "compileall", "-q", "tests/redox", "engineering"]
+
+[[checks]]
+id = "openssh-protocol"
+stage = "host-integration"
+cwd = "."
+timeout_seconds = 180
+required_env = ["ORUN_SFTP_TEST_HOST", "ORUN_SFTP_TEST_PORT", "ORUN_SFTP_TEST_USERNAME", "ORUN_SFTP_TEST_PASSWORD", "ORUN_SFTP_TEST_HOST_KEY", "ORUN_SFTP_TEST_WRONG_HOST_KEY"]
+command = ["bash", "tests/sftp/run-openssh-acceptance.sh"]
