@@ -52,8 +52,12 @@ grep -q 'actions/cache/restore@v4' .github/workflows/build-redox.yml
 grep -q 'actions/cache/save@v4' .github/workflows/build-redox.yml
 grep -q 'redox-base.oci.tar' .github/workflows/build-redox.yml
 grep -q 'restore-keys:' .github/workflows/build-redox.yml
-grep -Fq 'crates/orun-sftp-*/**' .github/workflows/build-redox.yml
-grep -Fq 'crates/orun-sftp-*/**' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq "hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**')" .github/workflows/build-redox.yml
+grep -Fq "hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**')" .github/workflows/ws10-redox-sftp-guest.yml
+if grep -Fq "Cargo.lock', 'crates/orun-sftp-*/**" .github/workflows/build-redox.yml .github/workflows/ws10-redox-sftp-guest.yml; then
+  echo "Application source changes must not invalidate the full Redox build cache." >&2
+  exit 1
+fi
 grep -q 'Record Redox build fingerprint for resumable cache' .github/workflows/build-redox.yml
 grep -q 'Save reusable Redox build cache' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'github.run_id' .github/workflows/ws10-redox-sftp-guest.yml
