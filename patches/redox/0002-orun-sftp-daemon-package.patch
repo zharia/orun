@@ -17,7 +17,7 @@ new file mode 100644
 +
 +[source]
 +git = "https://github.com/zharia/orun.git"
-+rev = "c7796e1527c398df52ed802ae272e41a0e894e93"
++rev = "8f9f040704ba5f2f2c87942ce7a82ea44c858687"
 +shallow_clone = true
 +
 +[build]
