@@ -201,6 +201,19 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             if "could not connect SFTP profile archive" not in output:
                 raise RuntimeError("wrong host key was not rejected as expected")
 
+            # Verify that Redox can establish a raw TCP connection to the
+            # same host endpoint before attributing a later stall to Russh.
+            tcp_probe = run_command(
+                child,
+                "curl -sv --connect-timeout 5 --max-time 5 http://10.0.2.2:2222/",
+                timeout=15,
+            )
+            if "Connected to 10.0.2.2" not in tcp_probe:
+                raise RuntimeError(
+                    "Redox could not establish TCP to the SFTP endpoint; "
+                    f"curl probe output: {tcp_probe[-3000:]!r}"
+                )
+
             run_command(child, config_command)
             run_command(child, "rm -f /home/root/orun-sftp-daemon.log")
             # Ion backgrounds the daemon with detached console streams. The
