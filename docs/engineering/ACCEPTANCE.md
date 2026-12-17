@@ -139,3 +139,16 @@ The live guest workflow #54 ([CI run](https://github.com/zharia/orun/actions/run
 This evidence corrects the earlier working diagnosis: the failure boundary is not yet demonstrated to be the password-authentication future or the session driver after the returned handle. The guest trace stops inside the awaited `client::connect_stream` call, after the handler's KEX callback but before the API returns its session handle. The OpenSSH server's lack of `USERAUTH_REQUEST` remains expected at this boundary; it is not evidence of rejected credentials. The daemon's process remains alive until the verifier timeout, and `/scheme/sftp` is consequently not registered.
 
 Commit 25789c0def81f668421fc6494ae5268a7386328d adds an explicit event when the outer `connect_stream` timeout expires before a handle is returned. This is diagnostic instrumentation, not a transport fix. The next guest run must capture that event or a successful post-connect marker. If it times out, investigate the exact Russh 0.66.1 KEX completion path between `Handler::kex_done`, encrypted-state installation, oneshot signalling and `connect_stream` handle construction. Do not alter authentication or filesystem code without evidence that execution reaches those stages. WS-10 and issue #5 remain open.
+
+
+## Targeted Russh transport loop
+
+Routine transport debugging must not require a Redox image build or guest package publication. The WS-10 adapter workflow provisions a host OpenSSH server and first runs the focused `russh_connect_stream_kex_runtime_and_ext_info_matrix` integration probe. This test calls Russh 0.66.1 directly, bypassing the Ọ̀run filesystem adapter, and varies two suspected dimensions independently: Tokio current-thread versus two-worker multi-thread runtime, and default versus disabled EXT_INFO negotiation. Each case asserts the pinned host key, KEX callback completion, return from `client::connect_stream`, and successful password authentication, with bounded timeouts and an explicit PASS marker. It is followed by the complete live OpenSSH backend contract, also explicitly run with `--ignored`; these integration tests must not silently report success while skipping their harness-dependent cases.
+
+The intended inner loop is the focused command after the host OpenSSH fixture has been provisioned:
+
+```sh
+cargo test --manifest-path crates/orun-sftp-russh/Cargo.toml --test openssh russh_connect_stream_kex_runtime_and_ext_info_matrix -- --ignored --nocapture
+```
+
+The full backend contract is a separate, broader host test. Redox cross-compilation remains in adapter CI, but the six-hour unmodified-guest workflow is now manual-only (`workflow_dispatch`). Run it when a change has passed focused host isolation and needs final guest validation, not for every Russh source edit. This does not weaken the acceptance gate: WS-10 and issue #5 remain open until a manually dispatched guest run passes package installation, daemon startup, scheme registration, all filesystem operations and symlink confinement.
