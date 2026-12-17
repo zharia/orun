@@ -266,6 +266,7 @@ jobs:
           echo "runner:ws10-integration-password" | sudo chpasswd
           cat > /tmp/orun-ws10-sshd_config <<'EOF'
           Port 2222
+          LogLevel DEBUG3
           HostKey /tmp/orun-ws10-host-key
           PidFile /run/sshd-orun-ws10.pid
           PasswordAuthentication yes
