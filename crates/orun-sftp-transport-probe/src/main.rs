@@ -1,55 +1,98 @@
-use std::{
-    env,
-    process::ExitCode,
-    time::Duration,
+use std::{env, process::ExitCode, sync::Arc, time::Duration};
+
+use russh::{
+    client::{self, Handler},
+    keys::{PublicKey, PublicKeyOrCertificate},
 };
+use tokio::{net::TcpStream, runtime::Builder};
 
-use orun_sftp_transport_probe::{
-    resolve_addresses, secure_random_bytes, set_io_timeouts, tokio_connect_with_timeout,
-    connect_with_timeout,
-};
-use tokio::runtime::Builder;
+struct ProbeHandler {
+    expected_host_key: PublicKey,
+}
 
-fn run() -> Result<(), Box<dyn std::error::Error>> {
-    let entropy = secure_random_bytes()?;
-    println!("entropy: ready ({} bytes)", entropy.len());
+impl Handler for ProbeHandler {
+    type Error = russh::Error;
 
-    let mut args = env::args().skip(1);
-    let Some(host) = args.next() else {
-        println!("usage: orun-sftp-transport-probe <host> [port]");
-        println!("pass no host to test only the guest entropy provider");
-        return Ok(());
-    };
-    let port = args.next().map(|value| value.parse()).transpose()?.unwrap_or(22u16);
-    if args.next().is_some() {
-        return Err("unexpected extra arguments".into());
+    async fn check_server_key(
+        &mut self,
+        presented: &PublicKeyOrCertificate,
+    ) -> Result<bool, Self::Error> {
+        let accepted = presented.certificate().is_none()
+            && presented.public_key().key_data() == self.expected_host_key.key_data();
+        println!("RUSSH_PROBE host_key={}", if accepted { "accepted" } else { "rejected" });
+        Ok(accepted)
     }
 
-    let addresses = resolve_addresses(&host, port)?;
-    let address = addresses
-        .into_iter()
-        .find(|address| address.is_ipv4())
-        .ok_or("DNS returned no IPv4 address; this Redox socket backend currently exposes AF_INET")?;
-    println!("dns: {host}:{port} -> {address}");
+    async fn kex_done(
+        &mut self,
+        _shared_secret: Option<&[u8]>,
+        _names: &russh::Names,
+        _session: &mut client::Session,
+    ) -> Result<(), Self::Error> {
+        println!("RUSSH_PROBE kex_callback=entered");
+        println!("RUSSH_PROBE kex_callback=completed");
+        Ok(())
+    }
+}
+
+fn required(name: &str) -> Result<String, Box<dyn std::error::Error>> {
+    env::var(name).map_err(|_| format!("missing required environment variable {name}").into())
+}
+
+async fn connect_and_authenticate() -> Result<(), Box<dyn std::error::Error>> {
+    let host = required("ORUN_RUSSH_PROBE_HOST")?;
+    let port: u16 = env::var("ORUN_RUSSH_PROBE_PORT")
+        .unwrap_or_else(|_| "2222".to_owned()).parse()?;
+    let username = required("ORUN_RUSSH_PROBE_USERNAME")?;
+    let password = required("ORUN_RUSSH_PROBE_PASSWORD")?;
+    let host_key_line = required("ORUN_RUSSH_PROBE_HOST_KEY")?;
+    let expected_host_key = PublicKey::from_openssh(&host_key_line)?;
 
     let timeout = Duration::from_secs(8);
-    let stream = connect_with_timeout(address, timeout)?;
-    set_io_timeouts(&stream, timeout)?;
-    println!("std::net TCP: connected; read/write deadlines configured");
-    drop(stream);
+    println!("RUSSH_PROBE tcp_connect=starting");
+    let stream = tokio::time::timeout(timeout, TcpStream::connect((host.as_str(), port))).await??;
+    println!("RUSSH_PROBE tcp_connect=completed");
 
-    let runtime = Builder::new_current_thread().enable_all().build()?;
-    runtime.block_on(tokio_connect_with_timeout(address, timeout))?;
-    println!("Tokio TCP: connected with bounded deadline");
+    let config = Arc::new(client::Config::default());
+    println!("RUSSH_PROBE connect_stream=starting");
+    let mut session = match tokio::time::timeout(
+        timeout,
+        client::connect_stream(
+            config,
+            stream,
+            ProbeHandler { expected_host_key },
+        ),
+    ).await {
+        Err(_) => return Err("RUSSH_PROBE connect_stream=timeout".into()),
+        Ok(Err(error)) => return Err(format!("connect_stream failed: {error}").into()),
+        Ok(Ok(session)) => session,
+    };
+    println!("RUSSH_PROBE connect_stream=returned");
 
+    println!("RUSSH_PROBE authentication=starting");
+    let auth = tokio::time::timeout(timeout, session.authenticate_password(&username, &password)).await??;
+    println!("RUSSH_PROBE authentication={}", if auth.success() { "accepted" } else { "rejected" });
+    if !auth.success() {
+        return Err("password authentication rejected".into());
+    }
     Ok(())
+}
+
+fn run() -> Result<(), Box<dyn std::error::Error>> {
+    let entropy = orun_sftp_transport_probe::secure_random_bytes()?;
+    println!("RUSSH_PROBE entropy=ready bytes={}", entropy.len());
+    let runtime = Builder::new_current_thread().enable_all().build()?;
+    runtime.block_on(connect_and_authenticate())
 }
 
 fn main() -> ExitCode {
     match run() {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(()) => {
+            println!("RUSSH_PROBE result=PASS");
+            ExitCode::SUCCESS
+        }
         Err(error) => {
-            eprintln!("transport probe failed: {error}");
+            eprintln!("RUSSH_PROBE result=FAIL error={error}");
             ExitCode::FAILURE
         }
     }
