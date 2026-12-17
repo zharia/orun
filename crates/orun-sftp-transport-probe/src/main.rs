@@ -1,4 +1,18 @@
-use std::{borrow::Cow, env, process::ExitCode, sync::Arc, time::Duration};
+use std::{
+    borrow::Cow,
+    env,
+    future::Future,
+    pin::Pin,
+    process::ExitCode,
+    sync::{
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+        mpsc,
+        Arc,
+    },
+    task::{Context, Poll},
+    thread,
+    time::Duration,
+};
 
 use russh::{
     client::{self, Handler},
@@ -33,6 +47,56 @@ impl Handler for ProbeHandler {
         println!("RUSSH_PROBE kex_callback=completed");
         Ok(())
     }
+}
+
+struct PollTrace<F> {
+    inner: Pin<Box<F>>,
+    active: Arc<AtomicBool>,
+    polls: Arc<AtomicUsize>,
+    pending: Arc<AtomicUsize>,
+    completed: Arc<AtomicBool>,
+}
+
+impl<F: Future> Future for PollTrace<F> {
+    type Output = F::Output;
+
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        let this = self.get_mut();
+        this.active.store(true, Ordering::SeqCst);
+        this.polls.fetch_add(1, Ordering::SeqCst);
+        let result = this.inner.as_mut().poll(cx);
+        this.active.store(false, Ordering::SeqCst);
+        match &result {
+            Poll::Pending => {
+                this.pending.fetch_add(1, Ordering::SeqCst);
+            }
+            Poll::Ready(_) => this.completed.store(true, Ordering::SeqCst),
+        }
+        result
+    }
+}
+
+fn spawn_poll_watchdog(
+    active: Arc<AtomicBool>,
+    polls: Arc<AtomicUsize>,
+    pending: Arc<AtomicUsize>,
+    completed: Arc<AtomicBool>,
+) -> (mpsc::Sender<()>, thread::JoinHandle<()>) {
+    let (stop_tx, stop_rx) = mpsc::channel();
+    let handle = thread::spawn(move || {
+        if stop_rx.recv_timeout(Duration::from_secs(6)).is_err() {
+            println!(
+                "RUSSH_PROBE watchdog=deadline poll_active={} polls={} pending={} completed={}",
+                active.load(Ordering::SeqCst),
+                polls.load(Ordering::SeqCst),
+                pending.load(Ordering::SeqCst),
+                completed.load(Ordering::SeqCst),
+            );
+        } else {
+            println!("RUSSH_PROBE watchdog=stopped");
+        }
+    });
+    (stop_tx, handle)
 }
 
 fn required(name: &str) -> Result<String, Box<dyn std::error::Error>> {
@@ -79,14 +143,33 @@ async fn connect_and_authenticate() -> Result<(), Box<dyn std::error::Error>> {
     }
     println!("RUSSH_PROBE ext_info={}", if disable_ext_info { "disabled" } else { "enabled" });
     println!("RUSSH_PROBE connect_stream=starting");
-    let mut session = match tokio::time::timeout(
-        timeout,
-        client::connect_stream(
+
+    let active = Arc::new(AtomicBool::new(false));
+    let polls = Arc::new(AtomicUsize::new(0));
+    let pending = Arc::new(AtomicUsize::new(0));
+    let completed = Arc::new(AtomicBool::new(false));
+    let (watchdog_stop, watchdog) = spawn_poll_watchdog(
+        Arc::clone(&active),
+        Arc::clone(&polls),
+        Arc::clone(&pending),
+        Arc::clone(&completed),
+    );
+    let traced_connect = PollTrace {
+        inner: Box::pin(client::connect_stream(
             Arc::new(config),
             stream,
             ProbeHandler { expected_host_key },
-        ),
-    ).await {
+        )),
+        active,
+        polls,
+        pending,
+        completed,
+    };
+    let connect_result = tokio::time::timeout(timeout, traced_connect).await;
+    let _ = watchdog_stop.send(());
+    let _ = watchdog.join();
+
+    let mut session = match connect_result {
         Err(_) => return Err("RUSSH_PROBE connect_stream=timeout".into()),
         Ok(Err(error)) => return Err(format!("connect_stream failed: {error}").into()),
         Ok(Ok(session)) => session,
