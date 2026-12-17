@@ -1,0 +1,88 @@
+# Redox SFTP client scheme
+
+## Purpose and boundary
+
+WS-10 provides an outbound SFTP client for Redox. The daemon connects to a configured remote SSH server, verifies its host key, authenticates, negotiates the SFTP subsystem, and registers a local Redox scheme profile. Applications use ordinary filesystem operations against `/scheme/sftp/<profile>`.
+
+This component is not an SFTP server. It accepts no inbound SFTP sessions and does not export the local Redox filesystem. It is auxiliary tooling, not a dependency of the Redox OS golden path.
+
+## Components
+
+- `orun-sftp-core`: transport-neutral profile, path, handle and filesystem contracts.
+- `orun-sftp-russh`: Tokio/Russh SSH transport and SFTP v3 client backend.
+- `orun-sftp-redox`: Redox scheme adapter and service loop.
+- `orun-sftp-daemon`: configuration loading, secret handling, outbound profile connection and scheme registration.
+
+The daemon loads a TOML configuration, connects each configured profile, then serves the registered scheme. A profile is not registered until the SSH transport, host-key check, user authentication, SFTP subsystem acknowledgement, SFTP INIT and remote-root resolution have succeeded.
+
+## Configuration and credentials
+
+Each profile specifies:
+
+- `host`, `port` (default 22), and `username`.
+- `password_file`: path to a local secret file.
+- `host_key`: complete OpenSSH public-key line pinned for this profile.
+- `remote_root`: absolute remote directory exposed by the mount.
+- `connect_timeout_secs` (default 10) and `request_timeout_secs` (default 15).
+
+The password file must be a regular file, opened without following symlinks, owned by the daemon's account and private to that owner (mode 0600 or stricter). Empty secrets and files larger than 4096 bytes are rejected. The daemon reads the secret once and does not accept it in the profile TOML.
+
+The server host key is compared against the configured key. Host certificates are rejected until a certificate-authority trust model is deliberately implemented. A changed or mismatched key must fail closed; there is no trust-on-first-use fallback.
+
+## SSH authentication and session progression
+
+The backend performs, in order:
+
+1. TCP connect with a bounded timeout.
+2. SSH key exchange and pinned host-key verification.
+3. Password authentication.
+4. Session-channel open.
+5. SFTP subsystem request and explicit channel acknowledgement.
+6. SFTP INIT/VERSION exchange.
+7. Remote-root canonicalisation and boundary validation.
+
+The current Redox compatibility workaround does not advertise the optional RFC 8308 EXT_INFO client negotiation markers. This is not a cryptographic downgrade: the configured cryptographic algorithm preferences and strict-KEX entries are retained. Password authentication does not require the optional extension data. This workaround remains provisional until the main-branch Redox guest acceptance run proves the full handshake against OpenSSH.
+
+All connect, authentication, channel, subsystem and SFTP operations are bounded by configured timeouts. The backend emits trace diagnostics for SSH state progression and bounded TCP read/write observations when diagnostic tracing is enabled.
+
+## Filesystem and confinement semantics
+
+The configured remote root is the security boundary for a profile. Paths are resolved by the remote server and checked against the canonical root; lexical string-prefix checks alone are not sufficient. Symlink targets outside the root are rejected. New leaf paths are formed only after canonicalising and validating their parent. Dangling symlinks are handled as directory entries for operations such as unlink/rename, while reading one returns the server's not-found result.
+
+The scheme translates Redox filesystem operations into SFTP requests. The current guest acceptance contract exercises:
+
+- directory listing and host-to-guest reads;
+- guest-to-host create/write/readback;
+- append and rename;
+- unlink, mkdir and rmdir;
+- rejection of a symlink escape outside the configured root;
+- ENOENT for a dangling symlink;
+- host-key mismatch rejection.
+
+SFTP v3 does not provide identical semantics to every local filesystem. Unsupported flags and operations must be rejected rather than silently weakened. Write requests are bounded to 32 KiB per SFTP packet. Directory listings are snapshotted to provide stable Redox getdents offsets.
+
+## Main-branch acceptance
+
+The authoritative guest acceptance workflow is [WS-10 Redox guest SFTP integration](https://github.com/zharia/orun/actions/workflows/ws10-redox-sftp-guest.yml). It:
+
+1. selects a successful Redox image matching the pinned `config/redox.env`;
+2. verifies the downloaded image against its build SHA-256 evidence;
+3. builds the daemon package and recursive dependencies against the pinned Redox checkout;
+4. validates and publishes the signed package repository;
+5. serves that repository to the Redox guest over QEMU user networking;
+6. prepares a chrooted OpenSSH server with known and deliberately incorrect host keys;
+7. installs the package in the guest and runs the scheme contract;
+8. preserves the guest console, daemon, SSH server and package HTTP diagnostics.
+
+The workflow must pass on `main`, and its evidence artifact must be inspected, before guest authentication or full SFTP functionality is declared accepted. Host unit/integration tests and successful package compilation are necessary but insufficient.
+
+### Current status
+
+**Not yet accepted in a live Redox guest.** The first main-branch attempt failed before guest boot because the workflow omitted the required `--repo-url` argument; evidence upload also encountered root-owned SSH logs. The main workflow has been replaced with the complete package-repository and guest-test sequence, including the explicit `http://10.0.2.2:8765` repository URL and diagnostic ownership normalisation. The corrected run is [#50041848912](https://github.com/zharia/orun/actions/runs/50041848912). Until it passes and the artifact confirms each guest-side assertion, password authentication and the mount remain unverified.
+
+## Operational references
+
+- [WS-10 implementation issue](https://github.com/zharia/orun/issues/5)
+- [Guest verifier](../../../tests/redox/verify-sftp-guest.py)
+- [Package repository staging helper](../../../scripts/redox/update-sftp-image.sh)
+- [Pinned Redox build configuration](../../../config/redox.env)
