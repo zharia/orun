@@ -19,6 +19,9 @@ grep -q 'PODMAN_BUILD=1' scripts/redox/build.sh
 grep -q 'make container_touch' scripts/redox/build.sh
 grep -q 'mkdir -p "$REDOX_CHECKOUT/build/podman"' scripts/redox/build.sh
 grep -q 'mkdir -p build/podman' .github/workflows/ws10-redox-sftp-guest.yml
+grep -q 'ensure-container-toolchain.sh' scripts/redox/build.sh
+grep -q 'rustinstall.sh' scripts/redox/ensure-container-toolchain.sh
+grep -q 'rustup rustc sccache just cbindgen' scripts/redox/ensure-container-toolchain.sh
 grep -q 'GNU_CONFIG_GET' patches/redox/0001-pinned-gnu-config-mirror.patch
 grep -q 'raw.githubusercontent.com/chipp/gnu-config/00b15927496058d23e6258a28d8996f87cf1f191/config.sub' patches/redox/0001-pinned-gnu-config-mirror.patch
 grep -q 'git -C "$REDOX_CHECKOUT" reset --hard "$REDOX_REVISION"' scripts/redox/prepare.sh
