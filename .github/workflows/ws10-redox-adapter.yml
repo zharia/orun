@@ -101,6 +101,8 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Test Russh backend contract on host
+        env:
+          ORUN_SFTP_DEBUG: "1"
         run: cargo test --manifest-path crates/orun-sftp-russh/Cargo.toml
 
       - name: Cross-compile adapter for Redox
