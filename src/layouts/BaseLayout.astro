@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import { ClientRouter } from 'astro:transitions';
 interface Props { title?: string; description?: string; active?: string; }
 const { title = 'Ọ̀run — The computer is no longer a place.', description = 'An open project exploring the computer as an enduring computational entity, independent of any one physical host.', active = '' } = Astro.props;
 const groups = [
@@ -30,6 +31,7 @@ const canonical = new URL(`/orun${routePath}`, Astro.site);
 <link rel="canonical" href={canonical} /><link rel="icon" type="image/svg+xml" href="/orun/favicon.svg" />
 <meta property="og:type" content="website" /><meta property="og:title" content={title} /><meta property="og:description" content={description} /><meta property="og:site_name" content="Ọ̀run" /><meta property="og:image" content={new URL("/orun/social-card.svg", Astro.site)} /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content={title} /><meta name="twitter:description" content={description} /><meta name="twitter:image" content={new URL("/orun/social-card.svg", Astro.site)} />
 <title>{title}</title>
+<ClientRouter />
 </head><body>
 <header class="site-header"><nav class="wrap nav" aria-label="Main navigation">
 <a class="brand" href="/orun/" aria-label="Ọ̀run home">Ọ̀run<span>.</span></a>
@@ -43,37 +45,49 @@ const canonical = new URL(`/orun${routePath}`, Astro.site);
 <a class="nav-cta" href="https://github.com/zharia/orun" target="_blank" rel="noreferrer">Source code <span aria-hidden="true">↗</span></a>
 <details class="mobile-nav"><summary aria-label="Open site menu" aria-controls="mobile-menu" aria-expanded="false"><span class="menu-word">Menu</span><span class="menu-glyph" aria-hidden="true"><i></i><i></i></span></summary><div class="mobile-nav-panel" id="mobile-menu"><div class="mobile-nav-heading">Explore Ọ̀run</div>{groups.map(group => <div class="mobile-nav-group"><span>{group.title}</span>{group.links.map(link => <a href={link.href} aria-current={active === link.key ? 'page' : undefined}>{link.label}<small>{link.detail}</small></a>)}</div>)}<a class="mobile-source" href="https://github.com/zharia/orun">View source on GitHub ↗</a></div></details>
 </nav></header>
-<slot />
+<div class="page-transition" transition:animate="fade"><slot /></div>
 <footer><div class="wrap footer-inner"><a class="brand" href="/orun/">Ọ̀run<span>.</span></a><div class="footer-note">An open research and engineering project. Capabilities are described as demonstrated, in progress or prospective—not conflated.</div><div class="footer-links"><a href="/orun/media/">Media kit</a><a href="https://github.com/zharia/orun">GitHub</a><a href="https://github.com/zharia/orun/blob/main/docs/PROJECT_SCOPE.md">Scope</a><a href="https://github.com/zharia/orun/blob/main/docs/ROADMAP.md">Technical roadmap</a></div></div></footer>
 <script>
-  const menus = [
-    document.querySelector<HTMLDetailsElement>(".nav-explore"),
-    document.querySelector<HTMLDetailsElement>(".mobile-nav"),
-  ].filter((menu): menu is HTMLDetailsElement => menu !== null);
-
   const syncMenuState = (menu: HTMLDetailsElement) => {
     const summary = menu.querySelector<HTMLElement>(":scope > summary");
     summary?.setAttribute("aria-expanded", String(menu.open));
   };
 
-  menus.forEach((menu) => {
-    menu.addEventListener("toggle", () => syncMenuState(menu));
-    menu.querySelectorAll<HTMLAnchorElement>("a").forEach((link) => {
-      link.addEventListener("click", () => { menu.open = false; });
+  // Astro's client router replaces page DOM without a full document reload.
+  // Bind menu-local events to the newly rendered navigation after every swap.
+  document.addEventListener("astro:page-load", () => {
+    const menus = [
+      document.querySelector<HTMLDetailsElement>(".nav-explore"),
+      document.querySelector<HTMLDetailsElement>(".mobile-nav"),
+    ].filter((menu): menu is HTMLDetailsElement => menu !== null);
+
+    menus.forEach((menu) => {
+      menu.addEventListener("toggle", () => syncMenuState(menu));
+      syncMenuState(menu);
     });
+  });
+
+  // These delegated handlers are registered once and always act on current DOM.
+  document.addEventListener("click", (event: MouseEvent) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const link = target.closest<HTMLAnchorElement>("a");
+    if (!link) return;
+    const menu = link.closest<HTMLDetailsElement>(".nav-explore, .mobile-nav");
+    if (menu) menu.open = false;
   });
 
   document.addEventListener("pointerdown", (event: PointerEvent) => {
     const target = event.target;
     if (!(target instanceof Node)) return;
-    menus.forEach((menu) => {
-      if (menu.open && !menu.contains(target)) menu.open = false;
+    document.querySelectorAll<HTMLDetailsElement>(".nav-explore[open], .mobile-nav[open]").forEach((menu) => {
+      if (!menu.contains(target)) menu.open = false;
     });
   });
 
   document.addEventListener("keydown", (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
-    const openMenu = menus.find((menu) => menu.open);
+    const openMenu = document.querySelector<HTMLDetailsElement>(".nav-explore[open], .mobile-nav[open]");
     if (!openMenu) return;
     openMenu.open = false;
     openMenu.querySelector<HTMLElement>(":scope > summary")?.focus();
