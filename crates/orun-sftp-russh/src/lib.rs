@@ -186,7 +186,7 @@ impl RusshBackend {
     pub fn connect(config: ConnectionConfig) -> Result<Self, BackendError> {
         let expected_key = PublicKey::from_openssh(&config.host_key_openssh)
             .map_err(|_| BackendError::InvalidInput)?;
-        let runtime = Builder::new_multi_thread().worker_threads(2)
+        let runtime = Builder::new_current_thread()
             .enable_all()
             .build()
             .map_err(|_| BackendError::Other)?;
@@ -223,17 +223,13 @@ impl RusshBackend {
                 BackendError::Disconnected
             })?;
 
-            trace_event("SSH transport established; waiting for the Russh session driver to finish initial KEX dispatch");
-            // In Russh 0.66.1, connect_stream's KEX completion signal is sent
-            // from inside packet processing immediately before the session
-            // state is changed to Idle and the event loop flushes. A single
-            // yield_now is not a scheduling barrier: on Redox it can resume
-            // this task before the driver has processed the server's EXT_INFO
-            // packet and re-entered its outbound-message select branch. A
-            // short timer hand-off lets that driver complete the transition
-            // before authentication is enqueued.
-            tokio::time::sleep(Duration::from_millis(25)).await;
-            trace_event(&format!("Russh session driver hand-off complete; closed={}", ssh.is_closed()));
+            trace_event("SSH transport established; session driver has completed initial KEX");
+            // This synchronous adapter uses a current-thread Tokio runtime.
+            // Russh's session driver and this orchestration future therefore
+            // cannot race on separate worker threads: connect_stream's
+            // oneshot wake is observed only after the driver has returned
+            // from packet processing, set KEX idle and flushed the state.
+            trace_event(&format!("Russh session driver ready; closed={}", ssh.is_closed()));
             trace_event("requesting SSH password authentication");
             let authenticated = tokio::time::timeout(
                 connect_timeout,
@@ -272,14 +268,10 @@ impl RusshBackend {
                     debug_error("SFTP subsystem request", &error);
                     BackendError::Disconnected
                 })?;
-            trace_event("SFTP subsystem request queued; handing off to the Russh session driver");
-            // request_subsystem queues the packet on the session driver's
-            // outbound channel. Waiting on channel.wait() immediately can
-            // park this task before that driver has polled the queue, leaving
-            // the peer unaware of the request. Use a timer hand-off rather
-            // than yield_now for the same scheduler reason as post-KEX.
-            tokio::time::sleep(Duration::from_millis(25)).await;
-            trace_event("SFTP subsystem request hand-off complete; awaiting SSH channel acknowledgement");
+            trace_event("SFTP subsystem request queued; awaiting SSH channel acknowledgement");
+            // Awaiting channel.wait() yields the current-thread runtime to
+            // Russh's session driver, which dispatches the queued request and
+            // delivers the peer's Success/Failure acknowledgement.
             let accepted = tokio::time::timeout(connect_timeout, async {
                 loop {
                     let message = channel.wait().await.ok_or(BackendError::Disconnected)?;
