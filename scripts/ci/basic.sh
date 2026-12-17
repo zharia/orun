@@ -95,6 +95,9 @@ grep -q 'dangling_symlink=passed' tests/redox/verify-sftp-guest.py
 grep -q 'Permission denied' tests/redox/verify-sftp-guest.py
 grep -Fq "printf 'ORUN_FROM_HOST" .github/workflows/ws10-redox-adapter.yml
 grep -q 'openssh_sftp_file_and_directory_round_trip' crates/orun-sftp-russh/tests/openssh.rs
+grep -q 'flags |= OpenFlags::APPEND' crates/orun-sftp-russh/src/lib.rs
+grep -Fq "key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.run_id }}-${{ github.run_attempt }}" .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq "key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.run_id }}-${{ github.run_attempt }}" .github/workflows/build-redox.yml
 if grep -q 'ListenAddress 127.0.0.1' .github/workflows/ws10-redox-guest-integration.yml; then
   echo "QEMU guest cannot reach a loopback-only host SFTP listener." >&2
   exit 1
