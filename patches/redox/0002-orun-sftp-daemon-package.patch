@@ -29,7 +29,7 @@ new file mode 100644
 +install -Dm644 "${COOKBOOK_SOURCE}/../../config/orun-sftp.example.toml" "${COOKBOOK_STAGE}/etc/orun/sftp.toml.example"
 +"""
 +
-+diff --git a/recipes/core/orun-sftp-transport-probe/recipe.toml b/recipes/core/orun-sftp-transport-probe/recipe.toml
+diff --git a/recipes/core/orun-sftp-transport-probe/recipe.toml b/recipes/core/orun-sftp-transport-probe/recipe.toml
 new file mode 100644
 --- /dev/null
 +++ b/recipes/core/orun-sftp-transport-probe/recipe.toml
@@ -50,7 +50,7 @@ new file mode 100644
 +cookbook_cargo
 +"""
 +
-+diff --git a/config/base.toml b/config/base.toml
+diff --git a/config/base.toml b/config/base.toml
 --- a/config/base.toml
 +++ b/config/base.toml
 @@ -86,4 +86,5 @@
