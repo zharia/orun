@@ -6,6 +6,8 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
+import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -32,6 +34,53 @@ def write_run_env(path: Path, values: dict[str, object]) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def qemu_command(checkout: Path, image: Path) -> list[str]:
+    """Build the upstream Redox x86_64/desktop QEMU invocation without Make prerequisites."""
+    qemu = shutil.which("qemu-system-x86_64")
+    if qemu is None:
+        raise RuntimeError("qemu-system-x86_64 is not installed")
+
+    firmware_candidates = [
+        Path("/usr/share/ovmf/OVMF.fd"),
+        Path("/usr/share/OVMF/OVMF_CODE.fd"),
+    ]
+    qemu_base = Path(qemu).resolve().parent.parent
+    firmware_candidates.append(qemu_base / "share" / "qemu" / "edk2-x86_64-code.fd")
+    firmware = next((candidate for candidate in firmware_candidates if candidate.is_file()), None)
+    if firmware is None:
+        raise RuntimeError("QEMU UEFI firmware not found; install OVMF")
+
+    # Match Redox mk/qemu.mk's default NVMe secondary disk. It is disposable
+    # test media; the persistence assertion is performed on the primary image.
+    extra_disk = checkout / "build" / "extra.img"
+    extra_disk.parent.mkdir(parents=True, exist_ok=True)
+    if not extra_disk.exists():
+        with extra_disk.open("wb") as stream:
+            stream.truncate(1024 * 1024 * 1024)
+
+    return [
+        qemu,
+        "-d", "guest_errors",
+        "-name", "Redox OS x86_64",
+        "-smp", "4",
+        "-m", "2048",
+        "-device", "qemu-xhci",
+        "-machine", "q35",
+        "-net", "none",
+        "-nographic",
+        "-vga", "none",
+        "-drive", f"file={image},format=raw,if=none,id=drv0",
+        "-device", "nvme,drive=drv0,serial=NVME_SERIAL",
+        "-drive", f"file={extra_disk},format=raw,if=none,id=drv1",
+        "-device", "nvme,drive=drv1,serial=NVME_EXTRA",
+        "-cpu", "core2duo",
+        "-bios", str(firmware),
+        "-chardev", "stdio,id=debug,signal=off,mux=on",
+        "-serial", "chardev:debug",
+        "-mon", "chardev=debug",
+    ]
+
+
 def run_guest(
     checkout: Path, image: Path, log_path: Path, timeout: int, write_probe: bool
 ) -> float:
@@ -43,17 +92,7 @@ def run_guest(
             f"QEMU checkout image mismatch: supplied {image}, expected {expected_image}"
         )
 
-    command = [
-        "make", "qemu",
-        "ARCH=x86_64",
-        "CONFIG_NAME=desktop",
-        "PODMAN_BUILD=0",
-        "SKIP_CHECK_TOOLS=1",
-        "gpu=no",
-        "kvm=no",
-        "net=no",
-        "serial=yes",
-    ]
+    command = qemu_command(checkout, image)
     started = time.monotonic()
     child = pexpect.spawn(
         command[0],
@@ -130,13 +169,11 @@ def main() -> int:
         for chunk in iter(lambda: image_stream.read(1024 * 1024), b""):
             digest_hash.update(chunk)
     digest = digest_hash.hexdigest()
-    qemu_version = subprocess.check_output(
-        ["qemu-system-x86_64", "--version"], text=True
-    ).splitlines()[0]
-    command = (
-        "make qemu ARCH=x86_64 CONFIG_NAME=desktop PODMAN_BUILD=0 SKIP_CHECK_TOOLS=1 "
-        "gpu=no kvm=no net=no serial=yes"
-    )
+    qemu_path = shutil.which("qemu-system-x86_64")
+    if qemu_path is None:
+        raise SystemExit("qemu-system-x86_64 is not installed")
+    qemu_version = subprocess.check_output([qemu_path, "--version"], text=True).splitlines()[0]
+    command = " ".join(shlex.quote(part) for part in qemu_command(checkout, image))
 
     started = time.time()
     values: dict[str, object] = {
