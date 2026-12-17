@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zharia/orun/blob/main/engineering/diagnostics/sftp-event.schema.json",
+  "title": "Ọ̀run SFTP diagnostic event",
+  "type": "object",
+  "required": ["schema_version", "event", "session_id", "monotonic_ns", "stage", "message"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "event": {"const": "orun.sftp.state"},
+    "session_id": {"type": "string", "minLength": 1},
+    "monotonic_ns": {"type": "integer", "minimum": 0},
+    "stage": {"enum": ["transport", "key-exchange", "host-key", "authentication", "channel", "subsystem", "sftp", "filesystem", "diagnostic"]},
+    "message": {"type": "string"}
+  },
+  "additionalProperties": false
+}

@@ -1,29 +1,28 @@
 use std::{env, time::Duration};
 
-use orun_sftp_core::{
-    AccessMode, BackendError, OpenOptions, RemoteFileSystem, RemoteObjectKind,
-};
+use orun_sftp_core::{AccessMode, BackendError, OpenOptions, RemoteFileSystem, RemoteObjectKind};
 use orun_sftp_russh::{ConnectionConfig, RusshBackend};
 
-fn test_config() -> Option<ConnectionConfig> {
-    Some(ConnectionConfig {
-        host: env::var("ORUN_SFTP_TEST_HOST").ok()?,
-        port: env::var("ORUN_SFTP_TEST_PORT").ok()?.parse().ok()?,
-        username: env::var("ORUN_SFTP_TEST_USERNAME").ok()?,
-        password: env::var("ORUN_SFTP_TEST_PASSWORD").ok()?,
-        host_key_openssh: env::var("ORUN_SFTP_TEST_HOST_KEY").ok()?,
+fn test_config() -> ConnectionConfig {
+    ConnectionConfig {
+        host: env::var("ORUN_SFTP_TEST_HOST").expect("SFTP test host"),
+        port: env::var("ORUN_SFTP_TEST_PORT")
+            .expect("SFTP test port")
+            .parse()
+            .expect("valid SFTP test port"),
+        username: env::var("ORUN_SFTP_TEST_USERNAME").expect("SFTP test username"),
+        password: env::var("ORUN_SFTP_TEST_PASSWORD").expect("SFTP test password"),
+        host_key_openssh: env::var("ORUN_SFTP_TEST_HOST_KEY").expect("pinned SFTP host key"),
         remote_root: "/home/runner".to_owned(),
         connect_timeout: Duration::from_secs(5),
         request_timeout: Duration::from_secs(5),
-    })
+    }
 }
 
 #[test]
+#[ignore = "requires the dedicated live OpenSSH acceptance harness"]
 fn openssh_sftp_file_and_directory_round_trip() {
-    let Some(config) = test_config() else {
-        eprintln!("skipping OpenSSH integration test: test server environment is absent");
-        return;
-    };
+    let config = test_config();
     let mut backend = RusshBackend::connect(config).expect("connect to pinned OpenSSH server");
     let path = "/home/runner/ws10-round-trip.txt";
     let renamed = "/home/runner/ws10-renamed.txt";
@@ -59,14 +58,60 @@ fn openssh_sftp_file_and_directory_round_trip() {
     backend.rename(path, renamed).expect("rename remote file");
     assert_eq!(backend.metadata(renamed).unwrap().size, 3);
     let root_entries = backend.read_directory("/home/runner").unwrap();
-    assert!(root_entries.iter().any(|entry| entry.name == "ws10-renamed.txt"));
+    assert!(
+        root_entries
+            .iter()
+            .any(|entry| entry.name == "ws10-renamed.txt")
+    );
     backend.remove_file(renamed).expect("remove renamed file");
 
+    let append_path = "/home/runner/ws10-append.txt";
+    let first = backend
+        .open(
+            append_path,
+            AccessMode::WriteOnly,
+            OpenOptions {
+                create: true,
+                exclusive: true,
+                append: true,
+                ..OpenOptions::default()
+            },
+        )
+        .expect("create append-mode file");
+    assert_eq!(backend.write(first, 0, b"alpha"), Ok(5));
+    backend.close(first).expect("close first append handle");
+
+    let second = backend
+        .open(
+            append_path,
+            AccessMode::WriteOnly,
+            OpenOptions {
+                append: true,
+                ..OpenOptions::default()
+            },
+        )
+        .expect("reopen file in append mode");
+    assert_eq!(backend.write(second, 0, b"beta"), Ok(4));
+    backend.close(second).expect("close second append handle");
+
+    let reader = backend
+        .open(append_path, AccessMode::ReadOnly, OpenOptions::default())
+        .expect("reopen appended file for reading");
+    let mut appended = [0u8; 16];
+    let count = backend.read(reader, 0, &mut appended).unwrap();
+    assert_eq!(&appended[..count], b"alphabeta");
+    backend.close(reader).expect("close append verification handle");
+    backend.remove_file(append_path).expect("remove append test file");
+
     let directory = "/home/runner/ws10-directory";
-    backend.create_directory(directory).expect("create remote directory");
+    backend
+        .create_directory(directory)
+        .expect("create remote directory");
     let entries = backend.read_directory("/home/runner").unwrap();
     assert!(entries.iter().any(|entry| entry.name == "ws10-directory"));
-    backend.remove_directory(directory).expect("remove remote directory");
+    backend
+        .remove_directory(directory)
+        .expect("remove remote directory");
 
     assert!(
         matches!(
@@ -101,11 +146,9 @@ fn openssh_sftp_file_and_directory_round_trip() {
 }
 
 #[test]
+#[ignore = "requires the dedicated live OpenSSH acceptance harness"]
 fn rejects_unpinned_server_host_key() {
-    let Some(mut config) = test_config() else {
-        eprintln!("skipping host-key test: test server environment is absent");
-        return;
-    };
+    let mut config = test_config();
     config.host_key_openssh = env::var("ORUN_SFTP_TEST_WRONG_HOST_KEY")
         .expect("workflow supplies a second, unrelated host key");
     assert!(matches!(
@@ -115,11 +158,9 @@ fn rejects_unpinned_server_host_key() {
 }
 
 #[test]
+#[ignore = "requires the dedicated live OpenSSH acceptance harness"]
 fn rejects_invalid_password_after_host_key_verification() {
-    let Some(mut config) = test_config() else {
-        eprintln!("skipping authentication test: test server environment is absent");
-        return;
-    };
+    let mut config = test_config();
     config.password = "definitely-not-the-test-password".to_owned();
     assert!(matches!(
         RusshBackend::connect(config),

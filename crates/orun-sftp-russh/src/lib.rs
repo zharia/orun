@@ -3,9 +3,9 @@ use std::{
     collections::HashMap,
     io,
     pin::Pin,
-    sync::Arc,
+    sync::{Arc, OnceLock},
     task::{Context, Poll},
-    time::Duration,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use orun_sftp_core::{
@@ -13,12 +13,12 @@ use orun_sftp_core::{
     RemoteMetadata, RemoteObjectKind,
 };
 use russh::{
-    client::{self, Handle},
     ChannelMsg,
+    client::{self, Handle},
     keys::{PublicKey, PublicKeyOrCertificate},
 };
 use russh_sftp::{
-    client::{error::Error as SftpError, RawSftpSession},
+    client::{RawSftpSession, error::Error as SftpError},
     extensions::FSYNC,
     protocol::{FileAttributes, FileType, OpenFlags, SftpHandle, StatusCode},
 };
@@ -78,7 +78,6 @@ impl client::Handler for PinnedHostKey {
     }
 }
 
-
 struct TracedTcpStream {
     inner: TcpStream,
     read_calls: usize,
@@ -136,15 +135,15 @@ impl AsyncWrite for TracedTcpStream {
                 Poll::Ready(Err(error)) => format!("error={error}"),
                 Poll::Pending => "pending".to_owned(),
             };
-            trace_event(&format!("TCP poll_write #{call}: offered={} {detail}", bytes.len()));
+            trace_event(&format!(
+                "TCP poll_write #{call}: offered={} {detail}",
+                bytes.len()
+            ));
         }
         result
     }
 
-    fn poll_flush(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-    ) -> Poll<io::Result<()>> {
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         let this = self.as_mut().get_mut();
         let call = this.flush_calls;
         this.flush_calls += 1;
@@ -160,10 +159,7 @@ impl AsyncWrite for TracedTcpStream {
         result
     }
 
-    fn poll_shutdown(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-    ) -> Poll<io::Result<()>> {
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         Pin::new(&mut self.as_mut().get_mut().inner).poll_shutdown(cx)
     }
 }
@@ -187,7 +183,8 @@ impl RusshBackend {
     pub fn connect(config: ConnectionConfig) -> Result<Self, BackendError> {
         let expected_key = PublicKey::from_openssh(&config.host_key_openssh)
             .map_err(|_| BackendError::InvalidInput)?;
-        let runtime = Builder::new_multi_thread().worker_threads(2)
+        let runtime = Builder::new_multi_thread()
+            .worker_threads(2)
             .enable_all()
             .build()
             .map_err(|_| BackendError::Other)?;
@@ -409,9 +406,10 @@ impl RusshBackend {
     }
 
     fn open_handle(&self, handle: BackendHandle) -> Result<&OpenHandle, BackendError> {
-        self.handles.get(&handle.0).ok_or(BackendError::InvalidHandle)
+        self.handles
+            .get(&handle.0)
+            .ok_or(BackendError::InvalidHandle)
     }
-
 }
 
 impl RemoteFileSystem for RusshBackend {
@@ -465,7 +463,10 @@ impl RemoteFileSystem for RusshBackend {
     }
 
     fn close(&mut self, handle: BackendHandle) -> Result<(), BackendError> {
-        let open = self.handles.remove(&handle.0).ok_or(BackendError::InvalidHandle)?;
+        let open = self
+            .handles
+            .remove(&handle.0)
+            .ok_or(BackendError::InvalidHandle)?;
         self.runtime
             .block_on(self.sftp.close(open.remote))
             .map(|_| ())
@@ -535,10 +536,7 @@ impl RemoteFileSystem for RusshBackend {
         Ok(convert_metadata(attrs.attrs))
     }
 
-    fn metadata_handle(
-        &mut self,
-        handle: BackendHandle,
-    ) -> Result<RemoteMetadata, BackendError> {
+    fn metadata_handle(&mut self, handle: BackendHandle) -> Result<RemoteMetadata, BackendError> {
         let open = self.open_handle(handle)?;
         let attrs = self
             .runtime
@@ -568,7 +566,9 @@ impl RemoteFileSystem for RusshBackend {
                 }
                 Err(SftpError::Status(status)) if status.status_code == StatusCode::Eof => break,
                 Err(error) => {
-                    let _ = self.runtime.block_on(self.sftp.close(directory.handle.clone()));
+                    let _ = self
+                        .runtime
+                        .block_on(self.sftp.close(directory.handle.clone()));
                     return Err(map_sftp_error(error));
                 }
             }
@@ -683,8 +683,50 @@ fn trace_event(message: &str) {
     if std::env::var_os("ORUN_SFTP_DEBUG").is_none() {
         return;
     }
+
+    static PROCESS_START: OnceLock<Instant> = OnceLock::new();
+    static SESSION_ID: OnceLock<String> = OnceLock::new();
+    let started = PROCESS_START.get_or_init(Instant::now);
+    let session_id = SESSION_ID.get_or_init(|| {
+        let epoch = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        format!("{}-{epoch}", std::process::id())
+    });
+    let lower = message.to_ascii_lowercase();
+    let stage = if lower.contains("host key") {
+        "host-key"
+    } else if lower.contains("authentication") {
+        "authentication"
+    } else if lower.contains("subsystem") {
+        "subsystem"
+    } else if lower.contains("channel") {
+        "channel"
+    } else if lower.contains("sftp") {
+        "sftp"
+    } else if lower.contains("tcp") {
+        "transport"
+    } else if lower.contains("key exchange") {
+        "key-exchange"
+    } else if lower.contains("remote") {
+        "filesystem"
+    } else {
+        "diagnostic"
+    };
+    let escaped = message
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
+        .replace('\r', "\\r");
+    let event = format!(
+        "{{\"schema_version\":1,\"event\":\"orun.sftp.state\",\"session_id\":\"{session_id}\",\"monotonic_ns\":{},\"stage\":\"{stage}\",\"message\":\"{escaped}\"}}",
+        started.elapsed().as_nanos()
+    );
     let line = format!("orun-sftp: {message}");
+    let structured = format!("orun-sftp-event: {event}");
     eprintln!("{line}");
+    eprintln!("{structured}");
     #[cfg(target_os = "redox")]
     {
         use std::io::Write;
@@ -693,7 +735,7 @@ fn trace_event(message: &str) {
             .append(true)
             .open("/home/root/orun-sftp-daemon.log")
         {
-            let _ = writeln!(file, "{line}");
+            let _ = writeln!(file, "{line}\n{structured}");
         }
     }
 }
@@ -727,122 +769,6 @@ fn map_sftp_error(error: SftpError) -> BackendError {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    #[ignore = "requires the dedicated live OpenSSH acceptance harness"]
-    fn openssh_server_exercises_live_sftp_operations_when_configured() {
-        let host = std::env::var("ORUN_SFTP_TEST_HOST").expect("SFTP test host");
-        let port = std::env::var("ORUN_SFTP_TEST_PORT")
-            .expect("SFTP test port")
-            .parse()
-            .expect("valid SFTP test port");
-        let username = std::env::var("ORUN_SFTP_TEST_USERNAME").expect("SFTP test username");
-        let password = std::env::var("ORUN_SFTP_TEST_PASSWORD").expect("SFTP test password");
-        let host_key_openssh =
-            std::env::var("ORUN_SFTP_TEST_HOST_KEY").expect("pinned SFTP host key");
-
-        let mut backend = RusshBackend::connect(ConnectionConfig {
-            host,
-            port,
-            username,
-            password,
-            host_key_openssh,
-            remote_root: "/home/runner".to_owned(),
-            connect_timeout: Duration::from_secs(10),
-            request_timeout: Duration::from_secs(15),
-        })
-        .expect("connect to the pinned OpenSSH SFTP test server");
-
-        let entries = backend.read_directory("/home/runner").unwrap();
-        assert!(entries.iter().any(|entry| entry.name.ends_with("from-host.txt")), "unexpected SFTP directory entries: {entries:?}");
-        assert_eq!(backend.metadata("/home/runner/from-host.txt").unwrap().kind, RemoteObjectKind::File);
-
-        let outside = backend.metadata("/home/runner/outside-link");
-        assert_eq!(outside, Err(BackendError::PermissionDenied));
-
-        let dangling = backend.metadata("/home/runner/dangling-link").unwrap();
-        assert_eq!(dangling.kind, RemoteObjectKind::Symlink);
-
-        let source = backend
-            .open(
-                "/home/runner/from-host.txt",
-                AccessMode::ReadOnly,
-                OpenOptions::default(),
-            )
-            .unwrap();
-        let mut contents = [0u8; 64];
-        let count = backend.read(source, 0, &mut contents).unwrap();
-        assert_eq!(&contents[..count], b"ORUN_FROM_HOST\n");
-        backend.close(source).unwrap();
-
-        let unique = format!(
-            "/home/runner/orun-live-sftp-{}-{}.txt",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        );
-        let handle = backend
-            .open(
-                &unique,
-                AccessMode::ReadWrite,
-                OpenOptions {
-                    create: true,
-                    exclusive: true,
-                    truncate: false,
-                    append: false,
-                },
-            )
-            .unwrap();
-        assert_eq!(backend.write(handle, 0, b"ORUN_LIVE_BACKEND").unwrap(), 17);
-        backend.close(handle).unwrap();
-
-        let renamed = format!("{unique}.renamed");
-        backend.rename(&unique, &renamed).unwrap();
-        let handle = backend
-            .open(&renamed, AccessMode::ReadOnly, OpenOptions::default())
-            .unwrap();
-        let mut written = [0u8; 32];
-        let count = backend.read(handle, 0, &mut written).unwrap();
-        assert_eq!(&written[..count], b"ORUN_LIVE_BACKEND");
-        backend.close(handle).unwrap();
-        backend.remove_file(&renamed).unwrap();
-        assert_eq!(backend.metadata(&renamed), Err(BackendError::NotFound));
-    }
-
-
-    #[test]
-    #[ignore = "requires the dedicated live OpenSSH acceptance harness"]
-    fn openssh_rejects_a_mismatched_pinned_host_key() {
-        let config = ConnectionConfig {
-            host: std::env::var("ORUN_SFTP_TEST_HOST").expect("SFTP test host"),
-            port: std::env::var("ORUN_SFTP_TEST_PORT").expect("SFTP test port").parse().expect("valid port"),
-            username: std::env::var("ORUN_SFTP_TEST_USERNAME").expect("SFTP test username"),
-            password: std::env::var("ORUN_SFTP_TEST_PASSWORD").expect("SFTP test password"),
-            host_key_openssh: std::env::var("ORUN_SFTP_TEST_WRONG_HOST_KEY").expect("wrong pinned host key"),
-            remote_root: "/home/runner".to_owned(),
-            connect_timeout: Duration::from_secs(10),
-            request_timeout: Duration::from_secs(15),
-        };
-        assert!(RusshBackend::connect(config).is_err(), "a mismatched host key must fail closed");
-    }
-
-    #[test]
-    #[ignore = "requires the dedicated live OpenSSH acceptance harness"]
-    fn openssh_rejects_an_incorrect_password() {
-        let config = ConnectionConfig {
-            host: std::env::var("ORUN_SFTP_TEST_HOST").expect("SFTP test host"),
-            port: std::env::var("ORUN_SFTP_TEST_PORT").expect("SFTP test port").parse().expect("valid port"),
-            username: std::env::var("ORUN_SFTP_TEST_USERNAME").expect("SFTP test username"),
-            password: "orun-deliberately-incorrect-password".to_owned(),
-            host_key_openssh: std::env::var("ORUN_SFTP_TEST_HOST_KEY").expect("pinned host key"),
-            remote_root: "/home/runner".to_owned(),
-            connect_timeout: Duration::from_secs(10),
-            request_timeout: Duration::from_secs(15),
-        };
-        assert_eq!(RusshBackend::connect(config).err(), Some(BackendError::PermissionDenied));
-    }
 
     #[test]
     fn remote_root_check_uses_component_boundaries() {

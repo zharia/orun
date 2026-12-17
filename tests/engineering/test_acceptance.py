@@ -52,6 +52,24 @@ class AcceptanceFrameworkTests(unittest.TestCase):
         self.assertEqual(category, "ssh-authentication")
         self.assertIn("password authentication", excerpt)
 
+
+    def test_sftp_event_normaliser_emits_versioned_jsonl(self) -> None:
+        event = {
+            "schema_version": 1, "event": "orun.sftp.state", "session_id": "test-session",
+            "monotonic_ns": 42, "stage": "authentication", "message": "password authentication accepted",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "daemon.log"
+            output = Path(directory) / "events.jsonl"
+            log.write_text("orun-sftp-event: " + json.dumps(event) + "\\n", encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "engineering/diagnostics/normalise_sftp.py"),
+                 str(log), "--output", str(output)],
+                cwd=ROOT, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(json.loads(output.read_text().splitlines()[0]), event)
+
     def test_diagnostics_redact_credentials_and_private_keys(self) -> None:
         source = "password=hunter2\n-----BEGIN OPENSSH PRIVATE KEY-----\nsecret-bytes\n-----END OPENSSH PRIVATE KEY-----"
         result = sanitise(source)
