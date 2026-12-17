@@ -54,10 +54,10 @@ jobs:
             .cache/redox-base.oci.tar
             ~/.cargo/registry
             ~/.cargo/git
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}
           restore-keys: |
+            redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}-
             redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
-            redox-build-${{ runner.os }}-
 
       - name: Install CI build and guest-test prerequisites
         shell: bash
@@ -72,7 +72,7 @@ jobs:
       - name: Validate cached Redox source and build configuration
         shell: bash
         env:
-          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}
+          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}
         run: |
           set -euo pipefail
           if [[ -d .cache/redox/.git ]]; then
@@ -246,7 +246,7 @@ jobs:
         if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
         shell: bash
         env:
-          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}
+          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}
         run: printf '%s\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
 
       - name: Save reusable Redox build cache
@@ -259,7 +259,7 @@ jobs:
             .cache/redox-base.oci.tar
             ~/.cargo/registry
             ~/.cargo/git
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}
 
       - name: Report reusable cache footprint
         if: always()
