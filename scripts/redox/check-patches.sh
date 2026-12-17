@@ -6,7 +6,7 @@ validate_pin
 need git
 
 daemon_recipe="$ORUN_ROOT/patches/redox/0002-orun-sftp-daemon-package.patch"
-grep -Fq 'COOKBOOK_CARGO_PATH=crates/orun-sftp-daemon' "$daemon_recipe" ||
+grep -Fq 'PACKAGE_PATH=crates/orun-sftp-daemon' "$daemon_recipe" ||
   die "daemon cookbook recipe must point Cargo at the standalone daemon manifest"
 
 kernel_pin_patch="$ORUN_ROOT/patches/redox/0004-pin-kernel-source.patch"
