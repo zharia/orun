@@ -119,8 +119,11 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
         with extra_disk.open("wb") as stream:
             stream.truncate(64 * 1024 * 1024)
 
-    host_key = os.environ["ORUN_SFTP_TEST_HOST_KEY"].strip()
-    wrong_host_key = os.environ["ORUN_SFTP_TEST_WRONG_HOST_KEY"].strip()
+    # OpenSSH public-key comments are presentation metadata, not key material.
+    # Drop them before embedding the key in an Ion double-quoted TOML command:
+    # generated runner comments contain @host text that Ion may treat as expansion.
+    host_key = public_key_material(os.environ["ORUN_SFTP_TEST_HOST_KEY"])
+    wrong_host_key = public_key_material(os.environ["ORUN_SFTP_TEST_WRONG_HOST_KEY"])
     password = os.environ["ORUN_SFTP_TEST_PASSWORD"]
     config_lines = [
         "[profiles.archive]",
