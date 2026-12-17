@@ -5,7 +5,10 @@ on:
     branches:
       - workstream/ws-10-redox-sftp
     paths:
-      - "tests/redox/trigger-sftp-smoke"
+      - ".github/workflows/ws10-redox-sftp-guest.yml"
+      - "crates/orun-sftp-russh/**"
+      - "crates/orun-sftp-daemon/**"
+      - "patches/redox/0002-orun-sftp-daemon-package.patch"
   workflow_dispatch:
 
 permissions:
