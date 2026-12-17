@@ -37,6 +37,8 @@ engineering/cache/validate-redox.sh validates the configured upstream, exact pin
 
 The Redox image itself must be verified against its build-produced SHA-256 evidence. Never treat a cache key as provenance or integrity proof.
 
+The guest-acceptance and manual image-build workflows share the same source-aware fingerprint: the Redox configuration, build scripts, recipes, patches, Cargo lockfile and all `crates/orun-sftp-*/**` inputs. The cache key is partitioned by the pinned Redox configuration and that fingerprint; compatible run-scoped entries can be restored by either workflow. A fingerprint mismatch retains the pinned source checkout and reusable OCI base image but discards compiled Redox outputs. Both workflows persist the fingerprint and save reusable state even after an interrupted or failed package/image build, so a subsequent run can resume rather than restart the entire toolchain build. The guest workflow also reports cache footprint to make cache-save failures visible. Rust source inputs are part of the fingerprint; changing transport or daemon code cannot silently reuse an old package build.
+
 ## CI policy
 
 The fast workflow runs formatting, transport-independent tests, Russh unit tests and Python syntax checks. Host OpenSSH protocol tests are an explicit stage, using a real server. The Redox guest workflow remains the final acceptance gate and must retain its guest console, daemon, OpenSSH, package repository and structured result evidence.
