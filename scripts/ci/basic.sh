@@ -57,6 +57,7 @@ grep -Fq 'crates/orun-sftp-*/**' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'Record Redox build fingerprint for resumable cache' .github/workflows/build-redox.yml
 grep -q 'Save reusable Redox build cache' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'github.run_id' .github/workflows/ws10-redox-sftp-guest.yml
+grep -q 'podman save --format oci-archive' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'patches/redox/**' .github/workflows/build-redox.yml
 grep -q 'upload-artifact@v4' .github/workflows/build-redox.yml
 grep -q 'redox-x86_64-desktop-' .github/workflows/build-redox.yml
