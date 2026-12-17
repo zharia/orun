@@ -54,7 +54,7 @@ jobs:
             .cache/redox-base.oci.tar
             ~/.cargo/registry
             ~/.cargo/git
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-daemon/Cargo.toml', 'crates/orun-sftp-core/Cargo.toml', 'crates/orun-sftp-redox/Cargo.toml', 'crates/orun-sftp-russh/Cargo.toml') }}
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}
           restore-keys: |
             redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
             redox-build-${{ runner.os }}-
@@ -72,7 +72,7 @@ jobs:
       - name: Validate cached Redox source and build configuration
         shell: bash
         env:
-          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-daemon/Cargo.toml', 'crates/orun-sftp-core/Cargo.toml', 'crates/orun-sftp-redox/Cargo.toml', 'crates/orun-sftp-russh/Cargo.toml') }}
+          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}
         run: |
           set -euo pipefail
           if [[ -d .cache/redox/.git ]]; then
@@ -242,15 +242,15 @@ jobs:
           rm -rf "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
           cp -a repo "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
 
-      - name: Record validated Redox build fingerprint
-        if: steps.package-build.outcome == 'success'
+      - name: Record Redox build fingerprint for resumable cache
+        if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
         shell: bash
         env:
-          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-daemon/Cargo.toml', 'crates/orun-sftp-core/Cargo.toml', 'crates/orun-sftp-redox/Cargo.toml', 'crates/orun-sftp-russh/Cargo.toml') }}
+          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}
         run: printf '%s\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
 
-      - name: Save validated Redox build cache
-        if: steps.package-build.outcome == 'success' && steps.redox-cache.outputs.cache-hit != 'true'
+      - name: Save reusable Redox build cache
+        if: always() && hashFiles('.cache/redox/.git/HEAD') != '' && steps.redox-cache.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
@@ -259,7 +259,14 @@ jobs:
             .cache/redox-base.oci.tar
             ~/.cargo/registry
             ~/.cargo/git
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-daemon/Cargo.toml', 'crates/orun-sftp-core/Cargo.toml', 'crates/orun-sftp-redox/Cargo.toml', 'crates/orun-sftp-russh/Cargo.toml') }}
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-*/**') }}
+
+      - name: Report reusable cache footprint
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          du -sh .cache/redox .cache/redox-base.oci.tar "$HOME/.cargo/registry" "$HOME/.cargo/git" 2>/dev/null || true
 
       - name: Upload signed Redox package repository
         uses: actions/upload-artifact@v4
