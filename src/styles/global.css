@@ -260,3 +260,16 @@ footer{padding:38px 0 48px;color:#8296AA;font-size:12px}.footer-inner{display:fl
 /* Keep accordion panels in the transition tree so their contents can fade away. */
 .image-accordion-panel{display:grid!important}
 .image-accordion-panel-inner{min-height:0;overflow:hidden}
+
+
+/* Site-wide page transitions: quiet, short fades rather than theatrical motion. */
+.page-transition{min-height:1px}
+::view-transition-old(root){animation:orun-page-out 180ms ease both}
+::view-transition-new(root){animation:orun-page-in 240ms ease both}
+@keyframes orun-page-out{from{opacity:1}to{opacity:0}}
+@keyframes orun-page-in{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*){animation-duration:1ms!important;animation-delay:0ms!important}
+}
