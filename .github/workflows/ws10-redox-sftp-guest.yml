@@ -355,6 +355,11 @@ jobs:
             fi
           done
           if [[ -s /tmp/orun-sftp-repo-http.pid ]]; then kill "$(cat /tmp/orun-sftp-repo-http.pid)" 2>/dev/null || true; fi
+          if [[ -s .orun/evidence/ws10-guest/sftp-daemon.log ]]; then
+            python3 engineering/diagnostics/normalise_sftp.py \
+              .orun/evidence/ws10-guest/sftp-daemon.log \
+              --output .orun/evidence/diagnostics/sftp-events.jsonl
+          fi
           python3 engineering/diagnostics/collect.py \
             --output .orun/evidence/diagnostics \
             --input guest=.orun/evidence/ws10-guest \

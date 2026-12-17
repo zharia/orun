@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import re
 from pathlib import Path
@@ -127,13 +128,13 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
         "request_timeout_secs = 15",
     ]
     config_command = (
-        "printf '%s\\n' "
+        "printf '%s\n' "
         + " ".join(shlex.quote(line) for line in config_lines)
         + " > /home/root/sftp.toml"
     )
     wrong_key_lines = [line.replace(host_key, wrong_host_key) for line in config_lines]
     wrong_key_config_command = (
-        "printf '%s\\n' "
+        "printf '%s\n' "
         + " ".join(shlex.quote(line) for line in wrong_key_lines)
         + " > /home/root/sftp-wrong-key.toml"
     )
@@ -149,6 +150,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
         timeout=timeout,
     )
     child.delaybeforesend = 0.15
+    daemon_log = ""
     with log_path.open("w", encoding="utf-8") as log:
         child.logfile_read = log
         try:
@@ -171,7 +173,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             # Use root for package installation rather than relying on sudo,
             # which is not part of the base desktop image.
             repo_config = (
-                "mkdir -p /etc/pkg.d && printf '%s\\n' "
+                "mkdir -p /etc/pkg.d && printf '%s\n' "
                 + shlex.quote(repo_url)
                 + " > /etc/pkg.d/50_orun"
             )
@@ -229,6 +231,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             daemon_log = run_command(
                 child, "cat /home/root/orun-sftp-daemon.log", timeout=15
             )
+            (log_path.parent / "sftp-daemon.log").write_text(daemon_log, encoding="utf-8")
             output = ""
             last_probe_error = ""
             for attempt in range(30):
@@ -244,6 +247,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 daemon_log = run_command(
                     child, "cat /home/root/orun-sftp-daemon.log", timeout=15
                 )
+                (log_path.parent / "sftp-daemon.log").write_text(daemon_log, encoding="utf-8")
             else:
                 serial_log = log_path.read_text(
                     encoding="utf-8", errors="replace"
@@ -285,11 +289,24 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             if "ORUN_FROM_REDOX" not in output:
                 raise RuntimeError("remote rename did not preserve file contents")
 
+            run_command(child, "echo ORUN_APPEND_FIRST > /scheme/sftp/archive/append-test.txt")
+            run_command(child, "echo ORUN_APPEND_SECOND >> /scheme/sftp/archive/append-test.txt")
+            output = run_command(child, "cat /scheme/sftp/archive/append-test.txt")
+            if "ORUN_APPEND_FIRST" not in output or "ORUN_APPEND_SECOND" not in output:
+                raise RuntimeError("SFTP append did not preserve both writes")
+            if output.index("ORUN_APPEND_FIRST") > output.index("ORUN_APPEND_SECOND"):
+                raise RuntimeError("SFTP append changed write order")
+            run_command(child, "rm /scheme/sftp/archive/append-test.txt")
+
             run_command(child, "echo DELETE_ME > /scheme/sftp/archive/delete-me.txt")
             run_command(child, "rm /scheme/sftp/archive/delete-me.txt")
             run_command(child, "mkdir /scheme/sftp/archive/guest-dir")
             run_command(child, "rmdir /scheme/sftp/archive/guest-dir")
 
+            daemon_log = run_command(
+                child, "cat /home/root/orun-sftp-daemon.log", timeout=15
+            )
+            (log_path.parent / "sftp-daemon.log").write_text(daemon_log, encoding="utf-8")
             child.sendcontrol("a")
             child.send("x")
             child.expect(pexpect.EOF, timeout=20)
@@ -298,6 +315,8 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 f"Redox guest SFTP scheme contract failed; inspect {log_path}"
             ) from error
         finally:
+            if daemon_log:
+                (log_path.parent / "sftp-daemon.log").write_text(daemon_log, encoding="utf-8")
             if child.isalive():
                 child.terminate(force=True)
 
@@ -324,8 +343,51 @@ def main() -> int:
             digest_hash.update(chunk)
     digest = digest_hash.hexdigest()
     started = time.time()
-    run_guest(checkout, image, args.repo_url, evidence / "sftp-guest.console.log", args.timeout)
+    try:
+        run_guest(checkout, image, args.repo_url, evidence / "sftp-guest.console.log", args.timeout)
+    except Exception as error:
+        (evidence / "sftp-guest-results.json").write_text(
+            json.dumps({
+                "schema_version": 1,
+                "result": "failed",
+                "redox_revision": os.environ.get("REDOX_REVISION", "unknown"),
+                "image_sha256": digest,
+                "started_epoch": started,
+                "finished_epoch": time.time(),
+                "failure": str(error),
+            }, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        raise
     finished = time.time()
+    checks = [
+        "compatible_package_repository_verified",
+        "guest_package_installation",
+        "wrong_host_key_rejected",
+        "password_authentication",
+        "sftp_subsystem_and_scheme_registration",
+        "remote_directory_listing",
+        "remote_root_symlink_escape_rejected",
+        "dangling_symlink_returns_enoent",
+        "host_file_read",
+        "guest_file_write_and_readback",
+        "append_preserves_write_order",
+        "remote_rename",
+        "remote_unlink",
+        "remote_mkdir_and_rmdir",
+    ]
+    (evidence / "sftp-guest-results.json").write_text(
+        json.dumps({
+            "schema_version": 1,
+            "result": "passed",
+            "redox_revision": os.environ.get("REDOX_REVISION", "unknown"),
+            "image_sha256": digest,
+            "started_epoch": started,
+            "finished_epoch": finished,
+            "checks": [{"id": check, "status": "passed"} for check in checks],
+        }, indent=2) + "\n",
+        encoding="utf-8",
+    )
     (evidence / "sftp-guest.env").write_text(
         "\n".join(
             [
