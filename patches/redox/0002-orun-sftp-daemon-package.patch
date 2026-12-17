@@ -24,38 +24,37 @@ new file mode 100644
 +template = "custom"
 +script = """
 +DYNAMIC_INIT
-+PACKAGE_PATH=crates/orun-sftp-daemon
++COOKBOOK_SOURCE="${COOKBOOK_SOURCE}/crates/orun-sftp-daemon"
 +cookbook_cargo
-+install -Dm644 "${COOKBOOK_SOURCE}/config/orun-sftp.example.toml" "${COOKBOOK_STAGE}/etc/orun/sftp.toml.example"
++install -Dm644 "${COOKBOOK_SOURCE}/../../config/orun-sftp.example.toml" "${COOKBOOK_STAGE}/etc/orun/sftp.toml.example"
 +"""
 +
-diff --git a/recipes/core/orun-sftp-transport-probe/recipe.toml b/recipes/core/orun-sftp-transport-probe/recipe.toml
-new file mode 100644
---- /dev/null
-+++ b/recipes/core/orun-sftp-transport-probe/recipe.toml
-@@ -0,0 +1,15 @@
-+[package]
-+description = "Direct Russh transport diagnostic for Redox OS"
-+
-+[source]
-+git = "https://github.com/zharia/orun.git"
-+rev = "8f8425e8401084b9d8059863646aae90ce364640"
-+shallow_clone = true
-+
-+[build]
-+template = "custom"
-+script = """
-+DYNAMIC_INIT
-+PACKAGE_PATH=crates/orun-sftp-transport-probe
-+cookbook_cargo
-+"""
-+
-diff --git a/config/base.toml b/config/base.toml
---- a/config/base.toml
-+++ b/config/base.toml
-@@ -86,4 +86,5 @@
-   "sudo",
-   "audio",
-   "orbital",
-+  "sftp",
- ]
++diff --git a/recipes/core/orun-sftp-transport-probe/recipe.toml b/recipes/core/orun-sftp-transport-probe/recipe.toml
++new file mode 100644
++--- /dev/null
++@@ -0,0 +1,15 @@
+++[package]
+++description = "Direct Russh transport diagnostic for Redox OS"
+++
+++[source]
+++git = "https://github.com/zharia/orun.git"
+++rev = "8f8425e8401084b9d8059863646aae90ce364640"
+++shallow_clone = true
+++
+++[build]
+++template = "custom"
+++script = """
+++DYNAMIC_INIT
+++COOKBOOK_SOURCE="${COOKBOOK_SOURCE}/crates/orun-sftp-transport-probe"
+++cookbook_cargo
+++"""
+++
++diff --git a/config/base.toml b/config/base.toml
++--- a/config/base.toml
+++++ b/config/base.toml
++@@ -86,4 +86,5 @@
++   "sudo",
++   "audio",
++   "orbital",
+++  "sftp",
++ ]
