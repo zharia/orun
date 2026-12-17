@@ -266,3 +266,7 @@ footer{padding:38px 0 48px;color:#8296AA;font-size:12px}.footer-inner{display:fl
 .parallax-credit a{color:#D8E9FA;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:700px){.parallax-section{min-height:unset;padding:70px 0;background-attachment:scroll;background-position:center}.parallax-section-content{min-height:unset}.parallax-panel{backdrop-filter:none}}
 @media(prefers-reduced-motion:reduce){.parallax-section{background-attachment:scroll}}
+
+/* Keep accordion panels in the transition tree so their contents can fade away. */
+.image-accordion-panel{display:grid!important}
+.image-accordion-panel-inner{min-height:0;overflow:hidden}
