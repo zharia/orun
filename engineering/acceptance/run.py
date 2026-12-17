@@ -12,6 +12,7 @@ import time
 import tomllib
 
 from engineering.acceptance.classify_failure import classify
+from engineering.diagnostics.collect import sanitise
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -56,6 +57,7 @@ def main() -> int:
     changed = changed_files(args.changed_from) if args.changed_from else None
     selected = select_checks(manifest.get("checks", []), args.stage, changed)
     print(f"Selected {len(selected)} checks for stage {args.stage}; changed-path filtering {'enabled' if changed is not None else 'disabled'}")
+    started_at = dt.datetime.now(dt.timezone.utc).isoformat()
     results = []
     for check in selected:
         check_id = check["id"]
@@ -70,14 +72,15 @@ def main() -> int:
                 completed = subprocess.run(check["command"], cwd=(ROOT / check.get("cwd", ".")).resolve(),
                     text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                     timeout=int(check.get("timeout_seconds", 300)), check=False, env=os.environ.copy())
-                log_path.write_text(completed.stdout, encoding="utf-8")
+                safe_output = sanitise(completed.stdout)
+                log_path.write_text(safe_output, encoding="utf-8")
                 result = {"id": check_id, "status": "passed" if completed.returncode == 0 else "failed",
                           "exit_code": completed.returncode}
             except subprocess.TimeoutExpired as error:
                 output = error.stdout or ""
                 if isinstance(output, bytes):
                     output = output.decode("utf-8", errors="replace")
-                log_path.write_text(output + "\nCHECK TIMED OUT\n", encoding="utf-8")
+                log_path.write_text(sanitise(output + "\nCHECK TIMED OUT\n"), encoding="utf-8")
                 result = {"id": check_id, "status": "failed", "reason": "timeout"}
         result["duration_seconds"] = round(time.monotonic() - started, 3)
         if result["status"] == "failed":
@@ -90,7 +93,7 @@ def main() -> int:
     if not results:
         raise SystemExit(f"manifest contains no checks for stage {args.stage!r}")
     document = {"schema_version": 1, "stage": args.stage,
-        "started_at": dt.datetime.now(dt.timezone.utc).isoformat(), "results": results,
+        "started_at": started_at, "results": results,
         "summary": {"passed": sum(x["status"] == "passed" for x in results),
                     "failed": sum(x["status"] == "failed" for x in results),
                     "blocked": sum(x["status"] == "blocked" for x in results)}}

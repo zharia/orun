@@ -10,9 +10,9 @@ def main() -> int:
     summary = data["summary"]
     print(f"# Acceptance: {data['stage']}\n")
     print(f"Passed: {summary['passed']} · Failed: {summary['failed']} · Blocked: {summary['blocked']}\n")
-    print("| Check | Result | Duration | Evidence |\n|---|---:|---:|---|")
+    print("| Check | Result | Category | Duration | Evidence |\n|---|---:|---|---:|---|")
     for item in data["results"]:
-        print(f"| {item['id']} | {item['status']} | {item['duration_seconds']}s | {item['log']} |")
+        print(f"| {item['id']} | {item['status']} | {item.get('failure_category', '—')} | {item['duration_seconds']}s | {item['log']} |")
     return 1 if summary["failed"] or summary["blocked"] else 0
 if __name__ == "__main__":
     raise SystemExit(main())
