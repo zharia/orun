@@ -7,6 +7,7 @@ publish = false
 [workspace]
 
 [dependencies]
+libc = "0.2"
 orun-sftp-core = { path = "../orun-sftp-core" }
 orun-sftp-redox = { path = "../orun-sftp-redox" }
 orun-sftp-russh = { path = "../orun-sftp-russh" }
