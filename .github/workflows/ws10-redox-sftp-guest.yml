@@ -422,7 +422,7 @@ jobs:
             --output .orun/evidence/diagnostics \
             --input guest=.orun/evidence/ws10-guest \
             --input host-integration=.orun/evidence/host-integration \
-            --input sshd=/tmp/orun-ws10-sshd.log \
+            --input sshd=.orun/evidence/ws10-guest/orun-ws10-sshd.log \
             --input repository-http=/tmp/orun-sftp-repo-http.log
 
       - name: Upload guest integration evidence
