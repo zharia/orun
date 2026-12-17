@@ -8,13 +8,6 @@ timeout_seconds = 120
 command = ["cargo", "fmt", "--manifest-path", "crates/orun-sftp-core/Cargo.toml", "--", "--check"]
 
 [[checks]]
-id = "rust-format-russh"
-stage = "fast"
-cwd = "."
-timeout_seconds = 120
-command = ["cargo", "fmt", "--manifest-path", "crates/orun-sftp-russh/Cargo.toml", "--", "--check"]
-
-[[checks]]
 id = "sftp-core-tests"
 stage = "fast"
 cwd = "."

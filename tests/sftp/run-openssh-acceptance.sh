@@ -6,4 +6,4 @@ for name in "${required[@]}"; do
   [[ -n "${!name:-}" ]] || { echo "missing required environment variable: $name" >&2; exit 2; }
 done
 export ORUN_SFTP_DEBUG=1
-cargo test --manifest-path crates/orun-sftp-russh/Cargo.toml --lib openssh_ -- --ignored --nocapture
+cargo test --manifest-path crates/orun-sftp-russh/Cargo.toml --test openssh -- --nocapture
