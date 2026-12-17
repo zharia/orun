@@ -36,7 +36,7 @@ const canonical = new URL(`/orun${routePath}`, Astro.site);
 <a class="nav-home" href="/orun/" aria-current={active === 'home' ? 'page' : undefined}>Overview</a>
 <details class="nav-explore">
 <summary><span>Explore</span><i aria-hidden="true"></i></summary>
-<div class="mega-menu"><div class="mega-intro"><span class="eyebrow">A field guide to Ọ̀run</span><strong>Understand the proposition. Examine the machinery.</strong><p>Start with the question, follow the architecture, then inspect the engineering evidence.</p><a href="/orun/roadmap/">Project status <span aria-hidden="true">↗</span></a></div>
+<div class="mega-menu"><div class="mega-intro"><strong>Understand the proposition. Examine the machinery.</strong><p>Start with the question, follow the architecture, then inspect the engineering evidence.</p><a href="/orun/roadmap/">Project status <span aria-hidden="true">↗</span></a></div>
 {groups.map(group => <div class="mega-group"><span class="mega-label">{group.title}</span><p>{group.note}</p>{group.links.map(link => <a class:list={['mega-link', active === link.key && 'is-active']} href={link.href} aria-current={active === link.key ? 'page' : undefined}><strong>{link.label}</strong><small>{link.detail}</small><span class="mega-arrow" aria-hidden="true">↗</span></a>)}</div>)}
 </div></details>
 <a class="nav-history" href="/orun/project/" aria-current={active === 'project' ? 'page' : undefined}>History</a>
