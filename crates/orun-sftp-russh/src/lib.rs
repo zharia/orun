@@ -461,6 +461,15 @@ impl RemoteFileSystem for RusshBackend {
         if options.truncate {
             flags |= OpenFlags::TRUNCATE;
         }
+        if options.append {
+            // SFTP APPEND makes the server append writes irrespective of the
+            // client-supplied offset. Omitting this flag silently overwrites
+            // existing data when a handle is reopened in append mode.
+            if !access.can_write() {
+                return Err(BackendError::PermissionDenied);
+            }
+            flags |= OpenFlags::APPEND;
+        }
 
         let opened = self
             .runtime
