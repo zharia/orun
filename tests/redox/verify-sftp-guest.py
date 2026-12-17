@@ -190,6 +190,9 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             output = run_command(child, "ls /usr/bin/orun-sftp-daemon", timeout=15)
             if "No such file or directory" not in output:
                 raise RuntimeError("base image unexpectedly contains the SFTP daemon")
+            output = run_command(child, "ls /usr/bin/orun-sftp-transport-probe", timeout=15)
+            if "No such file or directory" not in output:
+                raise RuntimeError("base image unexpectedly contains the diagnostic probe")
 
             # The standard Redox test image documents root/password access.
             # Use root for package installation rather than relying on sudo,
@@ -202,13 +205,43 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             # repository URL. There is no separate repo_config command: the
             # URL file above is the complete configuration step.
             run_command(child, "pkg test", timeout=90)
-            run_command(child, "pkg install orun-sftp-daemon", timeout=180, answer_yes=True)
+            run_command(child, "pkg install orun-sftp-daemon orun-sftp-transport-probe", timeout=240, answer_yes=True)
             output = run_command(child, "pkg info orun-sftp-daemon", timeout=30)
             if "orun-sftp-daemon" not in output:
                 raise RuntimeError("pkg info did not report the installed SFTP daemon")
             output = run_command(child, "ls /usr/bin/orun-sftp-daemon", timeout=30)
             if "/usr/bin/orun-sftp-daemon" not in output:
                 raise RuntimeError("installed SFTP daemon binary is missing")
+
+            output = run_command(child, "ls /usr/bin/orun-sftp-transport-probe", timeout=30)
+            if "/usr/bin/orun-sftp-transport-probe" not in output:
+                raise RuntimeError("installed direct Russh diagnostic probe is missing")
+
+            probe_prefix = (
+                "ORUN_RUSSH_PROBE_HOST=" + ion_quote("10.0.2.2")
+                + " ORUN_RUSSH_PROBE_PORT=2222"
+                + " ORUN_RUSSH_PROBE_USERNAME=" + ion_quote("runner")
+                + " ORUN_RUSSH_PROBE_PASSWORD=" + ion_quote(password)
+                + " ORUN_RUSSH_PROBE_HOST_KEY=" + ion_quote(os.environ["ORUN_SFTP_TEST_HOST_KEY"])
+            )
+            for ext_info_disabled in (False, True):
+                probe_command = probe_prefix
+                if ext_info_disabled:
+                    probe_command += " ORUN_RUSSH_PROBE_DISABLE_EXT_INFO=1"
+                probe_output = run_command(
+                    child,
+                    probe_command + " /usr/bin/orun-sftp-transport-probe",
+                    timeout=35,
+                )
+                if "RUSSH_PROBE result=PASS" not in probe_output:
+                    raise RuntimeError(
+                        "direct Russh guest probe failed "
+                        + ("with EXT_INFO disabled" if ext_info_disabled else "with EXT_INFO enabled")
+                        + f": {probe_output[-4000:]!r}"
+                    )
+                for marker in ("RUSSH_PROBE connect_stream=returned", "RUSSH_PROBE authentication=accepted"):
+                    if marker not in probe_output:
+                        raise RuntimeError(f"direct Russh guest probe omitted {marker}: {probe_output[-4000:]!r}")
 
             run_command(
                 child,
