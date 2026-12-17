@@ -266,7 +266,12 @@ impl RusshBackend {
                     BackendError::Disconnected
                 })?;
 
-            trace_event("SFTP subsystem request sent; initializing SFTP protocol");
+            trace_event("SFTP subsystem request queued; yielding to the Russh session driver");
+            // Channel requests are dispatched by Russh's session task. Give
+            // that task a scheduling opportunity before the SFTP codec starts
+            // waiting for the server's INIT/VERSION response.
+            tokio::task::yield_now().await;
+            trace_event("SFTP subsystem request dispatched; initializing SFTP protocol");
             let sftp = RawSftpSession::new(channel.into_stream());
             sftp.set_timeout(request_timeout.as_secs());
             let version = tokio::time::timeout(request_timeout, sftp.init())
