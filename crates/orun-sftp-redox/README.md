@@ -2,29 +2,36 @@
 
 Native Redox userspace scheme adapter for Ọ̀run's outbound SFTP client.
 
-This package implements `redox_scheme::scheme::SchemeSync` against the pinned Redox API:
+## API and integration
+
+The adapter implements `redox_scheme::scheme::SchemeSync` against the pinned Redox API:
 
 - `redox-scheme = 0.12.0`
 - `redox_syscall = 0.9.5`
 
-It is excluded from the root stable Cargo workspace because the pinned `redox-scheme` release currently requires nightly Rust. The dedicated GitHub Actions workflow runs its tests on nightly and cross-compiles it for `x86_64-unknown-redox`.
+It is excluded from the root stable Cargo workspace because the pinned `redox-scheme` release requires nightly Rust. The dedicated CI workflow tests it on nightly and cross-compiles it for `x86_64-unknown-redox`.
 
-## Integration boundary
+`SftpScheme` receives one `RemoteFileSystem` backend per configured profile. The daemon constructs the backends after loading protected credentials and strict host-key policy, registers the `sftp` scheme in the current process namespace, and services scheme requests. This is Redox's userspace scheme mechanism, not Linux FUSE or a POSIX `mount(2)` operation.
 
-`SftpScheme` receives one `RemoteFileSystem` backend per profile. The future SSH/SFTP transport constructs those backends after loading credentials and strict host-key policy, then calls `serve(scheme)`. `serve` creates a Redox scheme socket, registers the name `sftp` in the current namespace, and services requests until the socket closes.
+Applications address remote objects as:
 
-The production daemon in `crates/orun-sftp-daemon` loads protected runtime credentials and pinned host keys, constructs one Russh backend per profile, registers the resulting scheme, and serves requests. The snippet above remains a minimal API illustration rather than the daemon entry point.
+```text
+/scheme/sftp/<profile>/<remote-path>
+```
 
-## Deliberate limitations
+## Semantics and limitations
 
-- Client-only. No SSH/SFTP listener, server, or local filesystem export exists.
-- Remote-root confinement across symlinks must be enforced by the SFTP backend; lexical path validation alone is insufficient.
-- `fstat` and file `fsize` use handle-based metadata (SFTP FSTAT semantics), so an open file remains stat-able after rename; directory metadata remains path-based.
-- `fsync` delegates to the backend and never reports success by default.
-- Unsupported ownership, permission, mapping, and descriptor-passing operations are not emulated.
-- The adapter has been cross-compiled for `x86_64-unknown-redox` in CI and exercised in a booted guest package-installation harness. Live SFTP filesystem access remains unaccepted until the SSH handshake completes and the guest operations pass.
+- Client-only: no SSH/SFTP listener and no local filesystem export.
+- Remote-root checks include canonical SFTP path resolution. Lexical validation alone is not sufficient; server-side chroot remains recommended to close remote symlink/rename races.
+- File `fstat`/size use handle-based SFTP metadata, so an open file remains stat-able after rename. Directory metadata remains path-based.
+- File open flags include create, exclusive, truncate and append mapping where supported by SFTP v3.
+- `fsync` delegates to the backend and succeeds only when the server advertises `fsync@openssh.com` v1. Unsupported operations return explicit errors rather than simulated success.
+- Ownership, permission, mapping and descriptor-passing operations that cannot be represented faithfully are not emulated.
+- The synchronous adapter services requests serially. Backend network operations are bounded by timeouts, but a slow peer can delay other requests.
 
 ## Validation
+
+CI has passed native adapter integration, Redox target cross-compilation, SSH/SFTP backend and daemon target type-checking, and host OpenSSH transport/filesystem tests. The package-install Redox guest acceptance run is the remaining end-to-end release gate; it must demonstrate real scheme operations from the booted guest before this adapter is considered fully accepted.
 
 From the repository root:
 
