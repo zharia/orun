@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Keep upstream rustinstall outputs in the cached /root bind mount.
+
 checkout="${1:-.cache/redox}"
 home="$checkout/build/podman"
 [[ -d "$checkout/.git" ]] || { echo "Redox checkout is absent: $checkout" >&2; exit 1; }
