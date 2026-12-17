@@ -213,7 +213,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             )
             time.sleep(2)
             daemon_log = run_command(
-                child, "cat /tmp/orun-sftp-daemon.log", timeout=15
+                child, "cat /home/root/orun-sftp-daemon.log", timeout=15
             )
             output = ""
             last_probe_error = ""
