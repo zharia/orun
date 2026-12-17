@@ -2,9 +2,25 @@
 import '../styles/global.css';
 interface Props { title?: string; description?: string; active?: string; }
 const { title = 'Ọ̀run — The computer is no longer a place.', description = 'An open project exploring the computer as an enduring computational entity, independent of any one physical host.', active = '' } = Astro.props;
+const groups = [
+  { title: 'The proposition', note: 'Why a different kind of computer?', links: [
+    { href:'/orun/why/', label:'Why Ọ̀run', detail:'The problem and its consequences', key:'why' },
+    { href:'/orun/about/', label:'About the project', detail:'Mission, principles and governance', key:'about' },
+    { href:'/orun/applications/', label:'Applications', detail:'Where enduring machines may matter', key:'applications' },
+  ]},
+  { title: 'The engineering', note: 'How the system is conceived and built.', links: [
+    { href:'/orun/technology/', label:'Technology', detail:'The stack, design choices and trade-offs', key:'technology' },
+    { href:'/orun/redox/', label:'Redox OS & schemes', detail:'The operating-system foundation', key:'redox' },
+    { href:'/orun/architecture/', label:'Architecture', detail:'Identity, state, runtime and host', key:'architecture' },
+  ]},
+  { title: 'The project', note: 'History, progress and open questions.', links: [
+    { href:'/orun/project/', label:'History', detail:'Origins and technical milestones', key:'project' },
+    { href:'/orun/roadmap/', label:'Roadmap', detail:'What exists and what comes next', key:'roadmap' },
+    { href:'/orun/faq/', label:'Questions', detail:'Concise answers and clarifications', key:'faq' },
+  ]},
+];
 const routePath = Astro.url.pathname.startsWith('/orun') ? Astro.url.pathname.slice(5) : Astro.url.pathname;
 const canonical = new URL(`/orun${routePath}`, Astro.site);
-const links = [{href:'/orun/',label:'Overview',key:'home'},{href:'/orun/why/',label:'Why Ọ̀run',key:'why'},{href:'/orun/architecture/',label:'Architecture',key:'architecture'},{href:'/orun/applications/',label:'Applications',key:'applications'},{href:'/orun/project/',label:'Project',key:'project'},{href:'/orun/roadmap/',label:'Roadmap',key:'roadmap'},{href:'/orun/faq/',label:'FAQ',key:'faq'}];
 ---
 <!doctype html>
 <html lang="en"><head>
@@ -13,4 +29,19 @@ const links = [{href:'/orun/',label:'Overview',key:'home'},{href:'/orun/why/',la
 <link rel="canonical" href={canonical} /><link rel="icon" type="image/svg+xml" href="/orun/favicon.svg" />
 <meta property="og:type" content="website" /><meta property="og:title" content={title} /><meta property="og:description" content={description} /><meta property="og:site_name" content="Ọ̀run" /><meta property="og:image" content={new URL("/orun/social-card.svg", Astro.site)} /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content={title} /><meta name="twitter:description" content={description} /><meta name="twitter:image" content={new URL("/orun/social-card.svg", Astro.site)} />
 <title>{title}</title>
-</head><body><header><nav class="wrap nav" aria-label="Main navigation"><a class="brand" href="/orun/" aria-label="Ọ̀run home">Ọ̀run<span>.</span></a><div class="navlinks">{links.map(link => <a href={link.href} aria-current={active === link.key ? 'page' : undefined}>{link.label}</a>)}<a class="nav-cta" href="https://github.com/zharia/orun">GitHub ↗</a></div></nav></header><slot /><footer><div class="wrap footer-inner"><a class="brand" href="/orun/">Ọ̀run<span>.</span></a><div class="footer-note">An open research and engineering project. Capabilities are described as demonstrated, in progress or prospective—not conflated.</div><div class="footer-links"><a href="/orun/media/">Media kit</a><a href="https://github.com/zharia/orun">GitHub</a><a href="https://github.com/zharia/orun/blob/main/docs/PROJECT_SCOPE.md">Scope</a><a href="https://github.com/zharia/orun/blob/main/docs/ROADMAP.md">Technical roadmap</a></div></div></footer></body></html>
+</head><body>
+<header class="site-header"><nav class="wrap nav" aria-label="Main navigation">
+<a class="brand" href="/orun/" aria-label="Ọ̀run home">Ọ̀run<span>.</span></a>
+<a class="nav-home" href="/orun/" aria-current={active === 'home' ? 'page' : undefined}>Overview</a>
+<details class="nav-explore">
+<summary><span>Explore</span><i aria-hidden="true"></i></summary>
+<div class="mega-menu"><div class="mega-intro"><span class="eyebrow">A field guide to Ọ̀run</span><strong>Understand the proposition. Examine the machinery.</strong><p>Start with the question, follow the architecture, then inspect the engineering evidence.</p><a href="/orun/roadmap/">Project status <span aria-hidden="true">↗</span></a></div>
+{groups.map(group => <div class="mega-group"><span class="mega-label">{group.title}</span><p>{group.note}</p>{group.links.map(link => <a class:list={['mega-link', active === link.key && 'is-active']} href={link.href} aria-current={active === link.key ? 'page' : undefined}><strong>{link.label}</strong><small>{link.detail}</small><span class="mega-arrow" aria-hidden="true">↗</span></a>)}</div>)}
+</div></details>
+<a class="nav-history" href="/orun/project/" aria-current={active === 'project' ? 'page' : undefined}>History</a>
+<a class="nav-cta" href="https://github.com/zharia/orun" target="_blank" rel="noreferrer">Source code <span aria-hidden="true">↗</span></a>
+<details class="mobile-nav"><summary aria-label="Open site menu"><span class="menu-word">Menu</span><span class="menu-glyph" aria-hidden="true"><i></i><i></i></span></summary><div class="mobile-nav-panel"><div class="mobile-nav-heading">Explore Ọ̀run</div>{groups.map(group => <div class="mobile-nav-group"><span>{group.title}</span>{group.links.map(link => <a href={link.href} aria-current={active === link.key ? 'page' : undefined}>{link.label}<small>{link.detail}</small></a>)}</div>)}<a class="mobile-source" href="https://github.com/zharia/orun">View source on GitHub ↗</a></div></details>
+</nav></header>
+<slot />
+<footer><div class="wrap footer-inner"><a class="brand" href="/orun/">Ọ̀run<span>.</span></a><div class="footer-note">An open research and engineering project. Capabilities are described as demonstrated, in progress or prospective—not conflated.</div><div class="footer-links"><a href="/orun/media/">Media kit</a><a href="https://github.com/zharia/orun">GitHub</a><a href="https://github.com/zharia/orun/blob/main/docs/PROJECT_SCOPE.md">Scope</a><a href="https://github.com/zharia/orun/blob/main/docs/ROADMAP.md">Technical roadmap</a></div></div></footer>
+</body></html>
