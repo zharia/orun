@@ -72,3 +72,12 @@ The manifest associates checks with changed-path patterns. CI fetches sufficient
 - [SFTP event schema](../../engineering/diagnostics/sftp-event.schema.json)
 - [OpenSSH acceptance launcher](../../tests/sftp/run-openssh-acceptance.sh)
 - [Redox cache validator](../../engineering/cache/validate-redox.sh)
+
+
+## Run 45 finding: SSH key comments and Ion expansion
+
+Run 45 ([CI run](https://github.com/zharia/orun/actions/runs/50128846155)) advanced beyond the previous verifier failure. The guest successfully reached the published repository, completed repository testing and installed the SFTP daemon package; the host OpenSSH protocol acceptance also passed. The guest verifier then stopped while writing the deliberately incorrect host-key profile. The generated OpenSSH public-key line included its optional comment (for example, `root@runner-host`). Embedding that comment inside an Ion double-quoted command caused Ion to interpret the host portion as variable expansion. This was a guest-harness quoting defect, not a host-key verification failure.
+
+The verifier now normalises each public key to its algorithm and base64 key blob before constructing either TOML profile. The optional authorized_keys comment is discarded because it is not part of the cryptographic key. The shared normaliser rejects malformed public-key inputs, and acceptance unit tests cover both comment removal and malformed input. This also removes a class of runner-hostname-dependent failures rather than hard-coding the hostname seen in run 45.
+
+The next guest run must still prove wrong-key rejection, successful pinned-key authentication, TCP reachability, daemon startup, `/scheme/sftp` registration, and the read/write/append/rename/unlink/directory/symlink contract. Run 45 did **not** reach those assertions; package installation is now evidenced, but live scheme acceptance remains open.
