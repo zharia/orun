@@ -216,6 +216,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
 
             run_command(child, config_command)
             run_command(child, "rm -f /home/root/orun-sftp-daemon.log")
+            run_command(child, "export ORUN_SFTP_DEBUG=1")
             # Ion backgrounds the daemon with detached console streams. The
             # daemon therefore writes structured startup/failure diagnostics
             # to a guest file, while readiness is still established by a real
