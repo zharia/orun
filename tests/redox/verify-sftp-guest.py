@@ -217,20 +217,23 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             if "/usr/bin/orun-sftp-transport-probe" not in output:
                 raise RuntimeError("installed direct Russh diagnostic probe is missing")
 
-            probe_prefix = (
-                "ORUN_RUSSH_PROBE_HOST=" + ion_quote("10.0.2.2")
-                + " ORUN_RUSSH_PROBE_PORT=2222"
-                + " ORUN_RUSSH_PROBE_USERNAME=" + ion_quote("runner")
-                + " ORUN_RUSSH_PROBE_PASSWORD=" + ion_quote(password)
-                + " ORUN_RUSSH_PROBE_HOST_KEY=" + ion_quote(os.environ["ORUN_SFTP_TEST_HOST_KEY"])
-            )
+            probe_environment = {
+                "ORUN_RUSSH_PROBE_HOST": "10.0.2.2",
+                "ORUN_RUSSH_PROBE_PORT": "2222",
+                "ORUN_RUSSH_PROBE_USERNAME": "runner",
+                "ORUN_RUSSH_PROBE_PASSWORD": password,
+                "ORUN_RUSSH_PROBE_HOST_KEY": os.environ["ORUN_SFTP_TEST_HOST_KEY"],
+            }
+            for name, value in probe_environment.items():
+                run_command(child, "export " + name + "=" + ion_quote(value))
             for ext_info_disabled in (False, True):
-                probe_command = probe_prefix
-                if ext_info_disabled:
-                    probe_command += " ORUN_RUSSH_PROBE_DISABLE_EXT_INFO=1"
+                run_command(
+                    child,
+                    "export ORUN_RUSSH_PROBE_DISABLE_EXT_INFO=" + ("1" if ext_info_disabled else "0"),
+                )
                 probe_output = run_command(
                     child,
-                    probe_command + " /usr/bin/orun-sftp-transport-probe",
+                    "/usr/bin/orun-sftp-transport-probe",
                     timeout=35,
                 )
                 if "RUSSH_PROBE result=PASS" not in probe_output:
