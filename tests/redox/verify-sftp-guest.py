@@ -182,7 +182,9 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             # POSIX printf '%s\\n' command trips Ion's single-quote parser.
             run_command(child, "mkdir -p /etc/pkg.d")
             run_command(child, f"echo {repo_url} > /etc/pkg.d/50_orun")
-            run_command(child, repo_config)
+            # Redox pkg reads each non-comment line in /etc/pkg.d as a
+            # repository URL. There is no separate repo_config command: the
+            # URL file above is the complete configuration step.
             run_command(child, "pkg test", timeout=90)
             run_command(child, "pkg install orun-sftp-daemon", timeout=180, answer_yes=True)
             output = run_command(child, "pkg info orun-sftp-daemon", timeout=30)
