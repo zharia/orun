@@ -19,7 +19,7 @@ The base image build evidence records the resolved kernel dependency as `redox_s
 1. Implement SFTP as a userspace scheme named `sftp`, accessible at `/scheme/sftp/<profile>/<remote-path>`.
 2. Use the upstream `redox-scheme` provider interface (`SchemeSync` initially) rather than implementing raw kernel scheme-v2 packet handling directly.
 3. Keep one scheme daemon and dispatch the first path component to a configured remote profile. Each profile owns its SSH connection/session pool and remote-root policy.
-4. Use the pure-Rust Russh client (russh 0.66.1) with russh-sftp 4.0.0, Tokio's multi-thread runtime (two workers) and the ring crypto backend. These versions are exact-pinned in the transport crate and cross-compiled for x86_64-unknown-redox.
+4. Use the pure-Rust Russh client (russh 0.66.1) with russh-sftp 4.0.0, Tokio's multi-thread runtime configured with one worker; connection and authentication orchestration is scheduled as a worker task alongside Russh's session task and the ring crypto backend. These versions are exact-pinned in the transport crate and cross-compiled for x86_64-unknown-redox.
 5. Verify the server using an explicitly pinned OpenSSH public-key line. Unknown keys and certificates are rejected; no trust-on-first-use fallback is permitted.
 6. Use password authentication from a runtime secret file owned by the daemon user and mode 0600 or stricter. Do not place passwords in TOML, process arguments or environment variables.
 7. Keep the SFTP backend behind the transport-independent RemoteFileSystem contract.
