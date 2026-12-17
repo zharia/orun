@@ -37,7 +37,7 @@ jobs:
   guest-sftp:
     name: Publish package repository and install it in an unmodified Redox guest
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 360
     steps:
       - name: Check out WS-10
         uses: actions/checkout@v4
@@ -71,10 +71,10 @@ jobs:
         run: |
           set -euo pipefail
           source config/redox.env
-          [[ -d .cache/redox/.git ]] || {
-            echo "The restored cache does not contain a Redox source checkout." >&2
-            exit 1
-          }
+          if [[ ! -d .cache/redox/.git ]]; then
+            echo "No compatible Redox source cache was restored; prepare.sh will fetch the pinned source and the package target will bootstrap its toolchain."
+            exit 0
+          fi
           origin="$(git -C .cache/redox remote get-url origin)"
           [[ "$origin" == "$REDOX_SOURCE_URL" ]] || {
             echo "Cached Redox checkout has unexpected origin: $origin" >&2
