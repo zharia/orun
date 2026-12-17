@@ -2,7 +2,8 @@
 import '../styles/global.css';
 interface Props { title?: string; description?: string; active?: string; }
 const { title = 'Ọ̀run — The computer is no longer a place.', description = 'An open project exploring the computer as an enduring computational entity, independent of any one physical host.', active = '' } = Astro.props;
-const canonical = new URL(`/orun${Astro.url.pathname.replace(/^\\/orun/, '')}`, Astro.site);
+const routePath = Astro.url.pathname.startsWith('/orun') ? Astro.url.pathname.slice(5) : Astro.url.pathname;
+const canonical = new URL(`/orun${routePath}`, Astro.site);
 const links = [{href:'/orun/',label:'Overview',key:'home'},{href:'/orun/why/',label:'Why Ọ̀run',key:'why'},{href:'/orun/architecture/',label:'Architecture',key:'architecture'},{href:'/orun/applications/',label:'Applications',key:'applications'},{href:'/orun/project/',label:'Project',key:'project'},{href:'/orun/roadmap/',label:'Roadmap',key:'roadmap'},{href:'/orun/faq/',label:'FAQ',key:'faq'}];
 ---
 <!doctype html>
