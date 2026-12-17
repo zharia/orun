@@ -67,6 +67,10 @@ The Azure-figured material artwork is reserved for selected identity surfaces an
 
 Motion is used to explain hierarchy and create editorial pacing, not to decorate every section.
 
+### Site-wide page transitions
+
+Astro's native client-side router is enabled in the shared layout. Internal page navigation swaps the page without a full document reload and applies a short, low-contrast fade: approximately 180 ms on exit and 240 ms on entry. The header and footer participate in the same root transition; external links retain normal browser navigation. The effect is intentionally quiet and must not delay navigation or obscure content. Reduced-motion preferences collapse view-transition animation to an effectively instantaneous change. Scripts that bind to replaced page content must initialise on Astro's `astro:page-load` lifecycle event; do not assume a full reload occurs.
+
 ### Homepage image accordion
 
 The six-industry accordion has one expanded item at a time. Selecting the open item closes it; selecting another transfers the expanded state. The transition combines:
@@ -114,7 +118,8 @@ Before committing a website visual change:
 - [ ] Keep technical diagrams as diagrams; do not substitute decorative photography for precise models.
 - [ ] Check responsive layouts and content overflow.
 - [ ] Check keyboard operation, ARIA state, inert/hidden content and focus visibility.
-- [ ] Check reduced-motion behaviour.
+- [ ] Check reduced-motion behaviour, including the site-wide page fade.
+- [ ] Navigate between internal pages and verify that page scripts and navigation controls reinitialise after client-side swaps.
 - [ ] Run `npm run check` and `npm run build` through the Pages workflow.
 - [ ] Verify the latest Pages run before claiming deployment.
 - [ ] Record browser visual QA separately and only when it has actually been performed.
