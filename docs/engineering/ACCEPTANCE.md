@@ -112,3 +112,12 @@ The verifier now imports the shared helper and explicitly adds the repository ro
 ## Redox SFTP package source identity
 
 The guest acceptance workflow must build `orun-sftp-daemon` from the same Ọ̀run commit being tested. The Redox cookbook recipe is a separate Git source, so its revision must be set to the workflow checkout SHA after the pinned Redox checkout is prepared and before the package build starts. The workflow validates this pin before invoking the cookbook build. A successful package build from an older recipe revision is not evidence for the current client transport implementation.
+
+
+## Run 50/51 finding: post-KEX session driver is not servicing authentication
+
+Runs 50 and 51 ([run 50](https://github.com/zharia/orun/actions/runs/50144216939), [run 51](https://github.com/zharia/orun/actions/runs/50144224773)) now prove that the guest package source revision exactly matches the workflow checkout SHA. Package compilation/publication, guest repository setup and package installation all succeed. The host OpenSSH protocol contract also remains green.
+
+The guest daemon completes TCP connection, strict SSH key exchange and pinned host-key verification. It queues the password-authentication operation, but the OpenSSH server records no USERAUTH_REQUEST packet and closes the connection only when the client-side timeout tears the session down. The guest therefore never reaches channel creation, SFTP INIT/VERSION or /scheme/sftp registration. This evidence places the fault in the client-side Russh session driver after its initial KEX completion signal; it does not indicate a password rejection or a filesystem-adapter defect.
+
+The Russh 0.66.1 source confirms that connect_stream spawns its session loop with tokio::spawn, then resolves its KEX-completion future before the caller can submit authentication. The current implementation used a two-worker Tokio runtime and an additional yield_now, but the guest trace showed no subsequent socket read or write from the spawned session loop. The backend now uses Tokio's current-thread executor so the spawned Russh task and the synchronous scheme backend's block_on operations are driven on one executor thread. This is a targeted scheduler compatibility experiment, not yet a proven fix. The next guest run must show a USERAUTH_REQUEST at OpenSSH and an authentication response in the daemon trace before proceeding to subsystem and filesystem acceptance. Keep WS-10 open until the complete guest contract passes.
