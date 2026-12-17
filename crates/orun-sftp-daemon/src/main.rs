@@ -49,7 +49,10 @@ fn read_password_file(path: &str) -> Result<String, Box<dyn Error>> {
     if !metadata.file_type().is_file() {
         return Err(format!("password secret is not a regular file: {path}").into());
     }
-    if metadata.uid() != libc::geteuid() {
+    // SAFETY: geteuid is a side-effect-free query of the calling process's
+    // effective user ID; it has no pointer arguments or other preconditions.
+    let effective_uid = unsafe { libc::geteuid() };
+    if metadata.uid() != effective_uid {
         return Err(format!("password secret must be owned by the daemon effective user: {path}").into());
     }
     if metadata.permissions().mode() & 0o7777 & !0o600 != 0 {
