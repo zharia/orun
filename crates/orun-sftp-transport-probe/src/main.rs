@@ -39,6 +39,18 @@ fn required(name: &str) -> Result<String, Box<dyn std::error::Error>> {
     env::var(name).map_err(|_| format!("missing required environment variable {name}").into())
 }
 
+async fn verify_tokio_timer() -> Result<(), Box<dyn std::error::Error>> {
+    println!("RUSSH_PROBE tokio_timer=starting");
+    tokio::time::timeout(
+        Duration::from_secs(2),
+        tokio::time::sleep(Duration::from_millis(50)),
+    )
+    .await
+    .map_err(|_| "Tokio timer preflight timed out")?;
+    println!("RUSSH_PROBE tokio_timer=completed");
+    Ok(())
+}
+
 async fn connect_and_authenticate() -> Result<(), Box<dyn std::error::Error>> {
     let host = required("ORUN_RUSSH_PROBE_HOST")?;
     let port: u16 = env::var("ORUN_RUSSH_PROBE_PORT")
@@ -94,7 +106,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let entropy = orun_sftp_transport_probe::secure_random_bytes()?;
     println!("RUSSH_PROBE entropy=ready bytes={}", entropy.len());
     let runtime = Builder::new_current_thread().enable_all().build()?;
-    runtime.block_on(connect_and_authenticate())
+    runtime.block_on(async {
+        verify_tokio_timer().await?;
+        connect_and_authenticate().await
+    })
 }
 
 fn main() -> ExitCode {
