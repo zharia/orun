@@ -17,3 +17,51 @@ footer{padding:38px 0 48px;color:#8296AA;font-size:12px}.footer-inner{display:fl
 .architecture-figure{margin:38px 0 0;}
 .architecture-figure .architecture-art{max-width:100%;}
 .architecture-figure .media-caption{margin-top:14px;}
+
+
+/* Editorial rhythm: spacious pauses, purposeful interruptions and tactile detail. */
+:focus-visible{outline:2px solid var(--sky);outline-offset:4px}
+::selection{background:var(--azure);color:#fff}
+.hero{background-attachment:fixed}
+.breather{padding:clamp(92px,13vw,176px) 0;background:#030D18}
+.breather-inner{max-width:900px}
+.breather .breather-line{display:block;width:42px;height:1px;background:var(--sky);margin-bottom:28px}
+.breather blockquote{margin:0;font-size:clamp(28px,5.3vw,62px);line-height:1.18;letter-spacing:-.055em;font-weight:500}
+.breather blockquote em{color:var(--sky);font-style:normal}
+.breather p{max-width:590px;margin:26px 0 0;color:var(--muted);font-size:14px;line-height:1.9}
+.editorial-breakout{position:relative;isolation:isolate;overflow:hidden;padding:clamp(54px,8vw,100px) 0;border-block:1px solid var(--line);background:#061321}
+.editorial-breakout:before{content:'';position:absolute;z-index:-1;inset:0;background:url('/orun/azure-figured-wood.svg') center 46%/cover;opacity:.24;transform:scale(1.08)}
+.editorial-breakout:after{content:'';position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,#020A13 0%,rgba(2,10,19,.84) 50%,rgba(2,10,19,.35) 100%)}
+.editorial-breakout .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(220px,.6fr);gap:60px;align-items:end}
+.editorial-breakout h2{max-width:700px;margin:16px 0 0;font-size:clamp(34px,5vw,58px)}
+.editorial-breakout p{max-width:420px;color:#C0CFDD;font-size:14px;line-height:1.9;margin:0}
+.did-you-know{margin-top:28px;padding:22px 24px 24px;border-left:2px solid var(--sky);background:linear-gradient(110deg,rgba(8,67,134,.24),rgba(6,19,33,.86))}
+.did-label{display:block;color:var(--sky);font:10px ui-monospace,monospace;letter-spacing:.16em}
+.did-you-know p{margin:12px 0 0;color:#C0CFDD;font-size:13px;line-height:1.85}
+.did-you-know code{color:#fff;font-size:.92em}
+.history-timeline{position:relative;margin:58px 0 0;padding:0}
+.history-timeline:before{content:'';position:absolute;left:35px;top:18px;bottom:42px;width:1px;background:linear-gradient(to bottom,rgba(100,166,247,.75),rgba(100,166,247,.28) 75%,transparent)}
+.history-entry{position:relative;display:grid;grid-template-columns:72px minmax(0,1fr);gap:34px;padding:0 0 68px}
+.history-marker{position:relative;z-index:1;display:flex;align-items:flex-start;justify-content:center}
+.history-marker span{display:grid;place-items:center;width:72px;height:72px;border:1px solid rgba(100,166,247,.5);background:#061321;color:var(--sky);font:13px ui-monospace,monospace}
+.history-copy{max-width:760px;padding:4px 0 0}
+.history-meta{display:flex;flex-wrap:wrap;align-items:center;gap:14px;color:var(--sky);font:10px ui-monospace,monospace;letter-spacing:.13em}
+.history-state{padding:5px 8px;border:1px solid var(--line);color:#9EB0C2;font-size:9px;letter-spacing:.08em}
+.history-state.is-current{border-color:rgba(100,166,247,.55);color:var(--sky)}
+.history-state.is-planned{border-style:dashed;color:#9EB0C2}
+.history-copy h3{max-width:650px;margin:18px 0 12px;font-size:clamp(24px,3.2vw,36px);letter-spacing:-.05em}
+.history-copy p{max-width:700px;margin:0;color:var(--muted);font-size:14px;line-height:1.95}
+.history-foot{margin-top:22px;padding-top:13px;border-top:1px solid var(--line);color:#829BB3;font:10px ui-monospace,monospace;letter-spacing:.06em}
+.history-entry.is-future .history-marker span{border-style:dashed;color:#91A6BA}
+.history-entry.is-future .history-copy{opacity:.8}
+.history-note{margin:4px 0 0 106px;max-width:760px;padding:24px 28px;border:1px solid var(--line);background:var(--panel)}
+.history-note p{margin:12px 0 0;color:var(--muted);font-size:13px;line-height:1.85}
+@media(max-width:700px){
+ .hero{background-attachment:scroll}
+ .editorial-breakout .wrap{grid-template-columns:1fr;gap:22px}
+ .history-timeline:before{left:23px}
+ .history-entry{grid-template-columns:48px minmax(0,1fr);gap:20px;padding-bottom:48px}
+ .history-marker span{width:48px;height:48px;font-size:11px}
+ .history-note{margin-left:68px;padding:20px}
+}
+@media(prefers-reduced-motion:reduce){.hero{background-attachment:scroll}}
