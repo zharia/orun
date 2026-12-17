@@ -47,8 +47,14 @@ impl client::Handler for PinnedHostKey {
         presented: &PublicKeyOrCertificate,
     ) -> Result<bool, Self::Error> {
         // Certificates are deliberately not accepted until a CA trust model exists.
-        Ok(presented.certificate().is_none()
-            && presented.public_key().key_data() == self.expected.key_data())
+        let accepted = presented.certificate().is_none()
+            && presented.public_key().key_data() == self.expected.key_data();
+        trace_event(if accepted {
+            "server host key accepted"
+        } else {
+            "server host key rejected"
+        });
+        Ok(accepted)
     }
 }
 
@@ -78,6 +84,7 @@ impl RusshBackend {
 
         let connect_timeout = config.connect_timeout;
         let request_timeout = config.request_timeout;
+        trace_event("starting SSH TCP and key-exchange handshake");
         let (ssh, sftp, remote_root, fsync_supported) = runtime.block_on(async move {
             let mut ssh = tokio::time::timeout(
                 connect_timeout,
@@ -96,6 +103,7 @@ impl RusshBackend {
                 BackendError::Disconnected
             })?;
 
+            trace_event("SSH transport established; starting password authentication");
             let authenticated = tokio::time::timeout(
                 connect_timeout,
                 ssh.authenticate_password(&config.username, &config.password),
@@ -107,8 +115,10 @@ impl RusshBackend {
                 BackendError::Disconnected
             })?;
             if !authenticated.success() {
+                trace_event("SSH password authentication rejected");
                 return Err(BackendError::PermissionDenied);
             }
+            trace_event("SSH password authentication accepted");
 
             let channel = tokio::time::timeout(connect_timeout, ssh.channel_open_session())
                 .await
@@ -117,6 +127,7 @@ impl RusshBackend {
                     debug_error("SSH channel open", &error);
                     BackendError::Disconnected
                 })?;
+            trace_event("SSH session channel opened; requesting SFTP subsystem");
             tokio::time::timeout(connect_timeout, channel.request_subsystem(true, "sftp"))
                 .await
                 .map_err(|_| BackendError::TimedOut)?
@@ -125,12 +136,14 @@ impl RusshBackend {
                     BackendError::Disconnected
                 })?;
 
+            trace_event("SFTP subsystem accepted; initializing SFTP protocol");
             let sftp = RawSftpSession::new(channel.into_stream());
             sftp.set_timeout(request_timeout.as_secs());
             let version = tokio::time::timeout(request_timeout, sftp.init())
                 .await
                 .map_err(|_| BackendError::TimedOut)?
                 .map_err(map_sftp_error)?;
+            trace_event("SFTP protocol initialized; resolving remote root");
             let fsync_supported = version
                 .extensions
                 .get(FSYNC)
@@ -150,6 +163,7 @@ impl RusshBackend {
                 .filter(|path| path.starts_with('/'))
                 .ok_or(BackendError::InvalidInput)?;
 
+            trace_event("remote root resolved; SFTP backend ready");
             Ok::<_, BackendError>((ssh, sftp, remote_root, fsync_supported))
         })?;
 
@@ -498,9 +512,28 @@ fn ensure_within_root(root: &str, candidate: &str) -> Result<(), BackendError> {
     }
 }
 
+fn trace_event(message: &str) {
+    if std::env::var_os("ORUN_SFTP_DEBUG").is_none() {
+        return;
+    }
+    let line = format!("orun-sftp: {message}");
+    eprintln!("{line}");
+    #[cfg(target_os = "redox")]
+    {
+        use std::io::Write;
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open("/home/root/orun-sftp-daemon.log")
+        {
+            let _ = writeln!(file, "{line}");
+        }
+    }
+}
+
 fn debug_error(scope: &str, error: &dyn std::fmt::Debug) {
     if std::env::var_os("ORUN_SFTP_DEBUG").is_some() {
-        eprintln!("orun-sftp: {scope} failed: {error:?}");
+        trace_event(&format!("{scope} failed: {error:?}"));
     }
 }
 
