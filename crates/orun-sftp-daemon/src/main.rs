@@ -80,7 +80,7 @@ fn diagnostic(message: &str) {
     let result = OpenOptions::new()
         .create(true)
         .append(true)
-        .open("/tmp/orun-sftp-daemon.log")
+        .open("/home/root/orun-sftp-daemon.log")
         .and_then(|mut file| writeln!(file, "{message}"));
     if let Err(error) = result {
         eprintln!("orun-sftp-daemon: could not append diagnostic log: {error}");
