@@ -31,4 +31,4 @@ The pinned desktop image patch installs `orun-sftp-daemon` at `/usr/bin/orun-sft
 - Remote fsync is supported only when the server advertises `fsync@openssh.com` version 1; otherwise fsync returns an unsupported error.
 - The first authentication method is password authentication from a private runtime secret file. Private-key authentication and a persistent credential agent are not yet implemented.
 
-This is an initial daemon integration. The live OpenSSH host integration test and Redox target type-check are the current gates; a booted Redox guest mount remains outstanding.
+The host OpenSSH integration suite and Redox target type-check pass. In a booted Redox guest, TCP connectivity and pinned host-key verification succeed, but Russh does not yet return from its initial SSH key-exchange handshake. Password authentication, SFTP subsystem startup and the guest filesystem operation suite remain outstanding; see the guest integration evidence and DEBUG3 sshd trace.
