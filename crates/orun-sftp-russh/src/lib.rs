@@ -270,8 +270,12 @@ impl RusshBackend {
             trace_event("SFTP subsystem request queued; awaiting SSH channel acknowledgement");
             let acknowledgement = tokio::time::timeout(connect_timeout, channel.wait())
                 .await
-                .map_err(|_| BackendError::TimedOut)?
-                .ok_or(BackendError::Disconnected)?;
+                .map_err(|_| BackendError::TimedOut)?;
+            let Some(acknowledgement) = acknowledgement else {
+                trace_event("SSH session channel closed before subsystem acknowledgement");
+                return Err(BackendError::Disconnected);
+            };
+            trace_event(&format!("received SSH channel response: {acknowledgement:?}"));
             match acknowledgement {
                 ChannelMsg::Success => trace_event("SSH peer accepted the SFTP subsystem"),
                 ChannelMsg::Failure => {
