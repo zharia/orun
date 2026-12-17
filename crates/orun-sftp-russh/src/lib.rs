@@ -247,15 +247,19 @@ impl RusshBackend {
                     BackendError::Disconnected
                 })?;
             trace_event("SSH session channel opened; requesting SFTP subsystem");
-            tokio::time::timeout(connect_timeout, channel.request_subsystem(true, "sftp"))
+            // Do not wait for SSH_MSG_CHANNEL_SUCCESS here. The SFTP INIT
+            // exchange immediately following this request is the authoritative
+            // readiness check; it avoids depending on channel-reply correlation
+            // before the channel stream begins carrying SFTP data.
+            tokio::time::timeout(connect_timeout, channel.request_subsystem(false, "sftp"))
                 .await
                 .map_err(|_| BackendError::TimedOut)?
                 .map_err(|error| {
                     debug_error("SFTP subsystem request", &error);
                     BackendError::Disconnected
-                })?;
+                })?
 
-            trace_event("SFTP subsystem accepted; initializing SFTP protocol");
+            trace_event("SFTP subsystem request sent; initializing SFTP protocol");
             let sftp = RawSftpSession::new(channel.into_stream());
             sftp.set_timeout(request_timeout.as_secs());
             let version = tokio::time::timeout(request_timeout, sftp.init())
