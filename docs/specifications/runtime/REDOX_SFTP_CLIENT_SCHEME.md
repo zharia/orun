@@ -78,7 +78,7 @@ The workflow must pass on `main`, and its evidence artifact must be inspected, b
 
 ### Current status
 
-**Not yet accepted in a live Redox guest.** The first main-branch attempt failed before guest boot because the workflow omitted the required `--repo-url` argument; evidence upload also encountered root-owned SSH logs. The main workflow has been replaced with the complete package-repository and guest-test sequence, including the explicit `http://10.0.2.2:8765` repository URL and diagnostic ownership normalisation. The corrected run is [#50041848912](https://github.com/zharia/orun/actions/runs/50041848912). Until it passes and the artifact confirms each guest-side assertion, password authentication and the mount remain unverified.
+**Not yet accepted in a live Redox guest.** The first main-branch attempt failed before guest boot because the workflow omitted the required `--repo-url` argument; evidence upload also encountered root-owned SSH logs. The main workflow has been replaced with the complete package-repository and guest-test sequence, including the explicit `http://10.0.2.2:8765` repository URL and diagnostic ownership normalisation. Its first corrected attempt, [#50041848912](https://github.com/zharia/orun/actions/runs/50041848912), then stopped because no Redox source cache was available on main. The workflow now falls back to fetching the pinned source and bootstrapping the package toolchain, with a six-hour job limit. Until a subsequent run passes and its artifact confirms each guest-side assertion, password authentication and the mount remain unverified.
 
 ## Operational references
 
