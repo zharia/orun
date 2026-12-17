@@ -54,9 +54,9 @@ jobs:
             .cache/redox-base.oci.tar
             ~/.cargo/registry
             ~/.cargo/git
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('config/redox.env') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**') }}-
+            redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('config/redox.env') }}-
             redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
 
       - name: Install CI build and guest-test prerequisites
@@ -72,8 +72,8 @@ jobs:
       - name: Validate cached Redox source and build configuration
         shell: bash
         env:
-          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**') }}
-          LEGACY_REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**') }}
+          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env') }}
+          LEGACY_REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env') }}
         run: |
           set -euo pipefail
           if [[ -d .cache/redox/.git ]]; then
@@ -211,6 +211,7 @@ jobs:
           # system before invoking a package target; otherwise its prerequisite
           # deletes the restored image and rebuilds from Docker Hub.
           if podman image exists redox-base; then
+            mkdir -p build
             make container_touch \
               "ARCH=$REDOX_ARCH" \
               "CONFIG_NAME=$REDOX_CONFIG" \
@@ -273,7 +274,7 @@ jobs:
         if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
         shell: bash
         env:
-          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**') }}
+          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env') }}
         run: printf '%s\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
 
       - name: Save reusable Redox build cache
@@ -286,7 +287,7 @@ jobs:
             .cache/redox-base.oci.tar
             ~/.cargo/registry
             ~/.cargo/git
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**') }}
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('config/redox.env') }}
 
       - name: Report reusable cache footprint
         if: always()
