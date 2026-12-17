@@ -88,7 +88,7 @@ impl RusshBackend {
     pub fn connect(config: ConnectionConfig) -> Result<Self, BackendError> {
         let expected_key = PublicKey::from_openssh(&config.host_key_openssh)
             .map_err(|_| BackendError::InvalidInput)?;
-        let runtime = Builder::new_multi_thread().worker_threads(2)
+        let runtime = Builder::new_current_thread()
             .enable_all()
             .build()
             .map_err(|_| BackendError::Other)?;
