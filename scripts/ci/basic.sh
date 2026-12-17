@@ -38,7 +38,7 @@ grep -q 'actions/cache/restore@v4' .github/workflows/build-redox.yml
 grep -q 'cache-matched-key' .github/workflows/build-redox.yml
 grep -q 'actions/cache/save@v4' .github/workflows/build-redox.yml
 grep -q 'checkout --detach "$REDOX_REVISION"' scripts/redox/prepare.sh
-grep -q 'Rootless' scripts/redox/prepare.sh
+grep -q 'rootless' scripts/redox/prepare.sh
 grep -q 'script -qefc' scripts/redox/run.sh
 grep -q 'persistent guest state' .github/workflows/redox-boot-verification.yml
 grep -q 'workflow_run:' .github/workflows/redox-boot-verification.yml
