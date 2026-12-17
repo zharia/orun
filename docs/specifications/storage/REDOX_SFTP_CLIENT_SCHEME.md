@@ -64,9 +64,9 @@ The daemon is optional and is not auto-started by the image. Credentials and a t
 
 ## 6. Transport sequencing
 
-Russh's session driver must be scheduled after initial key exchange before authentication begins. Similarly, after queuing the SFTP subsystem request, the task yields so the session driver can transmit it before SFTP protocol initialization. The subsystem request requests a reply. The channel receive loop ignores asynchronous `WindowAdjusted` flow-control messages and waits for `Success` or `Failure`; unexpected messages, premature closure and timeouts are errors.
+Russh 0.66.1 resolves `client::connect_stream` when its KEX completion signal is sent from inside packet processing, immediately before the session driver marks the KEX state idle and flushes. The client therefore performs a short Tokio timer hand-off before sending the first authentication request. A bare `yield_now` is not a reliable scheduling barrier on the Redox guest. The same timer hand-off is used after queuing the SFTP subsystem request, before awaiting its channel acknowledgement.
 
-These sequencing details are covered by the host OpenSSH contract suite. Guest execution remains the end-to-end proof.
+The subsystem request requests a reply. The channel receive loop ignores asynchronous `WindowAdjusted` flow-control messages and waits for `Success` or `Failure`; unexpected messages, premature closure and timeouts are errors. Debug traces record the KEX hand-off, authentication request/reply, subsystem hand-off and channel acknowledgement without logging credentials.
 
 ## 7. Failure and consistency model
 
@@ -85,6 +85,8 @@ Host CI covers:
 - transport negotiation and subsystem acknowledgement.
 
 CI also cross-compiles the adapter and type-checks the SSH/SFTP backend and daemon for `x86_64-unknown-redox`.
+
+The package-install guest has built and installed the package and has reached TCP connection, SSH key exchange and pinned host-key verification. The latest guest attempt then stalled before password authentication: the OpenSSH server received no user-authentication packet, and the scheme path returned `No such device`. The timer-based post-KEX scheduler hand-off is the current corrective change; a subsequent booted guest run must prove that it resolves this before the filesystem contract can be accepted.
 
 The booted guest acceptance remains the release gate. It must verify:
 1. scheme listing exposes the host-created `from-host.txt`;
