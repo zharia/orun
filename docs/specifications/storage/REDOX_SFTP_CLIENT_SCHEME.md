@@ -1,6 +1,6 @@
 # Redox SFTP Client Scheme
 
-- Status: Implementation in progress; live guest interoperability pending
+- Status: Implementation in progress; live guest SSH/SFTP interoperability pending
 - Workstream: WS-10
 - Scope: outbound SFTP client and local Redox scheme only
 
@@ -22,7 +22,7 @@ The intended scheme name is `sftp`. Applications access it through Redox's schem
 
 The scheme daemon owns the `sftp` name and dispatches the first path component as a configured profile. A profile identifies one remote endpoint, authentication source, host-key trust policy and remote root. Credentials MUST NOT appear in the path. The remote path is relative to that configured root.
 
-The exact `redox-scheme`, `libredox`, `redox_syscall` and kernel ABI versions must be locked to the actual Redox build inputs before implementation. The Redox recipe pins the top-level Redox source revision, but its kernel recipe fetches the kernel from a moving GitLab repository without a commit pin. Therefore the top-level revision alone does not currently establish a reproducible scheme ABI. Treat the upstream RedoxFS scheme adapter as the compatibility reference, not as proof that the current Ọ̀run image build resolves identical dependencies.
+The current build inputs are recorded: the adapter uses `redox-scheme 0.12.0`, `redox_syscall 0.9.5` and `libredox 0.1.25`; the verified base image build resolved the kernel dependency to `redox_syscall 0.9.4` from kernel commit `260f55f076d2fe62c03ec30c1378ca7546336c73`. Patch `0004-pin-kernel-source.patch` pins that exact kernel commit in the cookbook recipe. The base image evidence bundle is `redox-build-evidence-49675683886`.
 
 Do not assume a conventional POSIX mountpoint or invent a URI alias such as `sftp:`. A user-visible directory alias is a separate namespace/path-routing feature and is not part of the initial scheme implementation. Do not modify the default filesystem scheme.
 
@@ -34,7 +34,7 @@ The daemon comprises:
 - SSH transport/client: encrypted transport, server authentication and SFTP subsystem channel.
 - Configuration/trust provider: endpoint profiles, credentials and known-host keys.
 
-Keep the scheme adapter independent of the SSH implementation. Use the upstream `redox-scheme` provider API as the initial adapter reference; the RedoxFS reference source uses `redox-scheme 0.12.0`, `redox_syscall 0.9.5` and `libredox 0.1.25`. Confirm these against the actual Ọ̀run-resolved Redox inputs before locking them. Select a maintained SSH/SFTP client stack only after compiling a minimal client against the target and verifying its crypto, TCP/DNS, entropy and async/runtime dependencies. An OpenSSH recipe or a WIP Rust recipe is evidence of packaging work, not proof that it can implement this scheme.
+Keep the scheme adapter independent of the SSH implementation. The provider API is pinned to `redox-scheme 0.12.0`, `redox_syscall 0.9.5` and `libredox 0.1.25`, with the kernel source pinned to the exact revision recorded in the verified base image build. The Russh stack has been selected and cross-compiled for the target; its live SSH handshake and SFTP interoperability remain under guest-level validation.
 
 ## 4. Filesystem contract
 
@@ -120,8 +120,5 @@ The daemon is optional and must not be part of the minimum Redox boot dependency
 
 ## 11. Open implementation gates
 
-- Resolve and pin the kernel commit and scheme-related crate versions actually used by the Redox build; the current kernel cookbook recipe is floating.
-- Confirm the namespace scheme-creation capability and `redox-scheme` registration API against those resolved inputs.
-- Confirm available TCP networking, DNS, entropy and cryptographic APIs in the target image.
-- Build a minimal SFTP client against the pinned target and record dependency/toolchain blockers.
-- Select the SSH/SFTP stack only after those gates pass; then record the choice in an ADR.
+- Verify the live Russh post-key-exchange handshake, password authentication, SFTP subsystem and filesystem operations in a booted guest.
+- Record guest-level evidence for ordinary Redox tools performing remote list/read/write/rename/remove and symlink confinement.
