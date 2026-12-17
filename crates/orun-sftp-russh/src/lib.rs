@@ -88,7 +88,7 @@ impl RusshBackend {
     pub fn connect(config: ConnectionConfig) -> Result<Self, BackendError> {
         let expected_key = PublicKey::from_openssh(&config.host_key_openssh)
             .map_err(|_| BackendError::InvalidInput)?;
-        let runtime = Builder::new_current_thread()
+        let runtime = Builder::new_multi_thread().worker_threads(1)
             .enable_all()
             .build()
             .map_err(|_| BackendError::Other)?;
@@ -97,6 +97,7 @@ impl RusshBackend {
         let request_timeout = config.request_timeout;
         trace_event("starting SSH TCP and key-exchange handshake");
         let (ssh, sftp, remote_root, fsync_supported) = runtime.block_on(async move {
+            tokio::spawn(async move {
             let mut ssh = tokio::time::timeout(
                 connect_timeout,
                 client::connect(
@@ -176,6 +177,9 @@ impl RusshBackend {
 
             trace_event("remote root resolved; SFTP backend ready");
             Ok::<_, BackendError>((ssh, sftp, remote_root, fsync_supported))
+            })
+            .await
+            .map_err(|_| BackendError::Other)?
         })?;
 
         Ok(Self {
