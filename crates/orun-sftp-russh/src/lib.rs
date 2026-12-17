@@ -680,7 +680,7 @@ fn ensure_within_root(root: &str, candidate: &str) -> Result<(), BackendError> {
 }
 
 fn trace_event(message: &str) {
-    if std::env::var_os("ORUN_SFTP_DEBUG").is_none() {
+    if std::env::var_os("ORUN_SFTP_DEBUG").is_none() && !cfg!(target_os = "redox") {
         return;
     }
 
