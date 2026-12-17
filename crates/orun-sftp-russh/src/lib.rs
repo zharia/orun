@@ -1,4 +1,5 @@
 use std::{
+    borrow::Cow,
     collections::HashMap,
     io,
     pin::Pin,
@@ -191,6 +192,19 @@ impl RusshBackend {
             .build()
             .map_err(|_| BackendError::Other)?;
 
+        // Password authentication does not depend on RFC 8308 extension data.
+        // Do not advertise ext-info-c until the Redox post-KEX session path is
+        // verified; the guest currently stalls while processing OpenSSH's
+        // unsolicited EXT_INFO packet. Preserve strict-KEX and crypto offers.
+        let mut ssh_config = client::Config::default();
+        let mut kex = ssh_config.preferred.kex.to_vec();
+        kex.retain(|algorithm| {
+            *algorithm != russh::kex::EXTENSION_SUPPORT_AS_CLIENT
+                && *algorithm != russh::kex::EXTENSION_SUPPORT_AS_SERVER
+        });
+        ssh_config.preferred.kex = Cow::Owned(kex);
+        trace_event("disabled optional SSH EXT_INFO negotiation");
+
         let connect_timeout = config.connect_timeout;
         let request_timeout = config.request_timeout;
         trace_event("starting SSH TCP and key-exchange handshake");
@@ -209,7 +223,7 @@ impl RusshBackend {
             let mut ssh = tokio::time::timeout(
                 connect_timeout,
                 client::connect_stream(
-                    Arc::new(client::Config::default()),
+                    Arc::new(ssh_config),
                     TracedTcpStream::new(stream),
                     PinnedHostKey {
                         expected: expected_key,
@@ -231,6 +245,7 @@ impl RusshBackend {
             // before the first authentication request is queued.
             tokio::task::yield_now().await;
             trace_event(&format!("Russh session driver ready for authentication; closed={}", ssh.is_closed()));
+            trace_event("queuing SSH password authentication request");
             let authenticated = tokio::time::timeout(
                 connect_timeout,
                 ssh.authenticate_password(&config.username, &config.password),
@@ -241,6 +256,7 @@ impl RusshBackend {
                 debug_error("SSH authentication", &error);
                 BackendError::Disconnected
             })?;
+            trace_event("SSH password authentication response received");
             if !authenticated.success() {
                 trace_event("SSH password authentication rejected");
                 return Err(BackendError::PermissionDenied);
