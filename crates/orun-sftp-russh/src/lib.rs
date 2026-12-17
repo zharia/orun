@@ -186,7 +186,7 @@ impl RusshBackend {
     pub fn connect(config: ConnectionConfig) -> Result<Self, BackendError> {
         let expected_key = PublicKey::from_openssh(&config.host_key_openssh)
             .map_err(|_| BackendError::InvalidInput)?;
-        let runtime = Builder::new_multi_thread().worker_threads(2)
+        let runtime = Builder::new_current_thread()
             .enable_all()
             .build()
             .map_err(|_| BackendError::Other)?;
@@ -223,14 +223,14 @@ impl RusshBackend {
                 BackendError::Disconnected
             })?;
 
-            trace_event("SSH transport established; allowing the Russh session driver to finish initial KEX dispatch");
-            // connect_stream resolves as soon as the KEX completion signal is
-            // delivered. Russh sends that signal immediately before it marks
-            // the session KEX state idle. Yield once so the spawned session
-            // driver can finish that transition and flush its initial packets
-            // before the first authentication request is queued.
-            tokio::task::yield_now().await;
-            trace_event(&format!("Russh session driver ready for authentication; closed={}", ssh.is_closed()));
+            trace_event("SSH transport established; session driver has completed initial KEX");
+            // This synchronous adapter uses a current-thread Tokio runtime.
+            // Russh's session driver and this orchestration future therefore
+            // cannot race on separate worker threads: connect_stream's
+            // oneshot wake is observed only after the driver has returned
+            // from packet processing, set KEX idle and flushed the state.
+            trace_event(&format!("Russh session driver ready; closed={}", ssh.is_closed()));
+            trace_event("requesting SSH password authentication");
             let authenticated = tokio::time::timeout(
                 connect_timeout,
                 ssh.authenticate_password(&config.username, &config.password),
@@ -241,6 +241,7 @@ impl RusshBackend {
                 debug_error("SSH authentication", &error);
                 BackendError::Disconnected
             })?;
+            trace_event("SSH authentication reply received");
             if !authenticated.success() {
                 trace_event("SSH password authentication rejected");
                 return Err(BackendError::PermissionDenied);
@@ -268,25 +269,34 @@ impl RusshBackend {
                     BackendError::Disconnected
                 })?;
             trace_event("SFTP subsystem request queued; awaiting SSH channel acknowledgement");
-            let acknowledgement = tokio::time::timeout(connect_timeout, channel.wait())
-                .await
-                .map_err(|_| BackendError::TimedOut)?;
-            let Some(acknowledgement) = acknowledgement else {
-                trace_event("SSH session channel closed before subsystem acknowledgement");
-                return Err(BackendError::Disconnected);
-            };
-            trace_event(&format!("received SSH channel response: {acknowledgement:?}"));
-            match acknowledgement {
-                ChannelMsg::Success => trace_event("SSH peer accepted the SFTP subsystem"),
-                ChannelMsg::Failure => {
-                    trace_event("SSH peer rejected the SFTP subsystem");
-                    return Err(BackendError::Unsupported);
+            // Awaiting channel.wait() yields the current-thread runtime to
+            // Russh's session driver, which dispatches the queued request and
+            // delivers the peer's Success/Failure acknowledgement.
+            let accepted = tokio::time::timeout(connect_timeout, async {
+                loop {
+                    let message = channel.wait().await.ok_or(BackendError::Disconnected)?;
+                    trace_event(&format!("received SSH channel response: {message:?}"));
+                    match message {
+                        // The peer may adjust its receive window before it
+                        // answers the subsystem request. This is channel
+                        // housekeeping, not the request acknowledgement.
+                        ChannelMsg::WindowAdjusted { .. } => continue,
+                        ChannelMsg::Success => return Ok(true),
+                        ChannelMsg::Failure => return Ok(false),
+                        other => {
+                            debug_error("unexpected SFTP subsystem response", &other);
+                            return Err(BackendError::Disconnected);
+                        }
+                    }
                 }
-                other => {
-                    debug_error("unexpected SFTP subsystem acknowledgement", &other);
-                    return Err(BackendError::Disconnected);
-                }
+            })
+            .await
+            .map_err(|_| BackendError::TimedOut)??;
+            if !accepted {
+                trace_event("SSH peer rejected the SFTP subsystem");
+                return Err(BackendError::Unsupported);
             }
+            trace_event("SSH peer accepted the SFTP subsystem");
             trace_event("SFTP subsystem acknowledged; initializing SFTP protocol");
             let sftp = RawSftpSession::new(channel.into_stream());
             sftp.set_timeout(request_timeout.as_secs());
@@ -433,6 +443,9 @@ impl RemoteFileSystem for RusshBackend {
         }
         if options.truncate {
             flags |= OpenFlags::TRUNCATE;
+        }
+        if options.append {
+            flags |= OpenFlags::APPEND;
         }
 
         let opened = self

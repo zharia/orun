@@ -276,6 +276,14 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             if "ORUN_FROM_REDOX" not in output:
                 raise RuntimeError("guest-written remote file could not be read back")
 
+            append_path = "/scheme/sftp/archive/append-test.txt"
+            run_command(child, f"echo ORUN_APPEND_ONE > {append_path}")
+            run_command(child, f"echo ORUN_APPEND_TWO >> {append_path}")
+            output = run_command(child, f"cat {append_path}")
+            if "ORUN_APPEND_ONE" not in output or "ORUN_APPEND_TWO" not in output:
+                raise RuntimeError("SFTP append mode did not preserve and append file contents")
+            run_command(child, f"rm {append_path}")
+
             run_command(
                 child,
                 "mv /scheme/sftp/archive/from-redox.txt "

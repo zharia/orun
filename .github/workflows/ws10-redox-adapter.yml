@@ -66,6 +66,7 @@ jobs:
           cat > /tmp/orun-ws10-sshd_config <<'EOF'
           Port 2222
           ListenAddress 127.0.0.1
+          LogLevel DEBUG3
           HostKey /tmp/orun-ws10-host-key
           PidFile /run/sshd-orun-ws10.pid
           PasswordAuthentication yes
@@ -104,6 +105,24 @@ jobs:
         env:
           ORUN_SFTP_DEBUG: "1"
         run: cargo test --manifest-path crates/orun-sftp-russh/Cargo.toml
+
+      - name: Prepare OpenSSH transport diagnostics
+        if: always()
+        run: |
+          mkdir -p .orun/evidence
+          if [[ -f /tmp/orun-ws10-sshd.log ]]; then
+            sudo cp /tmp/orun-ws10-sshd.log .orun/evidence/sshd.log
+            sudo chown "$(id -u):$(id -g)" .orun/evidence/sshd.log
+          fi
+
+      - name: Preserve OpenSSH transport diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orun-sftp-host-transport-${{ github.run_id }}
+          path: .orun/evidence/sshd.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Cross-compile adapter for Redox
         run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-redox/Cargo.toml --target x86_64-unknown-redox

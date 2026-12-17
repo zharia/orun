@@ -8,7 +8,7 @@ use std::{
     process::ExitCode,
     time::Duration,
 };
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 
 use orun_sftp_core::{ProfileMount, ProfileName, RemoteRoot};
 use orun_sftp_redox::{SftpScheme, serve};
@@ -48,6 +48,12 @@ fn read_password_file(path: &str) -> Result<String, Box<dyn Error>> {
     let metadata = file.metadata()?;
     if !metadata.file_type().is_file() {
         return Err(format!("password secret is not a regular file: {path}").into());
+    }
+    // SAFETY: geteuid is a side-effect-free query of the calling process's
+    // effective user ID; it has no pointer arguments or other preconditions.
+    let effective_uid = unsafe { libc::geteuid() };
+    if metadata.uid() != effective_uid {
+        return Err(format!("password secret must be owned by the daemon effective user: {path}").into());
     }
     if metadata.permissions().mode() & 0o7777 & !0o600 != 0 {
         return Err(format!("password file must be private to its owner (mode 0600 or stricter): {path}").into());

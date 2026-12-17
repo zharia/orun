@@ -1,14 +1,11 @@
 name: WS-10 Redox guest SFTP integration
 
 on:
-  push:
-    branches:
-      - workstream/ws-10-redox-sftp
-    paths:
-      - ".github/workflows/ws10-redox-sftp-guest.yml"
-      - "crates/orun-sftp-russh/**"
-      - "crates/orun-sftp-daemon/**"
-      - "patches/redox/0002-orun-sftp-daemon-package.patch"
+  # This alternate workflow boots a workstream-built Redox image. The normal
+  # package-install guest contract uses the compatible pristine main image and
+  # is run automatically by ws10-redox-guest-integration.yml. Keep this
+  # image-specific smoke workflow manual so it does not fail when this branch
+  # has no successful full-OS image build of its own.
   workflow_dispatch:
 
 permissions:
