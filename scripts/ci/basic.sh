@@ -46,7 +46,7 @@ grep -q 'workflow_run:' .github/workflows/redox-boot-verification.yml
 grep -q 'workflow_dispatch:' .github/workflows/redox-boot-verification.yml
 grep -q 'actions/download-artifact@v4' .github/workflows/redox-boot-verification.yml
 grep -q 'persistence_across_qemu_restart' scripts/redox/verify-boot.py
-grep -q 'COOKBOOK_CARGO_PATH=crates/orun-sftp-daemon' patches/redox/0002-orun-sftp-daemon-package.patch
+grep -q 'PACKAGE_PATH=crates/orun-sftp-daemon' patches/redox/0002-orun-sftp-daemon-package.patch
 grep -q '^+cookbook_cargo$' patches/redox/0002-orun-sftp-daemon-package.patch
 
 # The expensive image build is manual; keep its entrypoint and artifacts coupled.
