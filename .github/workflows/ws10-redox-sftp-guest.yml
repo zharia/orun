@@ -222,6 +222,9 @@ jobs:
               "PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER" \
               "REPO_BINARY=$REDOX_REPO_BINARY" \
               "USE_SELINUX=$REDOX_USE_SELINUX"
+            cd "$GITHUB_WORKSPACE"
+            bash scripts/redox/ensure-container-toolchain.sh .cache/redox
+            cd .cache/redox
           else
             echo "No restored redox-base image; package build will need to bootstrap it." >&2
           fi
