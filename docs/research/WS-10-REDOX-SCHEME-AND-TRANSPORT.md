@@ -416,14 +416,14 @@ A separate guest-network integration harness is now staged under `tests/redox/`.
 
 ## 21. Cookbook Cargo recipe contract
 
-A review of the pinned cookbook helper exposed a package-path variable mismatch in the first custom recipe draft. The helper `cookbook_cargo` invokes `redoxer install --path "${COOKBOOK_SOURCE}/${PACKAGE_PATH}"`; it does not read `COOKBOOK_CARGO_PATH`. The daemon recipe now sets:
+A review of the pinned cookbook helper exposed a package-path variable mismatch in the first custom recipe draft. The helper `cookbook_cargo` invokes `redoxer install --path "${COOKBOOK_SOURCE}/${PACKAGE_PATH}"`; it does not read `COOKBOOK_CARGO_PATH`. The daemon recipe must set:
 
 ```sh
 PACKAGE_PATH=crates/orun-sftp-daemon
 cookbook_cargo
 ```
 
-The patch-validation script has a static guard requiring this exact package path and rejecting the obsolete variable. This is important because the ordinary Rust target-check workflow does not execute the cookbook packaging script; the Redox image build remains the authoritative package-installation check.
+The patch-validation script has a static guard requiring this exact package path and rejecting the obsolete `COOKBOOK_CARGO_PATH` variable. The current patch was found to have regressed to that obsolete variable; the recipe and both static guards are being corrected together. This is important because the ordinary Rust target-check workflow does not execute the cookbook packaging script; the Redox image build remains the authoritative package-installation check.
 
 ## 22. Current implementation status and next gate
 
