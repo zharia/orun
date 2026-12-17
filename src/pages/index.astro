@@ -47,7 +47,7 @@ const repo = 'https://github.com/zharia/orun';
 
 <script>
   const initialiseIndustryAccordion = () => {
-    const accordion = document.querySelector('[data-image-accordion]');
+    const accordion = document.querySelector<HTMLElement>('[data-image-accordion]');
     if (!accordion || accordion.dataset.initialised === 'true') return;
     accordion.dataset.initialised = 'true';
     const items = [...accordion.querySelectorAll('.image-accordion-item')];
@@ -59,7 +59,7 @@ const repo = 'https://github.com/zharia/orun';
           const button = candidate.querySelector('.image-accordion-toggle');
           candidate.classList.toggle('is-open', candidate === item && shouldOpen);
           button?.setAttribute('aria-expanded', String(candidate === item && shouldOpen));
-          const panel = candidate.querySelector('.image-accordion-panel');
+          const panel = candidate.querySelector<HTMLElement>('.image-accordion-panel');
           panel?.setAttribute('aria-hidden', String(!(candidate === item && shouldOpen)));
           if (panel) panel.inert = !(candidate === item && shouldOpen);
         });
