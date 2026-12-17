@@ -54,7 +54,7 @@ jobs:
             .cache/redox-base.oci.tar
             ~/.cargo/registry
             ~/.cargo/git
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-daemon/**', 'crates/orun-sftp-russh/**') }}
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-daemon/**', 'crates/orun-sftp-core/**', 'crates/orun-sftp-redox/**', 'crates/orun-sftp-russh/**') }}
           restore-keys: |
             redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
             redox-build-${{ runner.os }}-
@@ -242,7 +242,7 @@ jobs:
             .cache/redox-base.oci.tar
             ~/.cargo/registry
             ~/.cargo/git
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-daemon/**', 'crates/orun-sftp-russh/**') }}
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ hashFiles('recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/orun-sftp-daemon/**', 'crates/orun-sftp-core/**', 'crates/orun-sftp-redox/**', 'crates/orun-sftp-russh/**') }}
 
       - name: Upload signed Redox package repository
         uses: actions/upload-artifact@v4
