@@ -95,13 +95,13 @@ This is an architectural direction, not a declaration that these capabilities ar
 | `docs/plan/SPRINTS.md` | Sprint cadence, planning and review records |
 | `docs/decisions/` | Architecture decision records |
 | `docs/specifications/` | Technical specifications and protocols |
-| `docs/specifications/runtime/REDOX_QEMU_GOLDEN_PATH.md` | Operational definition and evidence requirements for the first golden path |
+| `docs/specifications/runtime/REDOX_QEMU_GOLDEN_PATH.md` | Operational definition and evidence requirements for the first golden path |\n| `docs/specifications/runtime/REDOX_SFTP_CLIENT_SCHEME.md` | WS-10 architecture, credential handling, SSH authentication, path confinement and live guest acceptance contract |
 | `docs/architecture/` | Architecture models and system boundaries |
 | `docs/technical-debt/REGISTER.md` | Known gaps, risks and deferred work |
 | `policies/` | Engineering, security, documentation and release policies |
 | `flake.nix` | Optional development shell |
 | `config/redox.env` | Pinned Redox build-system source and target configuration |
-| `scripts/redox/` | Prepare, build, preflight and launch the Redox guest |
+| `scripts/redox/` | Prepare, build, preflight and launch the Redox guest |\n| `tests/redox/verify-sftp-guest.py` | Live Redox guest SFTP acceptance verifier |
 | `scripts/ci/` | Fast shell checks and honest integration-harness reporting |
 | `CONTRIBUTING.md` | Contribution and change workflow |
 
