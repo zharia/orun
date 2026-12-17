@@ -44,7 +44,7 @@ fn read_password_file(path: &str) -> Result<String, Box<dyn Error>> {
     // to replacement between the check and the subsequent path-based read.
     let mut options = OpenOptions::new();
     options.read(true).custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
-    let mut file = options.open(path)?;
+    let file = options.open(path)?;
     let metadata = file.metadata()?;
     if !metadata.file_type().is_file() {
         return Err(format!("password secret is not a regular file: {path}").into());
