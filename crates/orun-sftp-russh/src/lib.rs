@@ -440,6 +440,9 @@ impl RemoteFileSystem for RusshBackend {
         if options.truncate {
             flags |= OpenFlags::TRUNCATE;
         }
+        if options.append {
+            flags |= OpenFlags::APPEND;
+        }
 
         let opened = self
             .runtime
