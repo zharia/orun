@@ -101,10 +101,15 @@ jobs:
             echo "ORUN_SFTP_TEST_WRONG_HOST_KEY=$(sudo cat /tmp/orun-ws10-wrong-host-key.pub)"
           } >> "$GITHUB_ENV"
 
-      - name: Test Russh backend contract on host
+      - name: Probe Russh KEX completion across runtime and EXT_INFO variants
         env:
           ORUN_SFTP_DEBUG: "1"
-        run: cargo test --manifest-path crates/orun-sftp-russh/Cargo.toml
+        run: cargo test --manifest-path crates/orun-sftp-russh/Cargo.toml --test openssh russh_connect_stream_kex_runtime_and_ext_info_matrix -- --ignored --nocapture
+
+      - name: Test complete Russh backend contract on host
+        env:
+          ORUN_SFTP_DEBUG: "1"
+        run: cargo test --manifest-path crates/orun-sftp-russh/Cargo.toml --test openssh -- --ignored --nocapture
 
       - name: Cross-compile adapter for Redox
         run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-redox/Cargo.toml --target x86_64-unknown-redox
