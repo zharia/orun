@@ -13,7 +13,7 @@ Remote files must be exposed through Redox's userspace filesystem mechanism. Lin
 1. Implement an outbound-only SFTP client as the Redox scheme `sftp`, addressed at `/scheme/sftp/<profile>/<remote-path>`.
 2. Use `redox-scheme 0.12.0` / `redox_syscall 0.9.5` through the `SchemeSync` provider API. Do not implement the kernel packet ABI directly.
 3. Keep the adapter behind a transport-independent `RemoteFileSystem` contract.
-4. Use the pure-Rust Russh client with `russh-sftp 4.0.0`; the package source is pinned by `patches/redox/0002-orun-sftp-daemon-package.patch`. Tokio runs one worker per profile, with explicit scheduler hand-offs around KEX and subsystem request dispatch.
+4. Use the pure-Rust Russh client with `russh-sftp 4.0.0`; the package source is pinned by `patches/redox/0002-orun-sftp-daemon-package.patch`. Tokio runs two workers per profile. Because Russh 0.66.1 signals KEX completion immediately before its session state becomes idle, use a timer-based scheduler hand-off before authentication and after queuing the SFTP subsystem request; `yield_now` alone was insufficient on the Redox guest.
 5. Require a pinned OpenSSH public-key line. Unknown/changed keys fail closed; comments are ignored; host certificates are rejected pending a CA trust model.
 6. Use password authentication from a protected runtime secret file. Do not put passwords in TOML, arguments, environment variables, scheme paths or logs.
 7. Keep the daemon optional and not auto-started. It must not affect ordinary Redox boot.
@@ -39,6 +39,7 @@ Completed:
 - Daemon configuration and secret-file validation tests.
 
 Remaining release gate:
+- The package-install guest builds and installs successfully; TCP, KEX and pinned host-key verification succeed. The latest attempt failed before authentication because no SSH user-authentication request reached OpenSSH, leaving `/scheme/sftp/archive` unavailable. Re-run after the timer-based post-KEX hand-off change.
 - Boot the package-install guest, start the daemon with the test profile, and verify list/read/write/append/rename/unlink/mkdir/rmdir and symlink confinement against the chrooted OpenSSH fixture.
 - Preserve the guest console and server-side DEBUG3 logs as CI evidence.
 - Do not close issue #5 or declare end-to-end acceptance until every guest assertion passes.
