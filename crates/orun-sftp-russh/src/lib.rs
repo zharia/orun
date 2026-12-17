@@ -257,7 +257,7 @@ impl RusshBackend {
                 .map_err(|error| {
                     debug_error("SFTP subsystem request", &error);
                     BackendError::Disconnected
-                })?
+                })?;
 
             trace_event("SFTP subsystem request sent; initializing SFTP protocol");
             let sftp = RawSftpSession::new(channel.into_stream());
