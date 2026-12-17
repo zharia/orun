@@ -13,6 +13,7 @@ use orun_sftp_core::{
 };
 use russh::{
     client::{self, Handle},
+    ChannelMsg,
     keys::{PublicKey, PublicKeyOrCertificate},
 };
 use russh_sftp::{
@@ -254,10 +255,11 @@ impl RusshBackend {
                     BackendError::Disconnected
                 })?;
             trace_event("SSH session channel opened; requesting SFTP subsystem");
-            // Follow Russh's upstream SFTP client example and request an
-            // explicit channel-success reply before handing the channel stream
-            // to the SFTP codec. This verifies that the peer accepted and
-            // started the subsystem; INIT/VERSION remains the protocol check.
+            // Channel::request_subsystem only enqueues a ChannelMsg for the
+            // Russh session driver; its completion does not mean the packet
+            // reached the wire or that the server accepted it. Wait for the
+            // channel-level acknowledgement before handing the stream to the
+            // SFTP codec, otherwise its INIT read can race the request dispatch.
             tokio::time::timeout(connect_timeout, channel.request_subsystem(true, "sftp"))
                 .await
                 .map_err(|_| BackendError::TimedOut)?
@@ -265,13 +267,23 @@ impl RusshBackend {
                     debug_error("SFTP subsystem request", &error);
                     BackendError::Disconnected
                 })?;
-
-            trace_event("SFTP subsystem request queued; yielding to the Russh session driver");
-            // Channel requests are dispatched by Russh's session task. Give
-            // that task a scheduling opportunity before the SFTP codec starts
-            // waiting for the server's INIT/VERSION response.
-            tokio::task::yield_now().await;
-            trace_event("SFTP subsystem request dispatched; initializing SFTP protocol");
+            trace_event("SFTP subsystem request queued; awaiting SSH channel acknowledgement");
+            let acknowledgement = tokio::time::timeout(connect_timeout, channel.wait())
+                .await
+                .map_err(|_| BackendError::TimedOut)?
+                .ok_or(BackendError::Disconnected)?;
+            match acknowledgement {
+                ChannelMsg::Success => trace_event("SSH peer accepted the SFTP subsystem"),
+                ChannelMsg::Failure => {
+                    trace_event("SSH peer rejected the SFTP subsystem");
+                    return Err(BackendError::Unsupported);
+                }
+                other => {
+                    debug_error("unexpected SFTP subsystem acknowledgement", &other);
+                    return Err(BackendError::Disconnected);
+                }
+            }
+            trace_event("SFTP subsystem acknowledged; initializing SFTP protocol");
             let sftp = RawSftpSession::new(channel.into_stream());
             sftp.set_timeout(request_timeout.as_secs());
             let version = tokio::time::timeout(request_timeout, sftp.init())
