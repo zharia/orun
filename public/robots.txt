@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://zharia.github.io/orun/sitemap.xml
