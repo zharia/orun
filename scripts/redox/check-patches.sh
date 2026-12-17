@@ -6,10 +6,15 @@ validate_pin
 need git
 
 daemon_recipe="$ORUN_ROOT/patches/redox/0002-orun-sftp-daemon-package.patch"
-grep -Fq 'PACKAGE_PATH=crates/orun-sftp-daemon' "$daemon_recipe" ||
-  die "daemon cookbook recipe must point Cargo at the standalone daemon manifest"
-grep -Fq 'PACKAGE_PATH=crates/orun-sftp-transport-probe' "$daemon_recipe" ||
-  die "transport probe cookbook recipe must point Cargo at the standalone probe manifest"
+grep -Fq 'COOKBOOK_SOURCE="${COOKBOOK_SOURCE}/crates/orun-sftp-daemon"' "$daemon_recipe" ||
+  die "daemon cookbook recipe must set the active source directory to its standalone Cargo package"
+grep -Fq 'COOKBOOK_SOURCE="${COOKBOOK_SOURCE}/crates/orun-sftp-transport-probe"' "$daemon_recipe" ||
+  die "transport probe cookbook recipe must set the active source directory to its standalone Cargo package"
+grep -Fq 'cookbook_cargo' "$daemon_recipe" ||
+  die "SFTP recipes must invoke the Redox Cargo cross-compilation helper"
+if grep -Fq 'PACKAGE_PATH=' "$daemon_recipe"; then
+  die "SFTP recipes must not use the ineffective PACKAGE_PATH override"
+fi
 
 kernel_pin_patch="$ORUN_ROOT/patches/redox/0004-pin-kernel-source.patch"
 grep -Fq 'rev = "260f55f076d2fe62c03ec30c1378ca7546336c73"' "$kernel_pin_patch" ||
