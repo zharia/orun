@@ -56,6 +56,17 @@ impl client::Handler for PinnedHostKey {
         });
         Ok(accepted)
     }
+
+    async fn kex_done(
+        &mut self,
+        _shared_secret: Option<&[u8]>,
+        _names: &russh::negotiation::Names,
+        _session: &mut client::Session,
+    ) -> Result<(), Self::Error> {
+        trace_event("SSH key exchange completion callback entered");
+        trace_event("SSH key exchange completion callback finished");
+        Ok(())
+    }
 }
 
 struct OpenHandle {
