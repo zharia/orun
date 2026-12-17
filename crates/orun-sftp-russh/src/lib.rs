@@ -183,8 +183,14 @@ impl RusshBackend {
     pub fn connect(config: ConnectionConfig) -> Result<Self, BackendError> {
         let expected_key = PublicKey::from_openssh(&config.host_key_openssh)
             .map_err(|_| BackendError::InvalidInput)?;
-        let runtime = Builder::new_multi_thread()
-            .worker_threads(2)
+        // Russh owns a spawned session-driver task and communicates with it
+        // through Tokio channels. Keep that task on the same executor thread as
+        // the synchronous Redox scheme callbacks: Redox's multi-thread Tokio
+        // scheduler can leave the spawned driver dormant after KEX even though
+        // the outer connect future resumes. A current-thread runtime still
+        // drives tokio::spawn tasks whenever block_on polls, without relying on
+        // worker-thread wakeups that the guest runtime has not demonstrated.
+        let runtime = Builder::new_current_thread()
             .enable_all()
             .build()
             .map_err(|_| BackendError::Other)?;
