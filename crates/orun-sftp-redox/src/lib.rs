@@ -1327,6 +1327,61 @@ mod tests {
     }
 
     #[test]
+    fn frenameat_replaces_existing_destination_without_noreplace_flag() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let directory = opened_id(
+            scheme
+                .openat(0, "archive/sub", O_RDONLY | O_DIRECTORY, 0, &ctx)
+                .unwrap(),
+        );
+        let existing = opened_id(
+            scheme
+                .openat(
+                    directory,
+                    "existing.txt",
+                    O_WRONLY | O_CREAT | O_EXCL | 0o600,
+                    0,
+                    &ctx,
+                )
+                .unwrap(),
+        );
+        scheme.write(existing, b"keep", 0, 0, &ctx).unwrap();
+        scheme.on_close(existing);
+
+        assert_eq!(
+            scheme
+                .frenameat(
+                    directory,
+                    "file.txt",
+                    directory,
+                    "existing.txt",
+                    0,
+                    &ctx,
+                )
+                .unwrap(),
+            0
+        );
+
+        let destination = opened_id(
+            scheme
+                .openat(directory, "existing.txt", O_RDONLY, 0, &ctx)
+                .unwrap(),
+        );
+        let mut bytes = [0u8; 8];
+        assert_eq!(scheme.read(destination, &mut bytes, 0, 0, &ctx).unwrap(), 5);
+        assert_eq!(&bytes[..5], b"hello");
+        scheme.on_close(destination);
+        assert_eq!(
+            scheme
+                .openat(directory, "file.txt", O_RDONLY, 0, &ctx)
+                .unwrap_err()
+                .errno,
+            ENOENT
+        );
+    }
+
+    #[test]
     fn frenameat_noreplace_preserves_an_existing_destination() {
         let mut scheme = scheme();
         let ctx = context();
