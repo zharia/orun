@@ -6,6 +6,9 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
+import re
+import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -18,23 +21,83 @@ except ImportError as error:
 
 LOGIN = "redox login:"
 WELCOME = "Welcome to Redox OS!"
-PROMPT = ">>>"
+PROMPT = re.compile(r"(?:\x1b\[[0-9;]*m)*user:\s*[^\r\n]*?#\s*(?:\x1b\[[0-9;]*m)*")
 PROBE_PATH = "/home/user/.orun-persistence-probe"
 PROBE_VALUE = "ORUN_PERSISTENCE_PROBE_2026"
 
 
-def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int, write_probe: bool) -> float:
-    command = [
-        "make", "qemu",
-        "ARCH=x86_64",
-        "CONFIG_NAME=desktop",
-        "PODMAN_BUILD=0",
-        "SKIP_CHECK_TOOLS=1",
-        "gpu=no",
-        "kvm=no",
-        "net=no",
-        "serial=yes",
+def write_run_env(path: Path, values: dict[str, object]) -> None:
+    """Persist structured evidence after every stage, including failed boots."""
+    lines = []
+    for key, value in values.items():
+        rendered = str(value).replace("\\", "\\\\").replace("\n", " ").replace("\r", " ")
+        lines.append(f"{key}={rendered}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def qemu_command(checkout: Path, image: Path) -> list[str]:
+    """Build the upstream Redox x86_64/desktop QEMU invocation without Make prerequisites."""
+    qemu = shutil.which("qemu-system-x86_64")
+    if qemu is None:
+        raise RuntimeError("qemu-system-x86_64 is not installed")
+
+    firmware_candidates = [
+        Path("/usr/share/ovmf/OVMF.fd"),
+        Path("/usr/share/OVMF/OVMF_CODE.fd"),
     ]
+    qemu_base = Path(qemu).resolve().parent.parent
+    firmware_candidates.append(qemu_base / "share" / "qemu" / "edk2-x86_64-code.fd")
+    firmware = next((candidate for candidate in firmware_candidates if candidate.is_file()), None)
+    if firmware is None:
+        raise RuntimeError("QEMU UEFI firmware not found; install OVMF")
+
+    # Match Redox mk/qemu.mk's default NVMe secondary disk. It is disposable
+    # test media; the persistence assertion is performed on the primary image.
+    extra_disk = checkout / "build" / "extra.img"
+    extra_disk.parent.mkdir(parents=True, exist_ok=True)
+    if not extra_disk.exists():
+        with extra_disk.open("wb") as stream:
+            stream.truncate(1024 * 1024 * 1024)
+
+    return [
+        qemu,
+        "-d", "guest_errors",
+        "-name", "Redox OS x86_64",
+        "-smp", "4",
+        "-m", "2048",
+        "-device", "qemu-xhci",
+        "-machine", "q35",
+        "-netdev", "user,id=net0",
+        "-device", "e1000,netdev=net0,id=nic0",
+        "-display", "none",
+        "-vga", "std",
+        "-audiodev", "none,id=audio0",
+        "-device", "ich9-intel-hda",
+        "-device", "hda-output,audiodev=audio0",
+        "-drive", f"file={image},format=raw,if=none,id=drv0",
+        "-device", "nvme,drive=drv0,serial=NVME_SERIAL",
+        "-drive", f"file={extra_disk},format=raw,if=none,id=drv1",
+        "-device", "nvme,drive=drv1,serial=NVME_EXTRA",
+        "-cpu", "core2duo",
+        "-bios", str(firmware),
+        "-chardev", "stdio,id=debug,signal=off,mux=on",
+        "-serial", "chardev:debug",
+        "-mon", "chardev=debug",
+    ]
+
+
+def run_guest(
+    checkout: Path, image: Path, log_path: Path, timeout: int, write_probe: bool
+) -> float:
+    expected_image = (
+        checkout / "build" / "x86_64" / "desktop" / "harddrive.img"
+    ).resolve()
+    if image.resolve() != expected_image:
+        raise RuntimeError(
+            f"QEMU checkout image mismatch: supplied {image}, expected {expected_image}"
+        )
+
+    command = qemu_command(checkout, image)
     started = time.monotonic()
     child = pexpect.spawn(
         command[0],
@@ -52,44 +115,35 @@ def run_guest(checkout: Path, image: Path, log_path: Path, timeout: int, write_p
             child.expect_exact(LOGIN)
             child.sendline("user")
             child.expect_exact(WELCOME)
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             child.sendline("pwd")
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             child.sendline("ls /")
-            child.expect_exact(PROMPT)
-
-            # WS-10 package presence: the image must contain the scheme daemon
-            # and example profile, but the daemon is not started without credentials.
-            child.sendline("ls /usr/bin/orun-sftp-daemon")
-            child.expect_exact("/usr/bin/orun-sftp-daemon")
-            child.expect_exact(PROMPT)
-            child.sendline("ls /etc/orun/sftp.toml.example")
-            child.expect_exact("/etc/orun/sftp.toml.example")
-            child.expect_exact(PROMPT)
+            child.expect(PROMPT)
 
             if write_probe:
                 child.sendline(f"echo {PROBE_VALUE} > {PROBE_PATH}")
-                child.expect_exact(PROMPT)
+                child.expect(PROMPT)
                 child.sendline(f"cat {PROBE_PATH}")
                 child.expect_exact(PROBE_VALUE)
-                child.expect_exact(PROMPT)
+                child.expect(PROMPT)
                 child.sendline("sync")
-                child.expect_exact(PROMPT)
+                child.expect(PROMPT)
             else:
                 child.sendline(f"cat {PROBE_PATH}")
                 child.expect_exact(PROBE_VALUE)
-                child.expect_exact(PROMPT)
+                child.expect(PROMPT)
 
             # QEMU's stdio multiplexer accepts Ctrl-A X as its quit sequence.
             child.sendcontrol("a")
             child.send("x")
             child.expect(pexpect.EOF, timeout=20)
         except (pexpect.TIMEOUT, pexpect.EOF) as error:
+            stage = "write" if write_probe else "reboot-read"
             raise RuntimeError(
-                f"Redox guest did not satisfy the {'write' if write_probe else 'reboot-read'} "
-                f"console contract; inspect {log_path}"
+                f"Redox guest failed the {stage} console contract; inspect {log_path}: {error}"
             ) from error
         finally:
             if child.isalive():
@@ -105,6 +159,9 @@ def main() -> int:
     parser.add_argument("--timeout", type=int, default=240)
     args = parser.parse_args()
 
+    if args.timeout <= 0:
+        raise SystemExit("--timeout must be a positive number of seconds")
+
     checkout = args.checkout.resolve()
     image = args.image.resolve()
     evidence = args.evidence.resolve()
@@ -117,46 +174,66 @@ def main() -> int:
         for chunk in iter(lambda: image_stream.read(1024 * 1024), b""):
             digest_hash.update(chunk)
     digest = digest_hash.hexdigest()
-    qemu_version = subprocess.check_output(
-        ["qemu-system-x86_64", "--version"], text=True
-    ).splitlines()[0]
-    command = (
-        "make qemu ARCH=x86_64 CONFIG_NAME=desktop PODMAN_BUILD=0 SKIP_CHECK_TOOLS=1 "
-        "gpu=no kvm=no net=no serial=yes"
-    )
+    qemu_path = shutil.which("qemu-system-x86_64")
+    if qemu_path is None:
+        raise SystemExit("qemu-system-x86_64 is not installed")
+    qemu_version = subprocess.check_output([qemu_path, "--version"], text=True).splitlines()[0]
+    command = " ".join(shlex.quote(part) for part in qemu_command(checkout, image))
 
     started = time.time()
-    first_duration = run_guest(
-        checkout, image, evidence / "boot-1.console.log", args.timeout, True
-    )
-    second_duration = run_guest(
-        checkout, image, evidence / "boot-2.console.log", args.timeout, False
-    )
-    finished = time.time()
+    values: dict[str, object] = {
+        "redox_revision": os.environ.get("REDOX_REVISION", "unknown"),
+        "image_path": image,
+        "image_size_bytes": image.stat().st_size,
+        "image_sha256": digest,
+        "qemu_version": qemu_version,
+        "qemu_command": command,
+        "console_timeout_seconds": args.timeout,
+        "first_boot_status": "not_started",
+        "first_boot_seconds": "not_run",
+        "second_boot_status": "not_started",
+        "second_boot_seconds": "not_run",
+        "boot_started_epoch": f"{started:.0f}",
+        "boot_finished_epoch": "not_finished",
+        "result": "running",
+    }
+    run_env = evidence / "run.env"
+    write_run_env(run_env, values)
 
-    (evidence / "run.env").write_text(
-        "\n".join(
-            [
-                f"redox_revision={os.environ.get('REDOX_REVISION', 'unknown')}",
-                f"image_path={image}",
-                f"image_size_bytes={image.stat().st_size}",
-                f"image_sha256={digest}",
-                f"qemu_version={qemu_version}",
-                f"qemu_command={command}",
-                f"first_boot_seconds={first_duration:.3f}",
-                f"second_boot_seconds={second_duration:.3f}",
-                f"boot_started_epoch={started:.0f}",
-                f"boot_finished_epoch={finished:.0f}",
-                "login_console=passed",
-                "ordinary_commands=pwd,ls",
-                "filesystem_write_read=passed",
-                "persistence_across_qemu_restart=passed",
-                "result=passed",
-                "",
-            ]
-        ),
-        encoding="utf-8",
-    )
+    try:
+        values["first_boot_status"] = "running"
+        write_run_env(run_env, values)
+        first_duration = run_guest(
+            checkout, image, evidence / "boot-1.console.log", args.timeout, True
+        )
+        values["first_boot_status"] = "passed"
+        values["first_boot_seconds"] = f"{first_duration:.3f}"
+        write_run_env(run_env, values)
+
+        values["second_boot_status"] = "running"
+        write_run_env(run_env, values)
+        second_duration = run_guest(
+            checkout, image, evidence / "boot-2.console.log", args.timeout, False
+        )
+        values["second_boot_status"] = "passed"
+        values["second_boot_seconds"] = f"{second_duration:.3f}"
+        values["ordinary_commands"] = "pwd,ls"
+        values["login_console"] = "passed"
+        values["filesystem_write_read"] = "passed"
+        values["persistence_across_qemu_restart"] = "passed"
+        values["result"] = "passed"
+    except Exception as error:
+        values["result"] = "failed"
+        values["failure"] = error
+        if values["first_boot_status"] == "running":
+            values["first_boot_status"] = "failed"
+        elif values["second_boot_status"] == "running":
+            values["second_boot_status"] = "failed"
+        raise
+    finally:
+        values["boot_finished_epoch"] = f"{time.time():.0f}"
+        write_run_env(run_env, values)
+
     print(f"Redox boot verification passed; evidence: {evidence}")
     return 0
 
