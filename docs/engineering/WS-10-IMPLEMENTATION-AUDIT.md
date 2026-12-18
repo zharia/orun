@@ -259,3 +259,24 @@ lifecycle acceptance.
 Still outstanding: observe actual guest detach/close and process-exit behaviour;
 exercise multiple simultaneous remote clients; and complete the real guest
 filesystem contract after the SSH transport is repaired.
+## Guest filesystem interface failure — run 50259249857
+The receive-flags correction is confirmed effective: the guest completes SSH
+key exchange, authenticates, initialises SFTP, registers profile `archive`,
+and enters the scheme service. The remaining readiness failure is
+`EOPNOTSUPP` on `ls /scheme/sftp/archive`.
+Source inspection of the pinned Redox relibc shows `fstatat` uses
+`O_PATH | O_CLOEXEC`, and adds `O_NOFOLLOW` for
+`AT_SYMLINK_NOFOLLOW`. The adapter's open-flag mask rejected these native
+Redox flags. The implementation now supports `O_STAT` as a metadata-only
+resource, accepts `O_CLOEXEC`, and handles `O_NOFOLLOW` for both path-only
+and ordinary opens. The libssh2 backend now separates lstat-style metadata
+from metadata that follows remote symlinks.
+- [x] Confirm SSH handshake, authentication, SFTP initialisation, profile
+  registration, and scheme service startup in the real Redox guest.
+- [x] Identify `O_PATH/O_STAT | O_CLOEXEC` as the source of the guest's
+  `EOPNOTSUPP` on path metadata lookup.
+- [x] Implement metadata-only scheme handles and Redox-native open flag
+  handling.
+- [ ] Confirm `ls /scheme/sftp/archive` succeeds in the guest.
+- [ ] Confirm symlink metadata, host-key rejection, and the complete
+  filesystem contract in the guest.

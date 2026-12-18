@@ -989,6 +989,47 @@ mod tests {
     }
 
     #[test]
+    fn o_stat_and_cloexec_create_metadata_only_resources() {
+        let mut scheme = scheme();
+        let ctx = context();
+
+        let file = opened_id(
+            scheme
+                .openat(0, "archive/sub/file.txt", O_STAT | O_CLOEXEC, 0, &ctx)
+                .unwrap(),
+        );
+        let mut stat = Stat::default();
+        scheme.fstat(file, &mut stat, &ctx).unwrap();
+        assert_eq!(stat.st_size, 5);
+        assert_eq!(stat.st_mode & 0o170000, 0o100000);
+        assert_eq!(
+            scheme.read(file, &mut [0u8; 1], 0, 0, &ctx).unwrap_err().errno,
+            EBADF
+        );
+        assert_eq!(
+            scheme.write(file, b"x", 0, 0, &ctx).unwrap_err().errno,
+            EBADF
+        );
+        scheme.on_close(file);
+        assert_eq!(scheme.fstat(file, &mut stat, &ctx).unwrap_err().errno, EBADF);
+
+        let directory = opened_id(
+            scheme
+                .openat(0, "archive/sub", O_STAT | O_CLOEXEC | O_DIRECTORY, 0, &ctx)
+                .unwrap(),
+        );
+        scheme.fstat(directory, &mut stat, &ctx).unwrap();
+        assert_eq!(stat.st_mode & 0o170000, 0o040000);
+        let mut storage = [0u8; 128];
+        let buffer = DirentBuf::new(
+            &mut storage[..],
+            std::mem::size_of::<DirentHeader>() as u16,
+        )
+        .unwrap();
+        assert_eq!(scheme.getdents(directory, buffer, 0).unwrap_err().errno, ENOTDIR);
+    }
+
+    #[test]
     fn scheme_root_rejects_mutating_open_modes() {
         let mut scheme = scheme();
         let ctx = context();

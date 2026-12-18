@@ -242,3 +242,17 @@ Remote-root confinement uses canonicalisation but cannot eliminate races
 against a hostile server changing symlinks between check and use. These
 source-level findings do not satisfy the outstanding real-guest lifecycle,
 concurrency, or filesystem acceptance items.
+## Redox O_PATH / O_STAT compatibility correction
+The guest's first directory lookup used Redox `fstatat`, which relibc
+implements by opening the target with `O_PATH | O_CLOEXEC` (and
+`O_NOFOLLOW` for `AT_SYMLINK_NOFOLLOW`) before calling `fstat`. The scheme
+adapter rejected those flags as unsupported, yielding
+`EOPNOTSUPP` despite successful SSH negotiation, authentication, SFTP
+initialisation, and scheme registration.
+The adapter now accepts Redox `O_STAT` and `O_CLOEXEC`, creates a metadata-only
+resource for `O_STAT`, implements follow/no-follow metadata selection, and
+returns `EBADF` for read/write attempts on path-only descriptors. Normal
+`O_NOFOLLOW` opens now reject symlinks with `ELOOP` while allowing ordinary
+files. This addresses the actual guest error reported by run
+`50259249857`; the next guest acceptance must verify directory lookup and
+the full SFTP filesystem contract.
