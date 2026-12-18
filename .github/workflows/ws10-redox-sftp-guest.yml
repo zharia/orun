@@ -53,7 +53,7 @@ jobs:
       - name: Validate cached Redox source and build configuration
         shell: bash
         env:
-          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**') }}
+          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/**/Cargo.lock') }}
         run: |
           set -euo pipefail
           if [[ -d .cache/redox/.git ]]; then
@@ -201,6 +201,25 @@ jobs:
           }
           bash engineering/cache/validate-redox.sh .cache/redox
 
+      - name: Enforce committed Cargo lockfiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifests=(
+            Cargo.toml
+            crates/orun-sftp-daemon/Cargo.toml
+            crates/orun-sftp-libssh2/Cargo.toml
+          )
+          for manifest in "${manifests[@]}"; do
+            lockfile="$(dirname "$manifest")/Cargo.lock"
+            [[ -s "$lockfile" ]] || {
+              echo "Required committed lockfile missing: $lockfile" >&2
+              exit 1
+            }
+            cargo metadata --locked --offline --no-deps --format-version 1 --manifest-path "$manifest" >/dev/null
+            printf 'Verified locked dependency metadata: %s\n' "$lockfile"
+          done
+
       - name: Build and publish the SFTP package and recursive dependencies
         id: package-build
         shell: bash
@@ -287,7 +306,7 @@ jobs:
         if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
         shell: bash
         env:
-          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**') }}
+          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/**/Cargo.lock') }}
         run: |
           printf '%s\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
           printf '%s\n' "$GITHUB_SHA" > .cache/redox/.orun-cache-source-revision
