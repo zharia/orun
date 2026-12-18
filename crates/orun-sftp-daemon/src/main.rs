@@ -114,13 +114,15 @@ fn diagnostic(message: &str) {
     }
 }
 
-
 fn run() -> Result<(), Box<dyn Error>> {
     diagnostic("orun-sftp-daemon: process started");
     if env::var_os("ORUN_SFTP_DEBUG").is_some() {
-        match redirect_stderr_to_log() {
-            Ok(()) => diagnostic("orun-sftp-daemon: stderr redirected for libssh2 diagnostics"),
-            Err(error) => diagnostic(&format!("orun-sftp-daemon: stderr redirection failed: {error}")),
+        if let Err(error) = redirect_stderr_to_log() {
+            diagnostic(&format!(
+                "orun-sftp-daemon: stderr redirection failed: {error}"
+            ));
+        } else {
+            diagnostic("orun-sftp-daemon: stderr redirected for libssh2 diagnostics");
         }
     }
     let config_path = env::args()
