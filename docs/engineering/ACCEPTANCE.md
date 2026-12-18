@@ -160,3 +160,27 @@ is manual-dispatch only. A fresh run against the current `main` commit is still
 required. Do not close WS-10 or describe the feature as guest-accepted until
 the probe, daemon startup, scheme registration, and full filesystem and
 symlink-confinement assertions pass in that guest.
+
+
+## WS-10 Redox libssh2 socket-readiness correction
+
+The libssh2 1.10.0 Cookbook recipe is patched to compile with
+`HAVE_DISABLED_NONBLOCKING` for the Redox target. libssh2's default blocking
+API otherwise changes an initially blocking socket to nonblocking during
+session startup, then waits for readiness through `poll()` or `select()`.
+The observed guest failure is precisely libssh2's readiness timeout during
+key exchange, while the host receives the client's SSH identification and
+sends KEXINIT. The guest's independent TCP probe can receive the server banner.
+
+The Redox Cookbook build now retains blocking sockets rather than routing
+transport progress through libssh2's nonblocking readiness wait. This uses
+libssh2's existing `HAVE_DISABLED_NONBLOCKING` portability path and is
+confined to the Redox Cookbook package; Linux/host builds retain normal
+nonblocking internals. It does not weaken SSH negotiation, host-key pinning,
+authentication, or SFTP protocol checks.
+
+This is the targeted platform correction for the guest KEX timeout. The
+existing host protocol contract and cross-compilation checks remain relevant,
+but they cannot by themselves prove the Redox kernel's blocking socket
+semantics. The patch is now part of the pinned Redox preparation path and will
+be exercised by subsequent package builds.
