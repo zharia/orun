@@ -35,7 +35,7 @@ new file mode 100644
 +++ b/recipes/core/orun-sftp-transport-probe/recipe.toml
 @@ -0,0 +1,15 @@
 +[package]
-+description = "Direct Russh transport diagnostic for Redox OS"
++description = "Blocking libssh2 SFTP transport backend for Redox OS"
 +
 +[source]
 +git = "https://github.com/zharia/orun.git"
