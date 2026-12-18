@@ -88,4 +88,3 @@ The adapter now overrides `translate_std_fs_call`, validates the two IDs and res
 - [Guest verifier](../../../tests/redox/verify-sftp-guest.py)
 - [Package repository staging helper](../../../scripts/redox/update-sftp-image.sh)
 - [Pinned Redox build configuration](../../../config/redox.env)
-
