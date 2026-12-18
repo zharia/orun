@@ -59,8 +59,13 @@ jobs:
           [[ "$(jq -r '.conclusion' <<<"$run_json")" == "success" ]]
           artifact_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID/artifacts")"
           artifact_name="redox-x86_64-desktop-$BUILD_RUN_ID"
+          evidence_name="redox-build-evidence-$BUILD_RUN_ID"
           jq -e --arg name "$artifact_name" '.artifacts[] | select(.name == $name and .expired == false)' <<<"$artifact_json" >/dev/null || {
             echo "The successful build image artifact is missing or expired: $artifact_name" >&2
+            exit 1
+          }
+          jq -e --arg name "$evidence_name" '.artifacts[] | select(.name == $name and .expired == false)' <<<"$artifact_json" >/dev/null || {
+            echo "The build provenance artifact is missing or expired: $evidence_name" >&2
             exit 1
           }
           build_sha="$(jq -r '.head_sha' <<<"$run_json")"
@@ -92,6 +97,43 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
           run-id: ${{ steps.build.outputs.run_id }}
+
+      - name: Download build provenance evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: redox-build-evidence-${{ steps.build.outputs.run_id }}
+          path: .orun-build-evidence
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.build.outputs.run_id }}
+
+      - name: Verify kernel pin and image digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence_env="$(find .orun-build-evidence -type f -name run.env -print -quit)"
+          image_checksum="$(find .orun-build-evidence -type f -name image.sha256 -print -quit)"
+          [[ -n "$evidence_env" && -s "$evidence_env" ]]
+          [[ -n "$image_checksum" && -s "$image_checksum" ]]
+          expected_kernel="$(grep -oE '[0-9a-f]{40}' patches/redox/0004-pin-kernel-source.patch | head -n1)"
+          actual_kernel="$(sed -n 's/^kernel_source_revision=//p' "$evidence_env" | head -n1)"
+          build_status="$(sed -n 's/^build_exit_status=//p' "$evidence_env" | head -n1)"
+          [[ "$actual_kernel" == "$expected_kernel" ]] || {
+            echo "Image kernel provenance mismatch: actual=$actual_kernel expected=$expected_kernel" >&2
+            exit 1
+          }
+          [[ "$build_status" == "0" ]] || {
+            echo "Image build evidence does not record a successful build: $build_status" >&2
+            exit 1
+          }
+          image=".cache/redox/build/x86_64/desktop/harddrive.img"
+          expected_image_sha="$(awk '{print $1}' "$image_checksum")"
+          actual_image_sha="$(sha256sum "$image" | awk '{print $1}')"
+          [[ "$actual_image_sha" == "$expected_image_sha" ]] || {
+            echo "Downloaded image digest does not match build evidence." >&2
+            exit 1
+          }
+          echo "Verified kernel revision $actual_kernel and image SHA-256 $actual_image_sha"
 
       - name: Check out the pinned Redox build system
         shell: bash
