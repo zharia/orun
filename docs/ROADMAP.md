@@ -4,9 +4,10 @@ This is a capability roadmap, not a calendar promise. A phase advances when its 
 
 ## Phase 0 — Project definition
 - [x] Establish charter, repository structure, policies and planning scaffold.
-- [ ] Select licence and contribution governance.
-- [ ] Approve architecture baseline and initial threat model.
-Exit: scope, governance and architecture constraints are reviewable.
+- [x] Accept the initial Redox/QEMU platform and machine/host identity separation decisions (ADR-0001 and ADR-0002).
+- [x] Draft the initial threat model, trust boundaries, security invariants and conformance requirements; owner/security review and residual-risk acceptance remain pending.
+- [ ] Select licence and contribution governance (ADR-0005 recommends Apache-2.0 and DCO; owner approval required).
+Exit: scope, governance and architecture constraints are reviewed and approved; no licence or security approval is implied by a draft.
 
 ## Phase 1 — Running Redox OS golden path
 - [x] Validate rootless Podman and host FUSE prerequisites in the successful hosted build workflow.
