@@ -88,3 +88,5 @@ Consolidated adapter/host acceptance [#50322294546](https://github.com/zharia/or
 - [Guest verifier](../../../tests/redox/verify-sftp-guest.py)
 - [Package repository staging helper](../../../scripts/redox/update-sftp-image.sh)
 - [Pinned Redox build configuration](../../../config/redox.env)
+
+The latest guest run [#50325386705](https://github.com/zharia/orun/actions/runs/50325386705) proved guest file creation, write and read-back, then failed at rename. Redox relibc passes `RENAME_NOREPLACE` through `renameat2` to `frenameat`; the adapter previously rejected all non-zero rename flags. The adapter now supports no-replace and ordinary replacement semantics, and the backend canonicalises mutation paths while preserving final symlink entries. New host regressions cover dirfd-relative rename, overwrite and no-replace. The change set is awaiting host CI; no further guest run is authorised until that batch is green.
