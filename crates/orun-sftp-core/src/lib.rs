@@ -567,7 +567,7 @@ pub trait RemoteFileSystem {
 
     fn remove_file(&mut self, path: &str) -> Result<(), BackendError>;
 
-    fn create_directory(&mut self, path: &str) -> Result<(), BackendError>;
+    fn create_directory(&mut self, path: &str, mode: u32) -> Result<(), BackendError>;
 
     fn remove_directory(&mut self, path: &str) -> Result<(), BackendError>;
 
@@ -1229,7 +1229,7 @@ mod backend_contract_tests {
                 .ok_or(BackendError::NotFound)
         }
 
-        fn create_directory(&mut self, _path: &str) -> Result<(), BackendError> {
+        fn create_directory(&mut self, _path: &str, _mode: u32) -> Result<(), BackendError> {
             Err(BackendError::Unsupported)
         }
 
