@@ -66,15 +66,21 @@ jobs:
           if [[ -d .cache/redox/.git ]]; then
             cached_fingerprint="$(cat .cache/redox/.orun-cache-fingerprint 2>/dev/null || true)"
             if [[ "$cached_fingerprint" != "$REDOX_CACHE_FINGERPRINT" ]]; then
-              # Compare build inputs with the commit that actually produced
-              # this cache. The marker is written only after package-build
-              # succeeds; older WS-10 caches fall back to the pinned recipe rev.
-              legacy_base="df5bae80571bf4e9fab9f79c15e7dde5384c5593"
-              git fetch --no-tags origin "$legacy_base"
-              if git diff --quiet "$legacy_base" HEAD -- config/redox.env scripts/redox recipes patches/redox; then
-                echo "Redox build inputs unchanged; retaining compiled outputs for Cargo incremental rebuild."
+              # Compare build inputs with the commit that produced this cache.
+              cached_source_revision="$(cat .cache/redox/.orun-cache-source-revision 2>/dev/null || true)"
+              if [[ ! "$cached_source_revision" =~ ^[0-9a-f]{40}$ ]]; then
+                cached_source_revision="$(sed -n '/^\[source\]/,/^\[/{ /^rev = "/s/^rev = "\([0-9a-f]\{40\}\)"/\1/p; }' .cache/redox/recipes/core/orun-sftp-daemon/recipe.toml | head -n1)"
+              fi
+              if [[ "$cached_source_revision" =~ ^[0-9a-f]{40}$ ]]; then
+                git fetch --no-tags origin "$cached_source_revision"
+                if git diff --quiet "$cached_source_revision" HEAD -- config/redox.env scripts/redox recipes patches/redox; then
+                  echo "Redox build inputs unchanged since cache creation; retaining compiled outputs."
+                else
+                  echo "Redox build inputs changed since cache creation; discarding compiled outputs."
+                  rm -rf .cache/redox/build
+                fi
               else
-                echo "Redox build inputs changed; discarding incompatible compiled outputs."
+                echo "Cache provenance unavailable; discarding compiled outputs conservatively."
                 rm -rf .cache/redox/build
               fi
             fi
@@ -652,7 +658,9 @@ jobs:
         shell: bash
         env:
           REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**') }}
-        run: printf '%s\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
+        run: |
+          printf '%s\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
+          printf '%s\n' "$GITHUB_SHA" > .cache/redox/.orun-cache-source-revision
 
       - name: Save reusable Redox build cache
         if: always() && steps.package-build.outcome == 'success' && hashFiles('.cache/redox/.git/HEAD') != '' && steps.redox-cache.outputs.cache-hit != 'true'
