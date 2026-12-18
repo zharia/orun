@@ -33,6 +33,10 @@ use syscall::schemev2::NewFdFlags;
 const O_CLOEXEC: usize = 0x0100_0000;
 /// Redox carries the POSIX creation mode in the low twelve bits of open flags.
 const O_MODE_MASK: usize = 0o7777;
+// relibc's renameat2 uses the POSIX RENAME_NOREPLACE bit. The backend's
+// rename contract already refuses an existing destination, so this flag is
+// implemented without weakening atomic no-overwrite semantics.
+const RENAME_NOREPLACE: u32 = 0x01;
 
 /// One native scheme instance. Each profile has its own backend/session object.
 pub struct SftpScheme {
@@ -633,7 +637,7 @@ impl SchemeSync for SftpScheme {
         eprintln!(
             "orun-sftp-redox: RENAME request old_dir={old_dir} old_path={old_path:?} new_dir={new_dir} new_path={new_path:?} flags=0x{flags:x}"
         );
-        if flags != 0 {
+        if flags & !RENAME_NOREPLACE != 0 {
             eprintln!("orun-sftp-redox: RENAME rejected unsupported flags=0x{flags:x}");
             return Err(Error::new(EOPNOTSUPP));
         }
@@ -1266,18 +1270,25 @@ mod tests {
     }
 
     #[test]
-    fn frenameat_resolves_names_relative_to_an_open_profile_root() {
+    fn frenameat_resolves_names_relative_to_an_open_directory() {
         let mut scheme = scheme();
         let ctx = context();
-        let root = opened_id(
+        let directory = opened_id(
             scheme
-                .openat(0, "archive", O_RDONLY | O_DIRECTORY, 0, &ctx)
+                .openat(0, "archive/sub", O_RDONLY | O_DIRECTORY, 0, &ctx)
                 .unwrap(),
         );
 
         assert_eq!(
             scheme
-                .frenameat(root, "file.txt", root, "renamed.txt", 0, &ctx)
+                .frenameat(
+                    directory,
+                    "file.txt",
+                    directory,
+                    "renamed.txt",
+                    RENAME_NOREPLACE,
+                    &ctx,
+                )
                 .unwrap(),
             0
         );
@@ -1286,7 +1297,7 @@ mod tests {
                 .backends
                 .get_mut(&ProfileName::parse("archive").unwrap())
                 .unwrap()
-                .metadata("/srv/root/renamed.txt")
+                .metadata("/srv/root/sub/renamed.txt")
                 .unwrap()
                 .size,
             5
@@ -1296,8 +1307,28 @@ mod tests {
                 .backends
                 .get_mut(&ProfileName::parse("archive").unwrap())
                 .unwrap()
-                .metadata("/srv/root/file.txt"),
+                .metadata("/srv/root/sub/file.txt"),
             Err(BackendError::NotFound)
+        );
+    }
+
+    #[test]
+    fn frenameat_rejects_unsupported_renameat2_flags() {
+        let mut scheme = scheme();
+        let ctx = context();
+        assert_eq!(
+            scheme
+                .frenameat(
+                    0,
+                    "archive/sub/file.txt",
+                    0,
+                    "archive/sub/renamed.txt",
+                    0x02,
+                    &ctx,
+                )
+                .unwrap_err()
+                .errno,
+            EOPNOTSUPP
         );
     }
 
