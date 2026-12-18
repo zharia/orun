@@ -367,3 +367,12 @@ libssh2's configure-time socket-mode probe, the backend now explicitly calls
 transferring ownership to libssh2. Libssh2 then sees an already-nonblocking
 socket at startup; its API mode is switched back to blocking after KEX so
 subsequent synchronous SFTP calls use its readiness-wait path.
+
+
+## WS-10 run f811 fast-check result
+
+The fast engineering gate on `f8114647` passed the OpenSSH test build,
+libssh2 unit tests, acceptance-framework tests, and documentation-link checks.
+Its only failure was a rustfmt layout difference in the new
+`TcpStream::set_nonblocking(true)` error diagnostic. The formatting has been
+corrected; no functional test failure was reported by this fast stage.

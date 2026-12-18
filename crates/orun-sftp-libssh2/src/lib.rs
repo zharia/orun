@@ -141,9 +141,7 @@ impl Libssh2Backend {
         // starts. This avoids relying on libssh2's configure-time socket-mode
         // probe being interpreted identically by the Redox libc/netstack pair.
         tcp.set_nonblocking(true).map_err(|error| {
-            diagnostic(&format!(
-                "could not set TCP socket nonblocking: {error}"
-            ));
+            diagnostic(&format!("could not set TCP socket nonblocking: {error}"));
             map_io_error(error)
         })?;
 
