@@ -40,7 +40,7 @@ jobs:
       - name: Check out Ọ̀run verification harness
         uses: actions/checkout@v4
 
-      - name: Resolve and validate the successful image build
+      - name: Resolve and validate a kernel-compatible image build
         id: build
         shell: bash
         env:
@@ -48,39 +48,64 @@ jobs:
           BUILD_RUN_ID: ${{ github.event.workflow_run.id || inputs.build_run_id || '' }}
         run: |
           set -euo pipefail
-          if [[ -z "$BUILD_RUN_ID" ]]; then
-            runs_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-redox.yml/runs?branch=main&status=success&per_page=20")"
-            BUILD_RUN_ID="$(jq -r '[.workflow_runs[] | select(.conclusion == "success")][0].id // empty' <<<"$runs_json")"
-            [[ -n "$BUILD_RUN_ID" ]] || { echo "No successful main-branch Redox build is available." >&2; exit 1; }
+          api="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          auth=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
+          expected_kernel="$(grep -oE '[0-9a-f]{40}' patches/redox/0004-pin-kernel-source.patch | head -n1)"
+          [[ "$expected_kernel" =~ ^[0-9a-f]{40}$ ]]
+
+          if [[ -n "$BUILD_RUN_ID" ]]; then
+            candidates="$BUILD_RUN_ID"
+          else
+            runs_json="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/workflows/build-redox.yml/runs?branch=main&status=success&per_page=100")"
+            candidates="$(jq -r '[.workflow_runs[] | select(.name == "Build Redox" and .conclusion == "success" and .head_branch == "main")] | sort_by(.run_number) | reverse | .[].id' <<<"$runs_json")"
           fi
-          run_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID")"
-          [[ "$(jq -r '.name' <<<"$run_json")" == "Build Redox" ]]
-          [[ "$(jq -r '.path' <<<"$run_json")" == ".github/workflows/build-redox.yml" ]]
-          [[ "$(jq -r '.conclusion' <<<"$run_json")" == "success" ]]
-          artifact_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID/artifacts")"
-          artifact_name="redox-x86_64-desktop-$BUILD_RUN_ID"
-          evidence_name="redox-build-evidence-$BUILD_RUN_ID"
-          jq -e --arg name "$artifact_name" '.artifacts[] | select(.name == $name and .expired == false)' <<<"$artifact_json" >/dev/null || {
-            echo "The successful build image artifact is missing or expired: $artifact_name" >&2
+
+          selected=""
+          while IFS= read -r candidate; do
+            [[ -n "$candidate" ]] || continue
+            run_json="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/runs/$candidate")" || continue
+            [[ "$(jq -r '.name' <<<"$run_json")" == "Build Redox" ]] || continue
+            [[ "$(jq -r '.path' <<<"$run_json")" == ".github/workflows/build-redox.yml" ]] || continue
+            [[ "$(jq -r '.conclusion' <<<"$run_json")" == "success" ]] || continue
+            build_sha="$(jq -r '.head_sha' <<<"$run_json")"
+            [[ "$build_sha" =~ ^[0-9a-f]{40}$ ]] || continue
+
+            config_json="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/contents/config/redox.env?ref=$build_sha")" || continue
+            jq -r '.content' <<<"$config_json" | base64 --decode > /tmp/orun-build-redox.env
+            cmp -s /tmp/orun-build-redox.env config/redox.env || continue
+
+            artifact_json="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/runs/$candidate/artifacts")" || continue
+            artifact_name="redox-x86_64-desktop-$candidate"
+            evidence_name="redox-build-evidence-$candidate"
+            image_id="$(jq -r --arg name "$artifact_name" '[.artifacts[] | select(.name == $name and .expired == false) | .id][0] // empty' <<<"$artifact_json")"
+            evidence_id="$(jq -r --arg name "$evidence_name" '[.artifacts[] | select(.name == $name and .expired == false) | .id][0] // empty' <<<"$artifact_json")"
+            [[ -n "$image_id" && -n "$evidence_id" ]] || continue
+
+            evidence_zip="/tmp/orun-redox-evidence-$candidate.zip"
+            if ! curl --fail --location --silent --show-error --retry 3 "${auth[@]}" "$api/actions/artifacts/$evidence_id/zip" --output "$evidence_zip"; then
+              continue
+            fi
+            actual_kernel="$(unzip -p "$evidence_zip" '*/run.env' 2>/dev/null | sed -n 's/^kernel_source_revision=//p' | head -n1)"
+            build_status="$(unzip -p "$evidence_zip" '*/run.env' 2>/dev/null | sed -n 's/^build_exit_status=//p' | head -n1)"
+            [[ "$actual_kernel" == "$expected_kernel" && "$build_status" == "0" ]] || {
+              echo "Skipping incompatible build $candidate (kernel=$actual_kernel expected=$expected_kernel status=$build_status)."
+              continue
+            }
+
+            selected="$candidate"
+            selected_sha="$build_sha"
+            break
+          done <<<"$candidates"
+
+          [[ -n "$selected" ]] || {
+            echo "No successful, unexpired Redox image matches the current source configuration and pinned kernel revision." >&2
             exit 1
           }
-          jq -e --arg name "$evidence_name" '.artifacts[] | select(.name == $name and .expired == false)' <<<"$artifact_json" >/dev/null || {
-            echo "The build provenance artifact is missing or expired: $evidence_name" >&2
-            exit 1
-          }
-          build_sha="$(jq -r '.head_sha' <<<"$run_json")"
-          [[ "$build_sha" =~ ^[0-9a-f]{40}$ ]]
-          git fetch --no-tags --depth=1 origin "$build_sha"
-          git show "$build_sha:config/redox.env" > .orun-build-redox.env
-          if ! cmp -s .orun-build-redox.env config/redox.env; then
-            echo "The current verification harness uses a different Redox build configuration." >&2
-            echo "Refusing to verify an image with mismatched source/target pins." >&2
-            diff -u .orun-build-redox.env config/redox.env || true
-            exit 1
-          fi
-          echo "run_id=$BUILD_RUN_ID" >> "$GITHUB_OUTPUT"
-          echo "head_sha=$build_sha" >> "$GITHUB_OUTPUT"
-          echo "Verified build source: $build_sha"
+          echo "run_id=$selected" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$selected_sha" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=redox-x86_64-desktop-$selected" >> "$GITHUB_OUTPUT"
+          echo "evidence_name=redox-build-evidence-$selected" >> "$GITHUB_OUTPUT"
+          echo "Selected provenance-verified Redox image from run $selected (kernel $expected_kernel)."
 
       - name: Install QEMU and console automation
         shell: bash
