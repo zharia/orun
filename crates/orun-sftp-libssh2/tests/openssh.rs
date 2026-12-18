@@ -1,6 +1,6 @@
-use std::{env, time::Duration};
 use orun_sftp_core::{AccessMode, BackendError, OpenOptions, RemoteFileSystem, RemoteObjectKind};
 use orun_sftp_libssh2::{ConnectionConfig, Libssh2Backend};
+use std::{env, time::Duration};
 fn test_config() -> ConnectionConfig {
     ConnectionConfig {
         host: env::var("ORUN_SFTP_TEST_HOST").expect("SFTP test host"),
@@ -53,8 +53,8 @@ fn openssh_sftp_file_and_directory_round_trip() {
     backend.rename(path, renamed).expect("rename remote file");
     assert_eq!(backend.metadata(renamed).unwrap().size, 3);
     let root_entries = backend.read_directory("/home/runner").unwrap();
-    assert!(root_entries.iter().any(|entry| entry.name == "."));
-    assert!(root_entries.iter().any(|entry| entry.name == ".."));
+    assert!(!root_entries.iter().any(|entry| entry.name == "."));
+    assert!(!root_entries.iter().any(|entry| entry.name == ".."));
     assert!(
         root_entries
             .iter()

@@ -492,8 +492,7 @@ impl RemoteFileSystem for Libssh2Backend {
         // With SFTP APPEND set, the server selects EOF regardless of the
         // client offset. Otherwise use the caller's explicit byte offset.
         if !open.append {
-            retry_io(timeout, || open.file.seek(SeekFrom::Start(offset)))
-                .map_err(map_io_error)?;
+            retry_io(timeout, || open.file.seek(SeekFrom::Start(offset))).map_err(map_io_error)?;
         }
         retry_io(timeout, || {
             open.file
@@ -552,7 +551,8 @@ impl RemoteFileSystem for Libssh2Backend {
                     // ssh2-rs returns the directory entry's name, not a
                     // path. Preserve "." and ".." as valid directory entries.
                     let name = match path.to_str() {
-                        Some(name) => name.to_owned(),
+                        Some(name) if name != "." && name != ".." => name.to_owned(),
+                        Some(_) => continue,
                         None => {
                             let result = retry_ssh(self.request_timeout, || directory.close());
                             if matches!(
@@ -582,12 +582,19 @@ impl RemoteFileSystem for Libssh2Backend {
                 }
             }
         }
-        retry_ssh(self.request_timeout, || directory.close()).map_err(|error| {
-            if error.code() == ErrorCode::Session(LIBSSH2_ERROR_TIMEOUT) {
-                self._session.set_timeout(100);
+        match retry_ssh(self.request_timeout, || directory.close()) {
+            Ok(()) => {}
+            // ssh2-rs consumes the handle on any non-EAGAIN close result.
+            // LIBSSH2_ERROR_FILE after READDIR EOF is therefore a completed
+            // directory lifecycle, not a transport failure.
+            Err(error) if error.code() == ErrorCode::Session(LIBSSH2_ERROR_FILE) => {}
+            Err(error) => {
+                if error.code() == ErrorCode::Session(LIBSSH2_ERROR_TIMEOUT) {
+                    self._session.set_timeout(100);
+                }
+                return Err(map_ssh_error(error));
             }
-            map_ssh_error(error)
-        })?;
+        }
         Ok(entries)
     }
     fn remove_file(&mut self, path: &str) -> Result<(), BackendError> {

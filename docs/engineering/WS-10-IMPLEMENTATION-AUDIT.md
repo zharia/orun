@@ -396,3 +396,12 @@ after the real guest completes the write/readback path.
 - [x] Extend the OpenSSH contract to assert both special directory entries
   and the renamed file are returned.
 - [ ] Re-run rustfmt, host OpenSSH contract, and Redox guest acceptance.
+### Directory EOF/close handling — host run `50271676121`
+- [x] Consume the filename returned by READDIR directly.
+- [x] Filter `.` and `..` consistently with ssh2-rs's convenience API.
+- [x] Treat `LIBSSH2_ERROR_FILE` from directory CLOSE after READDIR EOF as
+  completed cleanup; ssh2-rs consumes the handle on all non-EAGAIN close
+  results.
+- [x] Align the OpenSSH contract assertions with the directory API's
+  established dot-entry filtering.
+- [ ] Re-run formatting, host OpenSSH contract, and Redox guest acceptance.

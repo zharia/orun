@@ -340,3 +340,10 @@ Calling `Path::file_name()` rejects the special entries `.` and `..`, so
 the adapter returned `InvalidInput`. The adapter now consumes the returned
 filename directly, and the host contract explicitly asserts both special
 entries as well as the newly-renamed file.
+The next host run (`50271676121`) progressed past the filename conversion
+but returned `Disconnected` from directory enumeration. The manual
+READDIR path had treated the `LIBSSH2_ERROR_FILE` close result after READDIR
+EOF as a transport failure. ssh2-rs consumes a handle on any non-EAGAIN
+close result; this specific post-EOF result is now treated as completed
+directory cleanup. The adapter also filters `.` and `..`, matching the
+ssh2-rs convenience API and the existing backend contract.
