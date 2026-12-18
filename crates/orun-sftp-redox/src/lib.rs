@@ -33,9 +33,9 @@ use syscall::schemev2::NewFdFlags;
 const O_CLOEXEC: usize = 0x0100_0000;
 /// Redox carries the POSIX creation mode in the low twelve bits of open flags.
 const O_MODE_MASK: usize = 0o7777;
-// relibc's renameat2 uses the POSIX RENAME_NOREPLACE bit. The backend's
-// rename contract already refuses an existing destination, so this flag is
-// implemented without weakening atomic no-overwrite semantics.
+// relibc's renameat2 uses the POSIX RENAME_NOREPLACE bit. Preserve the
+// distinction between no-replace and ordinary POSIX replacement semantics
+// when dispatching to the remote backend.
 const RENAME_NOREPLACE: u32 = 0x01;
 
 /// One native scheme instance. Each profile has its own backend/session object.
