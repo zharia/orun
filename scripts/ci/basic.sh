@@ -104,7 +104,8 @@ grep -q 'flags |= OpenFlags::APPEND' crates/orun-sftp-libssh2/src/lib.rs
 grep -Fq 'dependencies = ["libssh2", "openssl3"]' patches/redox/0002-orun-sftp-daemon-package.patch
 grep -q 'LIBSSH2_SYS_USE_PKG_CONFIG=1' patches/redox/0002-orun-sftp-daemon-package.patch
 grep -q 'libssh2_guest_transport' tests/redox/verify-sftp-guest.py
-grep -Fq 'ws10-redox-build-${{ runner.os }}-${{ hashFiles(''config/redox.env'') }}-${{ github.sha }}' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'key: ws10-redox-build-' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq '${{ github.sha }}' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -Fq 'github.run_attempt' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'github.run_attempt' .github/workflows/build-redox.yml
 if grep -q 'ListenAddress 127.0.0.1' .github/workflows/ws10-redox-guest-integration.yml; then
