@@ -57,7 +57,7 @@ def run_command(child: pexpect.spawn, command: str, timeout: int = 30, answer_ye
     try:
         matched = child.expect(
             [
-                re.compile(r"(?m)^" + re.escape(marker) + r"\\r*\\n"),
+                re.compile(r"(?m)^" + re.escape(marker) + r"\r*\n"),
                 PROMPT,
             ],
             timeout=timeout,
@@ -350,6 +350,13 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             output = run_command(child, "cat /scheme/sftp/archive/renamed-from-redox.txt")
             if "ORUN_FROM_REDOX" not in output:
                 raise RuntimeError("remote rename did not preserve file contents")
+
+            run_command(child, "echo TRUNCATE_BEFORE > /scheme/sftp/archive/truncate-test.txt")
+            run_command(child, "echo TRUNCATE_AFTER > /scheme/sftp/archive/truncate-test.txt")
+            output = run_command(child, "cat /scheme/sftp/archive/truncate-test.txt")
+            if "TRUNCATE_AFTER" not in output or "TRUNCATE_BEFORE" in output:
+                raise RuntimeError("opening an existing remote file with O_TRUNC did not truncate it")
+            run_command(child, "rm /scheme/sftp/archive/truncate-test.txt")
 
             run_command(child, "echo ORUN_APPEND_FIRST > /scheme/sftp/archive/append-test.txt")
             run_command(child, "echo ORUN_APPEND_SECOND >> /scheme/sftp/archive/append-test.txt")
