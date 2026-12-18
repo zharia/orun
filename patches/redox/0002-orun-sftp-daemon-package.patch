@@ -11,7 +11,7 @@ diff --git a/recipes/core/orun-sftp-daemon/recipe.toml b/recipes/core/orun-sftp-
 new file mode 100644
 --- /dev/null
 +++ b/recipes/core/orun-sftp-daemon/recipe.toml
-@@ -0,0 +1,20 @@
+@@ -0,0 +1,21 @@
 +[package]
 +description = "Outbound SFTP filesystem scheme client for Redox OS"
 +dependencies = ["libssh2", "openssl3"]
@@ -23,6 +23,8 @@ new file mode 100644
 +
 +[build]
 +template = "custom"
++# Keep Cargo's default --locked behaviour explicit for release acceptance.
++clearlocked = false
 +dependencies = ["libssh2", "openssl3"]
 +script = """
 +DYNAMIC_INIT
