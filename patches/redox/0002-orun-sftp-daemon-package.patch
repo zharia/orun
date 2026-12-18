@@ -48,7 +48,7 @@ diff --git a/config/base.toml b/config/base.toml
 diff --git a/recipes/libs/libssh2/recipe.toml b/recipes/libs/libssh2/recipe.toml
 --- a/recipes/libs/libssh2/recipe.toml
 +++ b/recipes/libs/libssh2/recipe.toml
-@@ -10,6 +10,7 @@
+@@ -12,6 +12,7 @@
  template = "custom"
  dependencies = ["openssl3"]
  script = """
