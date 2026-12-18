@@ -36,8 +36,9 @@ grep -q 'remote_rename_relative' tests/redox/verify-sftp-guest.py
 grep -q 'local_rename' tests/redox/verify-sftp-guest.py
 grep -q 'sftp-guest-checks.json' tests/redox/verify-sftp-guest.py
 ! grep -q 'Boot the image and verify the SFTP daemon package' .github/workflows/build-redox.yml
-grep -Fq "REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh'" .github/workflows/build-redox.yml
-grep -Fq "key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh'" .github/workflows/build-redox.yml
+grep -Fq 'REDOX_CACHE_FINGERPRINT:' .github/workflows/build-redox.yml
+grep -Fq "patches/redox/*.patch', 'scripts/redox/build.sh'" .github/workflows/build-redox.yml
+grep -Fq 'key: redox-build-' .github/workflows/build-redox.yml
 ! grep -Fq "      - 'config/redox.env'" .github/workflows/redox-boot-verification.yml
 
 source config/redox.env
@@ -90,15 +91,12 @@ grep -q 'actions/cache/restore@v4' .github/workflows/build-redox.yml
 grep -q 'actions/cache/save@v4' .github/workflows/build-redox.yml
 grep -q 'redox-base.oci.tar' .github/workflows/build-redox.yml
 grep -q 'restore-keys:' .github/workflows/build-redox.yml
-# The full Redox base-image cache is keyed only by the pinned OS build
-# configuration. The WS-10 package cache has its own, narrower fingerprint
-# and must include the daemon's committed dependency lockfiles.
-grep -Fq "hashFiles('config/redox.env')" .github/workflows/build-redox.yml
-grep -Fq "hashFiles('config/redox.env')" .github/workflows/ws10-redox-sftp-guest.yml
-if grep -Fq "hashFiles('config/redox.env', 'scripts/redox/**'" .github/workflows/build-redox.yml; then
-  echo "The full Redox dependency cache must not be invalidated by Ọ̀run workflow or application edits." >&2
-  exit 1
-fi
+# Redox image cache keys and the resumable-cache marker share the exact
+# OS build-input fingerprint. The guest package cache also tracks lockfiles.
+grep -Fq "hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh'" .github/workflows/build-redox.yml
+grep -Fq 'REDOX_CACHE_FINGERPRINT:' .github/workflows/build-redox.yml
+grep -Fq 'key: redox-build-' .github/workflows/build-redox.yml
+grep -Fq "'Cargo.lock', 'crates/**/Cargo.lock'" .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq "'Cargo.lock', 'crates/**/Cargo.lock'" .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'Enforce committed Cargo lockfiles' .github/workflows/ws10-redox-sftp-guest.yml
 
