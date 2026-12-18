@@ -99,7 +99,7 @@ grep -q 'Permission denied' tests/redox/verify-sftp-guest.py
 grep -Fq "printf 'ORUN_FROM_HOST" .github/workflows/ws10-redox-adapter.yml
 grep -q 'openssh_sftp_file_and_directory_round_trip' crates/orun-sftp-libssh2/tests/openssh.rs
 grep -q 'flags |= OpenFlags::APPEND' crates/orun-sftp-libssh2/src/lib.rs
-grep -Fq 'dependencies = ["libssh2", "openssl1"]' patches/redox/0002-orun-sftp-daemon-package.patch
+grep -Fq 'dependencies = ["libssh2", "openssl3"]' patches/redox/0002-orun-sftp-daemon-package.patch
 grep -q 'LIBSSH2_SYS_USE_PKG_CONFIG=1' patches/redox/0002-orun-sftp-daemon-package.patch
 grep -q 'libssh2_guest_transport' tests/redox/verify-sftp-guest.py
 grep -Fq 'github.run_attempt' .github/workflows/ws10-redox-sftp-guest.yml
