@@ -1,0 +1,116 @@
+# WS-10 Redox SFTP implementation audit
+
+**Status:** OPEN — guest transport failure unresolved  
+**Last reviewed:** 2026-12-18  
+**Current baseline:** `d84eb190d2ec057955ab8d6bae3be2117fdc218d`  
+**Authoritative failure:** [Guest acceptance run 50239233766](https://github.com/zharia/orun/actions/runs/50239233766)
+
+This checklist is the implementation gate for WS-10. It distinguishes source review,
+host acceptance, target compilation, and real Redox guest acceptance. A green host
+workflow is not evidence that the guest transport works.
+
+## Confirmed current state
+
+- [x] The production daemon uses the synchronous `ssh2` / libssh2 backend; the
+  superseded Russh implementation is not the active transport.
+- [x] The daemon package is built and published into the guest package repository.
+- [x] The unmodified Redox guest installs and starts the daemon.
+- [x] The guest reaches the configured SSH server and sends its SSH identification.
+- [x] The SSH server receives that identification and sends KEXINIT.
+- [x] The host-side libssh2/OpenSSH filesystem contract passes.
+- [x] The Redox scheme adapter cross-compiles and its host-side handler tests pass.
+- [x] The guest workflow has a 30-minute timeout cap.
+- [ ] The guest completes SSH key exchange.
+- [ ] The guest authenticates using the pinned host key and configured credentials.
+- [ ] The daemon initializes SFTP and registers `/scheme/sftp`.
+- [ ] The guest performs the full filesystem acceptance contract.
+- [ ] Symlink confinement is demonstrated in the guest.
+- [ ] WS-10 is accepted for production use.
+
+## Blocking transport investigation
+
+- [ ] Inspect the exact Redox Cookbook build log and generated build commands for
+  libssh2 1.10.0. Prove whether `HAVE_DISABLED_NONBLOCKING` reaches every
+  translation unit that needs it; do not infer this from the recipe's CFLAGS line.
+- [ ] Inspect the compiled target library configuration or object preprocessor
+  output and record the effective nonblocking implementation.
+- [ ] Inspect Redox Rust std's `TcpStream::connect_timeout` implementation and
+  the resulting descriptor flags. Establish whether the connected descriptor
+  is blocking or nonblocking before it is handed to libssh2.
+- [ ] Inspect Redox netstack socket `recv`, `read`, `poll` / readiness, and
+  timeout semantics for this exact socket path.
+- [ ] Instrument the next *single consolidated* guest acceptance run to capture
+  the guest-side TCP stream (or equivalent netstack receive evidence) around
+  KEXINIT. Determine whether the server's KEXINIT bytes reach the guest socket.
+- [ ] Correlate guest-side receive evidence with the server DEBUG3 log and
+  libssh2 trace. Identify the first missing or mishandled byte/event.
+- [ ] Handle the observed unsupported TCP_NODELAY socket option deliberately.
+  Treat it as a non-fatal optimisation limitation unless evidence proves it
+  affects transport progress.
+- [ ] Implement the transport correction justified by the above evidence.
+- [ ] Add a focused regression check for the identified socket/readiness defect
+  without adding a separate full Redox image build to every development step.
+
+## Daemon and scheme audit
+
+- [ ] Verify startup failure semantics: no profile is reported ready until the
+  SSH handshake, host-key verification, authentication, SFTP subsystem
+  initialization, and remote-root canonicalisation have all succeeded.
+- [ ] Verify multi-profile startup behaviour and cleanup if a later profile
+  fails after earlier connections have been established.
+- [ ] Verify scheme registration occurs only after all configured profiles are
+  connected and validated.
+- [ ] Verify request failures map to stable Redox errno values and do not
+  terminate the scheme service unexpectedly.
+- [ ] Verify handle cleanup on close, detach, failed open, and daemon shutdown.
+- [ ] Review timeout semantics across connect, handshake, authentication,
+  SFTP requests, and stalled peer behaviour.
+- [ ] Verify logs remain useful without leaking passwords, private keys, or
+  other credential material.
+
+## SFTP contract acceptance
+
+- [ ] Read existing file and directory metadata.
+- [ ] Enumerate directory entries and validate continuation/opaque offsets.
+- [ ] Create, read, write, truncate, append, flush/sync, and close files.
+- [ ] Verify append semantics across close/reopen.
+- [ ] Create and remove directories.
+- [ ] Rename files and directories, including replacement and cross-root cases.
+- [ ] Unlink files and remove directories with correct type/error handling.
+- [ ] Verify open flags, access modes, invalid handles, and unsupported flags.
+- [ ] Verify root confinement for absolute paths, relative paths, traversal,
+  symlinks, dangling symlinks, and rename/unlink operations.
+- [ ] Verify the profile mount root cannot be removed or escaped.
+- [ ] Run the complete contract against the real unmodified Redox guest, not
+  merely the host SchemeSync harness.
+
+## Build, workflow, and evidence audit
+
+- [x] Commit and enforce lockfiles for the daemon and libssh2 crates.
+- [x] Pin the cookbook package source to the exact workflow checkout SHA.
+- [x] Preserve Redox source/build cache provenance and verify base image SHA-256.
+- [x] Keep the guest workflow runtime capped at 30 minutes.
+- [ ] Ensure the cache fingerprint invalidates compiled outputs for every
+  transport/build input that can affect the guest binary.
+- [ ] Preserve the exact libssh2 configure/build evidence and effective CFLAGS
+  as a guest-run artifact.
+- [ ] Preserve guest-side network/receive diagnostics alongside daemon,
+  OpenSSH server, package repository, and structured verifier evidence.
+- [ ] Ensure the failure classifier distinguishes handshake timeout from
+  package, network-connect, authentication, subsystem, and filesystem failures.
+- [ ] Update this checklist and `docs/engineering/ACCEPTANCE.md` from the
+  final consolidated acceptance result.
+
+## Acceptance rule
+
+WS-10 may be marked complete only when one authoritative run against the
+current `main` commit demonstrates the real Redox guest completing SSH KEX,
+pinned-host-key verification, authentication, SFTP initialisation, scheme
+registration, the complete filesystem contract, and symlink confinement.
+Host tests, cross-compilation, package publication, TCP reachability, and
+server-side KEXINIT transmission are necessary intermediate evidence, not
+substitutes for this gate.
+
+**Development policy:** finish the source audit and implementation before
+starting the next guest build. Do not use repeated full guest builds as a
+step-by-step debugging loop.
