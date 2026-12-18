@@ -25,7 +25,7 @@ const MAX_READ_PACKET: usize = 32 * 1024;
 const MAX_WRITE_PACKET: usize = 32 * 1024;
 const LIBSSH2_ERROR_EAGAIN: i32 = -37;
 const LIBSSH2_ERROR_TIMEOUT: i32 = -30;
-const LIBSSH2_ERROR_FILE: i32 = -31;
+const LIBSSH2_ERROR_FILE: i32 = -16;
 fn set_socket_nonblocking(fd: RawFd, nonblocking: bool) -> std::io::Result<()> {
     let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
     if flags < 0 {
@@ -569,7 +569,7 @@ impl RemoteFileSystem for Libssh2Backend {
                         metadata: convert_metadata(attrs),
                     });
                 }
-                Err(error) if error.code() == ErrorCode::SFTP(1) => break,
+                Err(error) if error.code() == ErrorCode::Session(LIBSSH2_ERROR_FILE) => break,
                 Err(error) => {
                     let result = retry_ssh(self.request_timeout, || directory.close());
                     if matches!(
