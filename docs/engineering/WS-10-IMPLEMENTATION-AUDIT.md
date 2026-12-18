@@ -317,3 +317,12 @@ rejection while supporting Redox path-only descriptors.
 - [x] Avoid the redundant SFTP TRUNCATE flag when creating a new file; retain
   truncation for existing files.
 - [ ] Confirm new-file creation and subsequent write/readback in the guest.
+- [x] Confirm the final guest reaches file creation after the SSH handshake,
+  but the first SFTP write stalls.
+- [x] Trace the mismatch to a physical socket left `O_NONBLOCK` after the
+  handshake while libssh2 is switched to blocking API mode. The libssh2 API
+  mode setter does not clear the descriptor's `O_NONBLOCK` flag.
+- [x] Restore and verify the physical socket's blocking mode after handshake,
+  before creating the SFTP subsystem.
+- [ ] Confirm remote file write/readback and the remainder of the guest
+  filesystem contract.

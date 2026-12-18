@@ -276,3 +276,13 @@ failure is downstream in the SFTP OPEN path. New files are now created without
 the redundant SFTP `TRUNCATE` flag (which has no semantic effect on a newly
 created file); existing files still receive TRUNCATE. The backend also records
 the exact SFTP OPEN status code/message for this path if the server rejects it.
+The final guest run advanced through directory listing and symlink checks,
+then stalled on the first SFTP file write. Source inspection identified a
+mode mismatch: the explicit SSH handshake leaves the physical descriptor
+`O_NONBLOCK`, while `session.set_blocking(true)` only changes libssh2's
+internal API mode and does not clear the descriptor flag. Redox's socket
+readiness path cannot safely be assumed to satisfy libssh2's internal
+blocking wait on subsequent SFTP writes. The backend now restores the
+physical descriptor to blocking mode after successful key exchange, verifies
+the `O_NONBLOCK` bit is clear, and only then enables libssh2 blocking API
+mode for SFTP operations.

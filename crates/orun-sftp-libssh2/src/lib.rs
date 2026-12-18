@@ -203,8 +203,33 @@ impl Libssh2Backend {
         session.set_timeout(duration_millis(timeout));
         session.set_tcp_stream(tcp);
         handshake_nonblocking(&mut session, tcp_fd, timeout, &mut diagnostic)?;
-        // Keep libssh2's socket nonblocking. Its blocking API mode waits for
-        // readiness internally and enforces the configured operation timeout.
+
+        // libssh2_session_set_blocking changes libssh2's API mode, not the
+        // descriptor's O_NONBLOCK bit. The handshake used explicit readiness
+        // polling; restore the physical socket to blocking mode before SFTP
+        // file operations so libssh2's blocking reads/writes cannot spin or
+        // stall on EAGAIN inside the Redox socket scheme.
+        set_socket_nonblocking(tcp_fd, false).map_err(|error| {
+            diagnostic(&format!(
+                "could not restore blocking mode after SSH handshake: {error}"
+            ));
+            map_io_error(error)
+        })?;
+        let socket_flags = unsafe { libc::fcntl(tcp_fd, libc::F_GETFL) };
+        if socket_flags < 0 {
+            let error = std::io::Error::last_os_error();
+            diagnostic(&format!("could not verify blocking socket mode: {error}"));
+            return Err(map_io_error(error));
+        }
+        if socket_flags & libc::O_NONBLOCK != 0 {
+            diagnostic(&format!(
+                "libssh2 socket remained nonblocking after handshake: flags=0x{socket_flags:x}"
+            ));
+            return Err(BackendError::Disconnected);
+        }
+        diagnostic(&format!(
+            "libssh2 socket restored to blocking mode after handshake: fd={tcp_fd}, flags=0x{socket_flags:x}"
+        ));
         session.set_blocking(true);
 
         // Compare the complete SSH wire-format public-key blob. A fingerprint
