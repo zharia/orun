@@ -177,7 +177,7 @@ jobs:
           # in the Redox patch; otherwise the guest silently tests stale code.
           python3 - "$GITHUB_WORKSPACE/.cache/redox/recipes/core/orun-sftp-daemon/recipe.toml" "$GITHUB_SHA" <<'PY'
           import pathlib, re, sys
-          revision = sys.argv[3]
+          revision = sys.argv[2]
           pattern = r'(?ms)(\[source\]\s*.*?^rev\s*=\s*)"[0-9a-f]{40}"'
           for raw_path in sys.argv[1:2]:
               path = pathlib.Path(raw_path)
