@@ -93,6 +93,9 @@ grep -q 'status != 0' tests/redox/verify-sftp-guest.py
 grep -q 'status_match = re.search' tests/redox/verify-sftp-guest.py
 ! grep -A8 'matched = child.expect' tests/redox/verify-sftp-guest.py | grep -q 'PROMPT'
 grep -q 'renameat_resolves_relative_names_against_open_directory_handles' crates/orun-sftp-redox/src/lib.rs
+grep -q 'const RENAME_NOREPLACE: u32 = 0x01' crates/orun-sftp-redox/src/lib.rs
+grep -q 'flags & !RENAME_NOREPLACE' crates/orun-sftp-redox/src/lib.rs
+grep -q 'frenameat_rejects_unsupported_renameat2_flags' crates/orun-sftp-redox/src/lib.rs
 grep -q 'RENAME request old_dir=' crates/orun-sftp-redox/src/lib.rs
 grep -q 'truncate-test.txt' tests/redox/verify-sftp-guest.py
 grep -q '^  workflow_dispatch:' .github/workflows/ws10-redox-sftp-guest.yml
