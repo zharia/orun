@@ -161,6 +161,18 @@ jobs:
             exit 1
           }
           printf 'Verified pristine base image SHA-256: %s\n' "$actual"
+          evidence_env="$(find .cache/redox-base-evidence -type f -name run.env -print -quit)"
+          [[ -s "$evidence_env" ]] || {
+            echo "Redox image build evidence is missing run.env." >&2
+            exit 1
+          }
+          expected_kernel="$(grep -oE "[0-9a-f]{40}" patches/redox/0004-pin-kernel-source.patch | head -n1)"
+          actual_kernel="$(sed -n "s/^kernel_source_revision=//p" "$evidence_env")"
+          [[ "$expected_kernel" =~ ^[0-9a-f]{40}$ && "$actual_kernel" == "$expected_kernel" ]] || {
+            echo "Base image kernel ABI mismatch: image=$actual_kernel expected=$expected_kernel" >&2
+            exit 1
+          }
+          printf 'Verified base image kernel ABI revision: %s\\n' "$actual_kernel"
       - name: Prepare the pinned Redox checkout
         shell: bash
         run: |
