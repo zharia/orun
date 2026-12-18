@@ -674,7 +674,9 @@ impl HandleTable {
     pub fn get_directory(&self, handle: SchemeHandle) -> Result<&OpenDirectoryRecord, HandleError> {
         match self.records.get(&handle).ok_or(HandleError::Invalid)? {
             OpenResourceRecord::Directory(record) => Ok(record),
-            OpenResourceRecord::File(_) | OpenResourceRecord::Stat(_) => Err(HandleError::WrongKind),
+            OpenResourceRecord::File(_) | OpenResourceRecord::Stat(_) => {
+                Err(HandleError::WrongKind)
+            }
         }
     }
 
@@ -699,7 +701,9 @@ impl HandleTable {
     ) -> Result<OpenDirectoryRecord, HandleError> {
         match self.records.get(&handle).ok_or(HandleError::Invalid)? {
             OpenResourceRecord::Directory(_) => {}
-            OpenResourceRecord::File(_) | OpenResourceRecord::Stat(_) => return Err(HandleError::WrongKind),
+            OpenResourceRecord::File(_) | OpenResourceRecord::Stat(_) => {
+                return Err(HandleError::WrongKind);
+            }
         }
         match self.records.remove(&handle).ok_or(HandleError::Invalid)? {
             OpenResourceRecord::Directory(record) => Ok(record),
