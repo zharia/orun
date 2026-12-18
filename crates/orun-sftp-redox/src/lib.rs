@@ -1063,6 +1063,13 @@ mod tests {
                 .errno,
             EOPNOTSUPP
         );
+        assert_eq!(
+            scheme
+                .openat(0, "archive/sub/file.txt", O_RDONLY | O_NONBLOCK, 0, &ctx)
+                .unwrap_err()
+                .errno,
+            EOPNOTSUPP
+        );
     }
 
     #[test]
