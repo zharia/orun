@@ -138,7 +138,7 @@ grep -q 'StdFsCallKind::Frenameat (15)' scripts/redox/check-patches.sh
 grep -q '24b4775f12f23b2fe3b86c31085fa1cc8edec52a' patches/redox/0004-pin-kernel-source.patch
 grep -q 'kernel_source_revision=' scripts/redox/build.sh
 grep -q 'Base image kernel ABI mismatch' .github/workflows/ws10-redox-sftp-guest.yml
-grep -q 'timeout-minutes: 30' .github/workflows/build-redox.yml
+grep -q 'timeout-minutes: 210' .github/workflows/build-redox.yml
 grep -q 'patches/redox/\*\*' .github/workflows/build-redox.yml
 grep -q 'frenameat_noreplace_preserves_an_existing_destination' crates/orun-sftp-redox/src/lib.rs
 grep -q 'frenameat_replaces_existing_destination_without_noreplace_flag' crates/orun-sftp-redox/src/lib.rs
