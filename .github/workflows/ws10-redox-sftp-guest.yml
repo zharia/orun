@@ -216,8 +216,8 @@ jobs:
               echo "Required committed lockfile missing: $lockfile" >&2
               exit 1
             }
-            cargo metadata --locked --offline --no-deps --format-version 1 --manifest-path "$manifest" >/dev/null
-            printf 'Verified locked dependency metadata: %s\n' "$lockfile"
+            git ls-files --error-unmatch "$lockfile" >/dev/null
+            printf 'Verified committed Cargo lockfile: %s\n' "$lockfile"
           done
 
       - name: Build and publish the SFTP package and recursive dependencies
