@@ -1313,6 +1313,49 @@ mod tests {
     }
 
     #[test]
+    fn frenameat_noreplace_preserves_an_existing_destination() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let profile = ProfileName::parse("archive").unwrap();
+        scheme
+            .backends
+            .get_mut(&profile)
+            .unwrap()
+            .files
+            .insert("/srv/root/sub/existing.txt".to_owned(), b"keep".to_vec());
+        let directory = opened_id(
+            scheme
+                .openat(0, "archive/sub", O_RDONLY | O_DIRECTORY, 0, &ctx)
+                .unwrap(),
+        );
+
+        assert_eq!(
+            scheme
+                .frenameat(
+                    directory,
+                    "file.txt",
+                    directory,
+                    "existing.txt",
+                    RENAME_NOREPLACE,
+                    &ctx,
+                )
+                .unwrap_err()
+                .errno,
+            EEXIST
+        );
+
+        let backend = scheme.backends.get_mut(&profile).unwrap();
+        assert_eq!(
+            backend.files.get("/srv/root/sub/file.txt").unwrap(),
+            b"hello"
+        );
+        assert_eq!(
+            backend.files.get("/srv/root/sub/existing.txt").unwrap(),
+            b"keep"
+        );
+    }
+
+    #[test]
     fn frenameat_rejects_unsupported_renameat2_flags() {
         let mut scheme = scheme();
         let ctx = context();
