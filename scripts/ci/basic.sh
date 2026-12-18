@@ -93,6 +93,7 @@ grep -q 'status != expected_status' tests/redox/verify-sftp-guest.py
 grep -q 'expected_status: int = 0' tests/redox/verify-sftp-guest.py
 grep -q 'expected_status=2' tests/redox/verify-sftp-guest.py
 grep -q 'expected_status=1' tests/redox/verify-sftp-guest.py
+grep -q 'expected_status=56' tests/redox/verify-sftp-guest.py
 grep -q 'status_match = re.search' tests/redox/verify-sftp-guest.py
 ! grep -A8 'matched = child.expect' tests/redox/verify-sftp-guest.py | grep -q 'PROMPT'
 grep -q 'renameat_resolves_relative_names_against_open_directory_handles' crates/orun-sftp-redox/src/lib.rs
