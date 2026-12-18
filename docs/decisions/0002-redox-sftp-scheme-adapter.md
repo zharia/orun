@@ -1,6 +1,6 @@
 # ADR-0002: Native Redox scheme adapter for SFTP
 
-- Status: Accepted; libssh2 transport implemented; host and Redox target validation in progress; live guest SSH/SFTP interoperability pending
+- Status: Accepted; libssh2 transport implemented; host OpenSSH validation passed; Redox daemon package build and guest validation pending; live guest SSH/SFTP interoperability pending
 - Date: 2026-12-16
 - Workstream: WS-10
 
