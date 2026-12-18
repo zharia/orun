@@ -7,7 +7,7 @@ use std::{
     collections::HashMap,
     io::{Read, Seek, SeekFrom, Write},
     net::{TcpStream, ToSocketAddrs},
-    path::{Path, PathBuf},
+    path::Path,
     time::Duration,
 };
 
@@ -490,11 +490,18 @@ mod tests {
     }
 
     #[test]
-    fn host_key_pin_compares_the_complete_openssh_wire_blob() {
-        let key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE4x8J6m2z2aXn9uVQ4W7Y7v4Y0M6f6s4j2b7m8x9Q0Z test";
-        // Parsing is intentionally strict; the fixture is only a format sanity
-        // check and need not correspond to a real server key.
-        assert!(parse_openssh_host_key(key).is_err());
+    fn host_key_pin_preserves_the_complete_openssh_wire_blob() {
+        let algorithm = b"ssh-ed25519";
+        let mut blob = Vec::new();
+        blob.extend_from_slice(&(algorithm.len() as u32).to_be_bytes());
+        blob.extend_from_slice(algorithm);
+        blob.extend_from_slice(&32u32.to_be_bytes());
+        blob.extend_from_slice(&[0x5a; 32]);
+        let key = format!("ssh-ed25519 {} fixture-comment", STANDARD.encode(&blob));
+
+        let (key_type, parsed_blob) = parse_openssh_host_key(&key).unwrap();
+        assert_eq!(key_type, "ssh-ed25519");
+        assert_eq!(parsed_blob, blob);
     }
 
     #[test]
