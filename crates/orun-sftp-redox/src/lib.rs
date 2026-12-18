@@ -328,7 +328,7 @@ impl SftpScheme {
             }
             if flags & O_DIRECTORY != 0 {
                 backend
-                    .create_directory(&resolved.remote_path)
+                    .create_directory(&resolved.remote_path, (flags & O_MODE_MASK) as u32)
                     .map_err(map_backend_error)?;
                 let entries = backend
                     .read_directory(&resolved.remote_path)
@@ -768,6 +768,7 @@ mod tests {
         files: HashMap<String, Vec<u8>>,
         file_modes: HashMap<String, u32>,
         directories: HashSet<String>,
+        directory_modes: HashMap<String, u32>,
         handles: HashMap<u64, String>,
         closed_handles: Arc<Mutex<Vec<u64>>>,
         next_handle: u64,
@@ -879,7 +880,9 @@ mod tests {
             path: &str,
         ) -> std::result::Result<RemoteMetadata, BackendError> {
             if self.directories.contains(path) {
-                return Ok(Self::entry("", RemoteObjectKind::Directory, 0).metadata);
+                let mut metadata = Self::entry("", RemoteObjectKind::Directory, 0).metadata;
+                metadata.mode = self.directory_modes.get(path).copied().unwrap_or(0o755);
+                return Ok(metadata);
             }
             if let Some(data) = self.files.get(path) {
                 let mut metadata = Self::entry("", RemoteObjectKind::File, data.len() as u64).metadata;
@@ -928,11 +931,12 @@ mod tests {
             self.files.remove(path).map(|_| ()).ok_or(BackendError::NotFound)
         }
 
-        fn create_directory(&mut self, path: &str) -> std::result::Result<(), BackendError> {
+        fn create_directory(&mut self, path: &str, mode: u32) -> std::result::Result<(), BackendError> {
             if self.directories.contains(path) || self.files.contains_key(path) {
                 return Err(BackendError::AlreadyExists);
             }
             self.directories.insert(path.to_owned());
+            self.directory_modes.insert(path.to_owned(), mode);
             Ok(())
         }
 
@@ -1167,7 +1171,7 @@ mod tests {
                 .openat(
                     0,
                     "archive/new-directory",
-                    O_RDONLY | O_CREAT | O_DIRECTORY,
+                    O_RDONLY | O_CREAT | O_DIRECTORY | 0o750,
                     0,
                     &ctx,
                 )
@@ -1181,6 +1185,9 @@ mod tests {
                 .len(),
             0
         );
+        let mut stat = Stat::default();
+        scheme.fstat(directory, &mut stat, &ctx).unwrap();
+        assert_eq!(stat.st_mode & 0o7777, 0o750);
     }
 
     #[test]
