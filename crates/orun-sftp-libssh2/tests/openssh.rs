@@ -128,12 +128,10 @@ fn openssh_sftp_file_and_directory_round_trip() {
         ),
         "profile root must reject a path that resolves outside it"
     );
+    let outside_link_metadata = backend.metadata("/home/runner/outside-link");
     assert!(
-        matches!(
-            backend.metadata("/home/runner/outside-link"),
-            Err(BackendError::PermissionDenied)
-        ),
-        "profile root must reject a symlink whose target escapes the root"
+        matches!(outside_link_metadata, Err(BackendError::PermissionDenied)),
+        "profile root must reject a symlink whose target escapes the root; got {outside_link_metadata:?}"
     );
     assert!(matches!(
         backend.open(
