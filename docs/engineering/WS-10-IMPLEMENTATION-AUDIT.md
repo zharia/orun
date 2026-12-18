@@ -118,12 +118,13 @@ step-by-step debugging loop.
 ## Socket-mode restoration audit
 - [x] Confirm `ssh2::Session::set_blocking` changes libssh2 API mode but does
   not itself toggle the underlying socket descriptor.
-- [x] Retain a duplicated TCP descriptor and explicitly restore the shared
-  descriptor's blocking mode after successful nonblocking SSH negotiation.
+- [x] Retain the original raw TCP descriptor and explicitly restore its
+  blocking mode after successful nonblocking SSH negotiation.
 - [x] Restore libssh2 API blocking mode only after the descriptor is blocking.
 - [ ] Verify real Redox guest SFTP read/write/stat and directory operations
   after the mode transition.
 - [x] Verify Redox netstack stores `O_NONBLOCK` per descriptor in
   `fcntl(F_SETFL)`; do not use a duplicated descriptor for mode restoration.
 - [x] Restore the exact raw descriptor passed to libssh2 using `fcntl`.
+- [x] Record the direct `libc` dependency in both the libssh2 and daemon lockfiles.
 - [ ] Verify the restored socket mode with the complete guest filesystem suite.

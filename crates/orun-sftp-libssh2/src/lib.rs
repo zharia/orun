@@ -177,7 +177,9 @@ impl Libssh2Backend {
         // actual shared socket descriptor to blocking mode as well, then
         // restore the synchronous libssh2 API contract for SFTP operations.
         set_socket_nonblocking(tcp_fd, false).map_err(|error| {
-            diagnostic(&format!("could not restore blocking TCP socket mode: {error}"));
+            diagnostic(&format!(
+                "could not restore blocking TCP socket mode: {error}"
+            ));
             map_io_error(error)
         })?;
         session.set_blocking(true);

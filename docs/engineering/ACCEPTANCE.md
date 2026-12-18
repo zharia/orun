@@ -308,3 +308,9 @@ libssh2. The backend now captures the original raw descriptor before handing
 the stream to `Session`, changes that exact descriptor with `fcntl(F_GETFL /
 F_SETFL)` after KEX, and then restores libssh2's API blocking mode. The
 temporary duplicated-descriptor approach has been removed.
+
+
+The direct `libc` dependency used for raw-descriptor `fcntl` restoration is
+recorded in both the libssh2 crate lockfile and the daemon's lockfile. The
+host/guest workflows use locked builds, so both lockfiles must describe the
+path dependency graph consistently.
