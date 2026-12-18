@@ -119,16 +119,16 @@ jobs:
           printf '%s\\n' 'DAEMON_LOCK_BEGIN'
           cat crates/orun-sftp-daemon/Cargo.lock
           printf '%s\\n' 'DAEMON_LOCK_END'
-          printf '%s\\n' 'PROBE_LOCK_BEGIN'
-          cat crates/orun-sftp-transport-probe/Cargo.lock
-          printf '%s\\n' 'PROBE_LOCK_END'
+          printf '%s\\n' 'LIBSSH2_LOCK_BEGIN'
+          cat crates/orun-sftp-libssh2/Cargo.lock
+          printf '%s\\n' 'LIBSSH2_LOCK_END'
 
       - name: Publish resolved transport dependency lockfile
         uses: actions/upload-artifact@v4
         with:
           name: orun-sftp-lockfiles-${{ github.sha }}
           path: |
-            crates/orun-sftp-transport-probe/Cargo.lock
+            crates/orun-sftp-libssh2/Cargo.lock
             crates/orun-sftp-daemon/Cargo.lock
           if-no-files-found: error
           retention-days: 14
