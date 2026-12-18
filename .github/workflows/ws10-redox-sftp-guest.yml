@@ -69,7 +69,10 @@ jobs:
               # Compare build inputs with the commit that produced this cache.
               cached_source_revision="$(cat .cache/redox/.orun-cache-source-revision 2>/dev/null || true)"
               if [[ ! "$cached_source_revision" =~ ^[0-9a-f]{40}$ ]]; then
-                cached_source_revision="$(sed -n '/^\[source\]/,/^\[/{ /^rev = "/s/^rev = "\([0-9a-f]\{40\}\)"/\1/p; }' .cache/redox/recipes/core/orun-sftp-daemon/recipe.toml | head -n1)"
+                recipe=.cache/redox/recipes/core/orun-sftp-daemon/recipe.toml
+                if [[ -f "$recipe" ]]; then
+                  cached_source_revision="$(sed -n '/^\[source\]/,/^\[/{ /^rev = "/s/^rev = "\([0-9a-f]\{40\}\)"/\1/p; }' "$recipe" | head -n1)"
+                fi
               fi
               if [[ "$cached_source_revision" =~ ^[0-9a-f]{40}$ ]]; then
                 git fetch --no-tags origin "$cached_source_revision"
