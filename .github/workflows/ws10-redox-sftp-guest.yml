@@ -444,7 +444,21 @@ jobs:
         if: always()
         shell: bash
         run: |
-          mkdir -p .orun/evidence/ws10-guest
+          mkdir -p .orun/evidence/ws10-guest .orun/evidence/libssh2-build
+          libssh2_root=.cache/redox/recipes/libs/libssh2
+          if [[ -d "$libssh2_root" ]]; then
+            for relative in recipe.toml target/x86_64-unknown-redox/build/config.log target/x86_64-unknown-redox/build/config.status target/x86_64-unknown-redox/build/src/libssh2_config.h; do
+              if [[ -f "$libssh2_root/$relative" ]]; then
+                mkdir -p ".orun/evidence/libssh2-build/$(dirname "$relative")"
+                cp "$libssh2_root/$relative" ".orun/evidence/libssh2-build/$relative"
+              fi
+            done
+            if [[ -f "$libssh2_root/target/x86_64-unknown-redox/build/src/libssh2_config.h" ]]; then
+              grep -E '^#define (HAVE_O_NONBLOCK|HAVE_FIONBIO|HAVE_DISABLED_NONBLOCKING)' \
+                "$libssh2_root/target/x86_64-unknown-redox/build/src/libssh2_config.h" \
+                > .orun/evidence/libssh2-build/effective-socket-config.txt || true
+            fi
+          fi
           for file in /tmp/orun-ws10-sshd.log /tmp/orun-sftp-repo-http.log; do
             if [[ -f "$file" ]]; then
               sudo cp "$file" .orun/evidence/ws10-guest/

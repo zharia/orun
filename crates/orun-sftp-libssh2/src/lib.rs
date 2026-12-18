@@ -73,8 +73,17 @@ fn handshake_nonblocking(
         "libssh2 socket confirmed nonblocking after attach: fd={socket_fd}, flags=0x{flags:x}"
     ));
     let started = Instant::now();
+    let mut first_attempt = true;
     loop {
-        match session.handshake() {
+        if first_attempt {
+            diagnostic("entering first libssh2 SSH handshake call");
+        }
+        let handshake_result = session.handshake();
+        if first_attempt {
+            diagnostic("first libssh2 SSH handshake call returned");
+            first_attempt = false;
+        }
+        match handshake_result {
             Ok(()) => {
                 diagnostic("libssh2 SSH handshake completed in nonblocking mode");
                 return Ok(());

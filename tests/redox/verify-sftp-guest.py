@@ -232,13 +232,21 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 child, "cat /home/root/orun-sftp-daemon.log", timeout=15
             )
             if "host-key verification rejected" not in negative_log:
+                if "libssh2 socket confirmed nonblocking after attach" not in negative_log:
+                    failure_stage = "descriptor did not reach verified nonblocking state"
+                elif "entering first libssh2 SSH handshake call" not in negative_log:
+                    failure_stage = "handshake loop was not entered"
+                elif "first libssh2 SSH handshake call returned" not in negative_log:
+                    failure_stage = "first libssh2 handshake call blocked instead of returning"
+                else:
+                    failure_stage = "handshake returned but key exchange did not reach host-key verification"
                 process_list = run_command(child, "ps -ef", timeout=15)
                 run_command(
                     child,
                     "kill -9 $(cat /home/root/sftp-wrong-key.pid) 2>/dev/null || true",
                 )
                 raise RuntimeError(
-                    "wrong host key was not rejected after SSH negotiation; "
+                    f"wrong host key was not rejected after SSH negotiation ({failure_stage}); "
                     f"daemon diagnostics: {negative_log[-4000:]!r}; "
                     f"guest processes: {process_list[-2000:]!r}"
                 )

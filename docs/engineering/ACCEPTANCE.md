@@ -428,3 +428,16 @@ this run ended before the daemon could emit its terminal timeout and blocked
 direction. The verifier now waits twelve seconds before collecting the log and
 process list. This is a diagnostic-window correction; it does not claim the
 transport has been fixed.
+
+
+## Guest handshake-call observability
+
+The guest negative-key verifier now distinguishes four stages: descriptor
+mode verification, entry into the first libssh2 handshake call, return from
+that call, and eventual pinned-host-key rejection. The daemon emits markers
+immediately before and after the first call. The evidence artifact also
+preserves the exact Redox libssh2 recipe, configure log/status, and generated
+`libssh2_config.h`, including the effective nonblocking feature macros.
+This makes the next consolidated run capable of distinguishing a blocking
+libssh2 call from a returned-but-stalled nonblocking state without another
+debug-only guest build.
