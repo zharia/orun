@@ -19,7 +19,7 @@ The base image build evidence records the resolved kernel dependency as `redox_s
 1. Implement SFTP as a userspace scheme named `sftp`, accessible at `/scheme/sftp/<profile>/<remote-path>`.
 2. Use the upstream `redox-scheme` provider interface (`SchemeSync` initially) rather than implementing raw kernel scheme-v2 packet handling directly.
 3. Keep one scheme daemon and dispatch the first path component to a configured remote profile. Each profile owns its SSH connection/session pool and remote-root policy.
-4. Use libssh2 through the Rust `ssh2` bindings as the SSH2/SFTP client. Prefer the existing Redox Cookbook `libssh2` package (currently pinned there to 1.10.0 and built against `openssl1`) over compiling a second vendored copy. Use the blocking API behind the existing synchronous `RemoteFileSystem` boundary; do not introduce Tokio or an async SSH runtime into the transport. The Rust binding must be configured to link the target's packaged libssh2 rather than silently building its own vendored copy.
+4. Use libssh2 through the Rust `ssh2` bindings as the SSH2/SFTP client. Prefer the existing Redox Cookbook `libssh2` package (currently pinned there to 1.10.0 and built against `openssl3`) over compiling a second vendored copy. Use the blocking API behind the existing synchronous `RemoteFileSystem` boundary; do not introduce Tokio or an async SSH runtime into the transport. The Rust binding must be configured to link the target's packaged libssh2 rather than silently building its own vendored copy.
 5. Verify the server using an explicitly pinned OpenSSH public-key line. Unknown keys and certificates are rejected; no trust-on-first-use fallback is permitted.
 6. Use password authentication from a runtime secret file owned by the daemon user and mode 0600 or stricter. Do not place passwords in TOML, process arguments or environment variables.
 7. Keep the SFTP backend behind the transport-independent `RemoteFileSystem` contract.
@@ -30,7 +30,7 @@ The base image build evidence records the resolved kernel dependency as `redox_s
 - RedoxFS reference implementation: [scheme adapter](https://github.com/redox-os/redoxfs/blob/581378a4d6f4e2750478c1d010a65cdaca24cf03/src/mount/redox/scheme.rs) and [registration/lifecycle](https://github.com/redox-os/redoxfs/blob/581378a4d6f4e2750478c1d010a65cdaca24cf03/src/mount/redox/mod.rs).
 - RedoxFS Cargo.lock resolves `redox-scheme 0.12.0`, `redox_syscall 0.9.5`, and `libredox 0.1.25`.
 - The base image build evidence (`redox-build-evidence-49675683886`) resolves the kernel dependency to `260f55f076d2fe62c03ec30c1378ca7546336c73` (`redox_syscall 0.9.4`); patch `0004-pin-kernel-source.patch` pins that exact revision in the cookbook recipe.
-- The Redox Cookbook has a native `libssh2` package recipe at `recipes/libs/libssh2/recipe.toml`, pinned to libssh2 1.10.0 and depending on `openssl1`. This gives the daemon a system-provided SSH client library and avoids a second vendored copy.
+- The Redox Cookbook has a native `libssh2` package recipe at `recipes/libs/libssh2/recipe.toml`, pinned to libssh2 1.10.0 and depending on `openssl3`. This gives the daemon a system-provided SSH client library and avoids a second vendored copy.
 - The Rust `ssh2` crate provides the blocking SSH2/SFTP API required by the existing synchronous backend contract. Its `libssh2-sys` dependency must be directed to the packaged library with `LIBSSH2_SYS_USE_PKG_CONFIG=1`; the default vendored build must not be allowed to silently select a separate OpenSSL/libssh2 stack.
 
 ## Consequences
@@ -51,7 +51,7 @@ Completed:
 - The previous Russh SFTP backend passed host OpenSSH tests for file/directory operations, root confinement, wrong-host-key rejection and invalid-password rejection. This is historical evidence only; it does not validate libssh2.
 - Implemented the blocking libssh2 backend behind `RemoteFileSystem`, with exact OpenSSH host-key blob pinning and password authentication.
 - Ported the live OpenSSH filesystem contract tests to the libssh2 backend.
-- Updated the Redox package recipe to link the Cookbook's system libssh2 and OpenSSL packages, explicitly disabling vendored fallbacks.
+- Updated the Redox package recipe to link the Cookbook's system libssh2 and OpenSSL 3 packages, explicitly disabling vendored fallbacks.
 - Recorded and pinned the exact kernel source commit from the base image build evidence.
 - Added a guest image package and a QEMU integration harness.
 
