@@ -55,8 +55,19 @@ def run_command(child: pexpect.spawn, command: str, timeout: int = 30, answer_ye
         # Ion where a separately queued echo can be lost during prompt redraw.
         child.sendline(f"{command}; echo {marker}")
     try:
-        child.expect(re.compile(r"(?m)^" + re.escape(marker) + r"\r*\n"), timeout=timeout)
+        matched = child.expect(
+            [
+                re.compile(r"(?m)^" + re.escape(marker) + r"\\r*\\n"),
+                PROMPT,
+            ],
+            timeout=timeout,
+        )
         output = child.before
+        if matched == 1:
+            raise RuntimeError(
+                f"Ion command returned to the prompt before its completion marker: "
+                f"{command!r}; captured output: {output[-4000:]!r}"
+            )
         child.expect(PROMPT, timeout=15)
         return output
     except (pexpect.TIMEOUT, pexpect.EOF) as error:
