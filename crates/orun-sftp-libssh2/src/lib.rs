@@ -74,7 +74,7 @@ impl Libssh2Backend {
         }
         let tcp = tcp.ok_or_else(|| {
             last_error
-                .map(|error| map_io_error(&error))
+                .map(map_io_error)
                 .unwrap_or(BackendError::Disconnected)
         })?;
         let _ = tcp.set_nodelay(true);
@@ -460,7 +460,7 @@ fn map_ssh_error(error: SshError) -> BackendError {
     }
 }
 
-fn map_io_error(error: &std::io::Error) -> BackendError {
+fn map_io_error(error: std::io::Error) -> BackendError {
     match error.kind() {
         std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock => BackendError::TimedOut,
         std::io::ErrorKind::NotFound => BackendError::NotFound,
