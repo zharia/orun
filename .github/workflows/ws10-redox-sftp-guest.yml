@@ -440,6 +440,10 @@ jobs:
               sudo chown "$(id -u):$(id -g)" ".orun/evidence/ws10-guest/$(basename "$file")"
             fi
           done
+          libssh2_source_header="$(find .cache/redox -type f -path '*/src/libssh2_priv.h' -print -quit)"
+          if [[ -n "$libssh2_source_header" ]]; then
+            cp "$libssh2_source_header" .orun/evidence/libssh2-build/patched-libssh2_priv.h
+          fi
           libssh2_root=.cache/redox/recipes/libs/libssh2
           if [[ -d "$libssh2_root" ]]; then
             for relative in recipe.toml target/x86_64-unknown-redox/build/config.log target/x86_64-unknown-redox/build/config.status target/x86_64-unknown-redox/build/src/libssh2_config.h; do

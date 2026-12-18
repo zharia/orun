@@ -162,3 +162,15 @@ eliminated the protocol-level race.
 - [x] Add host loopback packet capture for the SSH port to the guest workflow.
 - [ ] Correlate captured TCP payload/ACK/retransmission behaviour with the
   guest inbound timeout and server KEXINIT log.
+- [x] Confirm run 50253607110: descriptor flags include O_NONBLOCK, first
+  libssh2 handshake call returns, and the loop times out waiting inbound.
+- [x] Inspect target configuration: HAVE_O_NONBLOCK is defined; FIONBIO and
+  HAVE_DISABLED_NONBLOCKING are undefined.
+- [x] Trace libssh2's default MSG_NOSIGNAL receive flag through Redox relibc:
+  non-zero recv flags use recvmsg, while Redox netstack's socket scheme
+  supplies raw stream read semantics.
+- [x] Add target-only Cookbook patch to set libssh2 receive flags to zero while
+  retaining MSG_NOSIGNAL for sends.
+- [ ] Verify the patched header is used by the target build and KEX advances.
+- [ ] Verify wrong-host-key rejection, correct-pin authentication, scheme
+  registration, and the complete guest filesystem contract.

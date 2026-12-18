@@ -147,3 +147,20 @@ markers. A subsequent diagnostic run now captures host loopback TCP packets
 for port 2222 to correlate the server's outbound sequence/ACK/payload with the
 guest's libssh2 inbound timeout. This capture is scoped to SSH traffic and
 does not require rebuilding the Redox image.
+## WS-10 Redox receive-flags compatibility correction
+Guest run `50253607110` confirms that the descriptor is nonblocking and that
+the first `session.handshake()` call returns. The bounded loop then waits
+exclusively for inbound data and times out. The generated target
+`libssh2_config.h` confirms `HAVE_O_NONBLOCK=1`,
+`HAVE_FIONBIO` undefined, and `HAVE_DISABLED_NONBLOCKING` undefined. This
+closes the socket-mode hypothesis.
+The next source-level incompatibility is in the receive callback flags:
+libssh2 1.10.0 uses `MSG_NOSIGNAL` for both send and receive by default.
+Redox relibc defines `MSG_NOSIGNAL` as a send-only flag and routes any
+non-zero `recvfrom` flags through `recvmsg`; the Redox netstack socket scheme
+exposes raw stream reads rather than the serialized `recvmsg` message format.
+The resulting receive path is incompatible. The target-only Cookbook patch
+now sets `LIBSSH2_SOCKET_RECV_FLAGS(session)` to zero while preserving
+`MSG_NOSIGNAL` for sends. This is the next guest acceptance hypothesis to
+verify; it is not marked fixed until the guest completes KEX and rejects the
+wrong host-key pin.
