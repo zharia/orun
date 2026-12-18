@@ -111,12 +111,26 @@ def run_guest(
     child.delaybeforesend = 0.15
     with log_path.open("w", encoding="utf-8") as log:
         child.logfile_read = log
+        stage = "bootloader menu"
         try:
-            child.expect_exact(LOGIN)
+            # The pinned Redox image presents an interactive UEFI bootloader
+            # resolution selector on serial. Select its default mode instead
+            # of waiting indefinitely for a login prompt that cannot appear.
+            try:
+                child.expect_exact(LOGIN, timeout=10)
+            except pexpect.TIMEOUT:
+                child.expect_exact("Arrow keys and enter select mode", timeout=60)
+                child.expect("640x480", timeout=30)
+                child.send("\r")
+                stage = "guest login"
+                child.expect_exact(LOGIN, timeout=timeout)
+
+            stage = "guest login"
             child.sendline("user")
             child.expect_exact(WELCOME)
             child.expect(PROMPT)
 
+            stage = "shell commands"
             child.sendline("pwd")
             child.expect(PROMPT)
 
@@ -124,6 +138,7 @@ def run_guest(
             child.expect(PROMPT)
 
             if write_probe:
+                stage = "persistent write/read"
                 child.sendline(f"echo {PROBE_VALUE} > {PROBE_PATH}")
                 child.expect(PROMPT)
                 child.sendline(f"cat {PROBE_PATH}")
@@ -132,16 +147,17 @@ def run_guest(
                 child.sendline("sync")
                 child.expect(PROMPT)
             else:
+                stage = "restart persistence read"
                 child.sendline(f"cat {PROBE_PATH}")
                 child.expect_exact(PROBE_VALUE)
                 child.expect(PROMPT)
 
+            stage = "QEMU shutdown"
             # QEMU's stdio multiplexer accepts Ctrl-A X as its quit sequence.
             child.sendcontrol("a")
             child.send("x")
             child.expect(pexpect.EOF, timeout=20)
         except (pexpect.TIMEOUT, pexpect.EOF) as error:
-            stage = "write" if write_probe else "reboot-read"
             raise RuntimeError(
                 f"Redox guest failed the {stage} console contract; inspect {log_path}: {error}"
             ) from error
