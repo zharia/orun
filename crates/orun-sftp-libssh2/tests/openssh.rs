@@ -158,7 +158,7 @@ fn rejects_unpinned_server_host_key() {
     config.host_key_openssh = env::var("ORUN_SFTP_TEST_WRONG_HOST_KEY")
         .expect("workflow supplies a second, unrelated host key");
     assert!(matches!(
-        RusshBackend::connect(config),
+        Libssh2Backend::connect(config),
         Err(BackendError::Disconnected)
     ));
 }
@@ -169,151 +169,9 @@ fn rejects_invalid_password_after_host_key_verification() {
     let mut config = test_config();
     config.password = "definitely-not-the-test-password".to_owned();
     assert!(matches!(
-        RusshBackend::connect(config),
+        Libssh2Backend::connect(config),
         Err(BackendError::PermissionDenied)
     ));
 }
 
 
-/// Exercises Russh directly, without the filesystem adapter. This is the
-/// fast discriminator for the guest's post-KEX stall: runtime scheduler and
-/// EXT_INFO negotiation are varied independently against the same OpenSSH
-/// server, and the test stops at the authentication boundary.
-#[test]
-#[ignore = "requires the dedicated live OpenSSH acceptance harness"]
-fn russh_connect_stream_kex_runtime_and_ext_info_matrix() {
-    use std::{
-        borrow::Cow,
-        error::Error,
-        sync::{
-            Arc,
-            atomic::{AtomicBool, Ordering},
-        },
-    };
-
-    use russh::{
-        client::{self, Handler},
-        keys::{PublicKey, PublicKeyOrCertificate},
-    };
-    use tokio::runtime::Builder;
-
-    struct ProbeHandler {
-        expected: PublicKey,
-        kex_completed: Arc<AtomicBool>,
-    }
-
-    impl Handler for ProbeHandler {
-        type Error = Box<dyn Error + Send + Sync>;
-
-        async fn check_server_key(
-            &mut self,
-            presented: &PublicKeyOrCertificate,
-        ) -> Result<bool, Self::Error> {
-            Ok(presented.certificate().is_none()
-                && presented.public_key().key_data() == self.expected.key_data())
-        }
-
-        async fn kex_done(
-            &mut self,
-            _shared_secret: Option<&[u8]>,
-            _names: &russh::Names,
-            _session: &mut client::Session,
-        ) -> Result<(), Self::Error> {
-            self.kex_completed.store(true, Ordering::SeqCst);
-            Ok(())
-        }
-    }
-
-    let host = env::var("ORUN_SFTP_TEST_HOST").expect("SFTP test host");
-    let port: u16 = env::var("ORUN_SFTP_TEST_PORT")
-        .expect("SFTP test port")
-        .parse()
-        .expect("valid SFTP test port");
-    let username = env::var("ORUN_SFTP_TEST_USERNAME").expect("SFTP test username");
-    let password = env::var("ORUN_SFTP_TEST_PASSWORD").expect("SFTP test password");
-    let expected = PublicKey::from_openssh(
-        &env::var("ORUN_SFTP_TEST_HOST_KEY").expect("pinned SFTP host key"),
-    )
-    .expect("valid pinned host key");
-
-    for multi_thread in [false, true] {
-        for disable_ext_info in [false, true] {
-            let runtime = if multi_thread {
-                Builder::new_multi_thread()
-                    .worker_threads(2)
-                    .enable_all()
-                    .build()
-                    .expect("build multi-thread Tokio runtime")
-            } else {
-                Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                    .expect("build current-thread Tokio runtime")
-            };
-
-            runtime.block_on(async {
-                let mut config = client::Config::default();
-                if disable_ext_info {
-                    let mut kex = config.preferred.kex.to_vec();
-                    kex.retain(|algorithm| {
-                        *algorithm != russh::kex::EXTENSION_SUPPORT_AS_CLIENT
-                            && *algorithm != russh::kex::EXTENSION_SUPPORT_AS_SERVER
-                    });
-                    config.preferred.kex = Cow::Owned(kex);
-                }
-
-                let kex_completed = Arc::new(AtomicBool::new(false));
-                let handler = ProbeHandler {
-                    expected: expected.clone(),
-                    kex_completed: kex_completed.clone(),
-                };
-                let stream = tokio::time::timeout(
-                    Duration::from_secs(5),
-                    tokio::net::TcpStream::connect((host.as_str(), port)),
-                )
-                .await
-                .expect("TCP connect timeout")
-                .expect("connect to OpenSSH");
-
-                let mut ssh = tokio::time::timeout(
-                    Duration::from_secs(5),
-                    client::connect_stream(Arc::new(config), stream, handler),
-                )
-                .await
-                .unwrap_or_else(|_| panic!(
-                    "connect_stream stalled: runtime={}, ext_info_disabled={disable_ext_info}",
-                    if multi_thread { "multi-thread" } else { "current-thread" }
-                ))
-                .unwrap_or_else(|error| panic!(
-                    "connect_stream failed: runtime={}, ext_info_disabled={disable_ext_info}: {error}",
-                    if multi_thread { "multi-thread" } else { "current-thread" }
-                ));
-
-                assert!(
-                    kex_completed.load(Ordering::SeqCst),
-                    "connect_stream returned without the KEX callback: runtime={}, ext_info_disabled={disable_ext_info}",
-                    if multi_thread { "multi-thread" } else { "current-thread" }
-                );
-
-                let auth = tokio::time::timeout(
-                    Duration::from_secs(5),
-                    ssh.authenticate_password(&username, &password),
-                )
-                .await
-                .expect("password authentication timed out")
-                .expect("password authentication protocol failed");
-                assert!(
-                    auth.success(),
-                    "OpenSSH rejected valid credentials: runtime={}, ext_info_disabled={disable_ext_info}",
-                    if multi_thread { "multi-thread" } else { "current-thread" }
-                );
-
-                eprintln!(
-                    "RUSSH_PROBE_PASS runtime={} ext_info_disabled={disable_ext_info} kex_callback=true connect_stream_returned=true password_auth=true",
-                    if multi_thread { "multi-thread" } else { "current-thread" }
-                );
-            });
-            drop(runtime);
-        }
-    }
-}
