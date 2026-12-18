@@ -1,13 +1,15 @@
-Final consolidated WS-10 Redox guest acceptance trigger — 2026-12-18.
+Consolidated WS-10 Redox guest acceptance rerun — 2026-12-18.
 
-The previous guest run #50333754759 passed package installation, host-key rejection, TCP reachability, SSH authentication, SFTP initialisation, scheme registration, listing, confinement, dangling-link handling, host read and guest write/read-back. It failed at rename with EINVAL. Source inspection confirmed the ABI defect: relibc sends Frenameat as a two-descriptor StdFsCall, while redox-scheme 0.12.0's default translator rejects multi-ID Frenameat before the scheme handler. The adapter now overrides translate_std_fs_call, validates the two descriptor IDs and NUL-separated paths, and delegates to the confined rename handler. A regression test covers the exact dirfd-relative ABI. Flinkat is explicitly EOPNOTSUPP because remote hard links are outside the supported contract.
+The previous guest run #50341183777 installed the package, authenticated, mounted /scheme/sftp and completed the initial listing, confinement, dangling-link, host-read and guest-write/read-back checks. It failed at the guest mv operation with EINVAL. The evidence bundle is attached to that run. The old harness aborted at rename, so truncate, append, unlink, mkdir and rmdir were not exercised in that attempt.
 
-The full host-side correction batch is green:
-- WS-10 adapter/host acceptance #50340235556 and follow-up #50340469788: adapter tests, Redox target cross-compilation and chrooted OpenSSH contract passed.
-- Basic Testing #50341057705 passed.
-- Integration Testing #50340235475 passed.
-- Engineering Acceptance #50341057801 passed.
+The cause is not yet declared. Source inspection confirms that relibc emits Frenameat through a two-descriptor StdFsCall and that redox-scheme 0.12.0 translates that request into the scheme's frenameat handler when the multi-ID flag is present. The adapter implements both the two-ID translation contract and the confined rename handler; host-side tests alone do not prove the live kernel-to-scheme dispatch path. The guest evidence does not yet establish whether the EINVAL occurs during guest path resolution, kernel multi-ID dispatch, scheme request decoding or the adapter operation.
 
-Run the complete remaining guest contract in this single acceptance: package install and configuration, deliberate host-key rejection, authenticated SFTP setup, scheme registration, listing, confinement and dangling-link checks, host read, guest write/read-back, rename, truncate, append, unlink, mkdir and rmdir. The verifier requires status 0 by default and explicitly expects status 2 for the absent pre-install daemon binary, status 1 for outside-root/dangling-link reads, and status 56 for the HTTP-over-SFTP TCP-only probe after it proves TCP establishment.
+The guest verifier has now been upgraded to retain per-operation evidence and continue through the complete filesystem matrix after individual failures. This single rerun additionally checks:
+- a local rename in the guest user's home, to distinguish a global renameat failure from an SFTP-specific failure;
+- absolute-path and relative-path rename on /scheme/sftp;
+- read-back after rename;
+- truncate, append and append ordering;
+- unlink and explicit absence verification;
+- mkdir, rmdir and explicit absence verification.
 
-This is a consolidated acceptance, not an iterative probe. If it fails, inspect the complete evidence bundle and resolve the full remaining issue set before another guest run. Workflow timeout remains 30 minutes; ordinary code pushes do not trigger it.
+All required checks still determine the overall result; continuing after a failure is solely to collect the complete diagnostic picture. The next action after this run is to resolve the full remaining failure set from the evidence bundle, not to launch isolated one-operation probes.
