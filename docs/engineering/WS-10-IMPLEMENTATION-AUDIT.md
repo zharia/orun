@@ -115,3 +115,13 @@ step-by-step debugging loop.
   explicit host-key rejection rather than merely matching process exit.
 - [ ] Validate the corrected handshake and host-key rejection on real guest.
 - [ ] Confirm subsequent synchronous SFTP operations work after mode restore.
+
+## Socket-mode restoration audit
+
+- [x] Confirm `ssh2::Session::set_blocking` changes libssh2 API mode but does
+  not itself toggle the underlying socket descriptor.
+- [x] Retain a duplicated TCP descriptor and explicitly restore the shared
+  descriptor's blocking mode after successful nonblocking SSH negotiation.
+- [x] Restore libssh2 API blocking mode only after the descriptor is blocking.
+- [ ] Verify real Redox guest SFTP read/write/stat and directory operations
+  after the mode transition.

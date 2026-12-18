@@ -36,14 +36,12 @@ fn handshake_nonblocking(
     loop {
         match session.handshake() {
             Ok(()) => {
-                session.set_blocking(true);
                 diagnostic("libssh2 SSH handshake completed in nonblocking mode");
                 return Ok(());
             }
             Err(error) if error.code() == ErrorCode::Session(-37) => {
                 if started.elapsed() >= timeout {
                     let directions = session.block_directions();
-                    session.set_blocking(true);
                     diagnostic(&format!(
                         "libssh2 SSH handshake timed out in nonblocking mode; blocked_directions={directions:?}"
                     ));
@@ -53,7 +51,6 @@ fn handshake_nonblocking(
             }
             Err(error) => {
                 let directions = session.block_directions();
-                session.set_blocking(true);
                 diagnostic(&format!(
                     "libssh2 SSH handshake failed: code={:?}, message={}, blocked_directions={directions:?}",
                     error.code(),
@@ -140,6 +137,13 @@ impl Libssh2Backend {
             }
         })?;
         let _ = tcp.set_nodelay(true);
+        // Keep a duplicate descriptor so the physical socket mode can be
+        // restored after libssh2's handshake. Session::set_blocking only
+        // changes libssh2's API mode; it does not toggle O_NONBLOCK itself.
+        let tcp_mode = tcp.try_clone().map_err(|error| {
+            diagnostic(&format!("could not duplicate TCP descriptor for mode restoration: {error}"));
+            map_io_error(error)
+        })?;
 
         let mut session = Session::new().map_err(map_ssh_error)?;
         if std::env::var_os("ORUN_SFTP_DEBUG").is_some() {
@@ -155,7 +159,14 @@ impl Libssh2Backend {
         session.set_timeout(duration_millis(timeout));
         session.set_tcp_stream(tcp);
         handshake_nonblocking(&mut session, timeout, &mut diagnostic)?;
-        // Restore the synchronous API mode only after transport negotiation.
+        // libssh2's set_blocking toggles only its API behaviour. Restore the
+        // actual shared socket descriptor to blocking mode as well, then
+        // restore the synchronous libssh2 API contract for SFTP operations.
+        tcp_mode.set_nonblocking(false).map_err(|error| {
+            diagnostic(&format!("could not restore blocking TCP socket mode: {error}"));
+            map_io_error(error)
+        })?;
+        session.set_blocking(true);
 
         // Compare the complete SSH wire-format public-key blob. A fingerprint
         // comparison would introduce a second encoding and parsing boundary.

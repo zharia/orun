@@ -283,3 +283,16 @@ helper; those formatting changes are corrected in the follow-up commit.
 The separate Basic Testing run also identified trailing whitespace in the
 audit checklist; that was removed in commit
 `135d17c8e43dba1e6bbdbdab546145615ecfbc4c`.
+
+
+## libssh2 socket-mode restoration detail
+
+A final source-level review of ssh2 0.9.7 / libssh2 1.10.0 established that
+`Session::set_blocking()` changes libssh2's API mode only; it does not change
+the underlying descriptor's `O_NONBLOCK` state. The backend therefore retains
+a duplicated TCP descriptor across the handshake. After nonblocking KEX
+completes, it explicitly clears `O_NONBLOCK` through that shared descriptor
+and then switches libssh2's API mode back to blocking. This is required for
+the synchronous SFTP read/write/stat operations which follow negotiation.
+The guest acceptance result must verify both KEX and subsequent filesystem
+operations; handshake success alone is insufficient.
