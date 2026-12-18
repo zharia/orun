@@ -193,6 +193,9 @@ impl SftpScheme {
         let nofollow = flags & O_NOFOLLOW != 0;
 
         let Some(profile) = path.profile().cloned() else {
+            if flags & (O_CREAT | O_EXCL | O_TRUNC | O_APPEND) != 0 {
+                return Err(Error::new(EISDIR));
+            }
             let supported = O_ACCMODE | O_DIRECTORY | O_STAT | O_NOFOLLOW | O_CLOEXEC;
             if flags & !supported != 0 || fcntl_flags != 0 {
                 return Err(Error::new(EOPNOTSUPP));
@@ -298,8 +301,28 @@ impl SftpScheme {
                     .map_err(map_handle_error)?;
                 return open_result(handle.raw());
             }
-        } else if !create {
-            return Err(Error::new(ENOENT));
+        } else {
+            if !create {
+                return Err(Error::new(ENOENT));
+            }
+            if flags & O_DIRECTORY != 0 {
+                backend
+                    .create_directory(&resolved.remote_path)
+                    .map_err(map_backend_error)?;
+                let entries = backend
+                    .read_directory(&resolved.remote_path)
+                    .map_err(map_backend_error)?;
+                let snapshot = DirectorySnapshot::new(entries).map_err(map_backend_error)?;
+                let handle = self
+                    .handles
+                    .insert_directory(OpenDirectoryRecord {
+                        profile,
+                        path: path.remote_path().clone(),
+                        snapshot,
+                    })
+                    .map_err(map_handle_error)?;
+                return open_result(handle.raw());
+            }
         }
 
         if flags & O_DIRECTORY != 0 {

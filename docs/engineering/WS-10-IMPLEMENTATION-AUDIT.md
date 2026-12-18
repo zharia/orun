@@ -280,3 +280,10 @@ from metadata that follows remote symlinks.
 - [ ] Confirm `ls /scheme/sftp/archive` succeeds in the guest.
 - [ ] Confirm symlink metadata, host-key rejection, and the complete
   filesystem contract in the guest.
+The first O_PATH implementation's host suite exposed two adjacent regressions
+before the guest was rerun: the refactor had dropped the existing
+`O_CREAT | O_DIRECTORY` mkdir path, and the scheme-root error ordering had
+changed from `EISDIR` to `EOPNOTSUPP`. Both are corrected. The regression
+test now treats `O_NOFOLLOW` as supported for a regular file, while the
+path-only tests assert that `O_STAT | O_CLOEXEC` descriptors support fstat
+but reject read/write and getdents.
