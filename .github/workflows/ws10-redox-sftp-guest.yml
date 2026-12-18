@@ -464,26 +464,3 @@ jobs:
           path: .orun/evidence/
           if-no-files-found: warn
           retention-days: 14
-, match.group(1)) if match else None
-          print(revision.group(1) if revision else "")
-          PY
-                )"
-              fi
-              if [[ "$cached_source_revision" =~ ^[0-9a-f]{40}$ ]]; then
-                git fetch --no-tags origin "$cached_source_revision"
-                if git diff --quiet "$cached_source_revision" HEAD -- config/redox.env scripts/redox recipes patches/redox; then
-                  echo "Redox build inputs unchanged since cache creation; retaining compiled outputs."
-                else
-                  echo "Redox build inputs changed since cache creation; discarding compiled outputs."
-                  rm -rf .cache/redox/build
-                fi
-              else
-                echo "Cache provenance unavailable; discarding compiled outputs conservatively."
-                rm -rf .cache/redox/build
-              fi
-            fi
-          fi
-          if [[ -s .cache/redox-base.oci.tar ]]; then
-            podman load --input .cache/redox-base.oci.tar
-          fi
-
