@@ -21,8 +21,11 @@ if grep -Fq 'PACKAGE_PATH=' "$daemon_recipe"; then
 fi
 
 kernel_pin_patch="$ORUN_ROOT/patches/redox/0004-pin-kernel-source.patch"
-grep -Fq 'rev = "260f55f076d2fe62c03ec30c1378ca7546336c73"' "$kernel_pin_patch" ||
-  die "kernel recipe must pin the exact source revision recorded in the base image build evidence"
+# This kernel revision includes StdFsCallKind::Frenameat (15) and
+# StdFsCallKind::Flinkat (16). Older pins reject Frenameat in the kernel
+# before the request reaches redox-scheme or the SFTP scheme handler.
+grep -Fq 'rev = "24b4775f12f23b2fe3b86c31085fa1cc8edec52a"' "$kernel_pin_patch" ||
+  die "kernel recipe must pin a revision that supports the Redox Frenameat/Flinkat standard-call ABI"
 
 fstools_patch="$ORUN_ROOT/patches/redox/0003-fstools-cargo-workspace-boundary.patch"
 grep -Fq "installer/source/Cargo.toml" "$fstools_patch" ||
