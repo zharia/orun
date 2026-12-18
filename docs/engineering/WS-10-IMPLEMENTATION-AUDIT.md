@@ -155,3 +155,10 @@ directory-handle-relative open/rename/unlink contract. Strong isolation must be
 provided by the remote SSH account's chroot or equivalent export boundary.
 This is a documented deployment constraint, not a claim that the client has
 eliminated the protocol-level race.
+- [x] Confirm nonblocking descriptor state and bounded handshake timeout on
+  the real guest (run 50253470718).
+- [x] Confirm the timeout is inbound-directed; the loop is not stuck inside
+  the first handshake call.
+- [x] Add host loopback packet capture for the SSH port to the guest workflow.
+- [ ] Correlate captured TCP payload/ACK/retransmission behaviour with the
+  guest inbound timeout and server KEXINIT log.

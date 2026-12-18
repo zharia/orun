@@ -1,6 +1,5 @@
 name: WS-10 Redox guest SFTP integration (main acceptance)
 run-name: WS-10 guest acceptance · ${{ github.event_name }} · ${{ github.sha }}
-
 on:
   # Run the final guest acceptance automatically when WS-10 inputs change.
   # This avoids requiring a manual Actions dispatch for release-critical changes.
@@ -23,15 +22,12 @@ on:
         description: Optional successful Build Redox run ID (defaults to latest compatible main image)
         required: false
         type: string
-
 permissions:
   contents: read
   actions: read
-
 concurrency:
   group: ws10-redox-guest-sftp
   cancel-in-progress: false
-
 jobs:
   guest-sftp:
     name: Publish package repository and install it in an unmodified Redox guest
@@ -40,7 +36,6 @@ jobs:
     steps:
       - name: Check out WS-10
         uses: actions/checkout@v4
-
       - name: Restore compatible Redox build cache
         id: redox-cache
         uses: actions/cache/restore@v4
@@ -52,7 +47,6 @@ jobs:
           restore-keys: |
             ws10-redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
             redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
-
       - name: Install CI build and guest-test prerequisites
         shell: bash
         run: |
@@ -61,8 +55,7 @@ jobs:
           sudo apt-get install --yes \
             cargo rustc pkg-config libfuse3-dev fuse3 fuse-overlayfs \
             slirp4netns podman make git qemu-system-x86 python3-pexpect \
-            openssh-server jq curl ovmf
-
+            openssh-server jq curl ovmf tcpdump
       - name: Validate cached Redox source and build configuration
         shell: bash
         env:
@@ -105,7 +98,6 @@ jobs:
           if [[ -s .cache/redox-base.oci.tar ]]; then
             podman load --input .cache/redox-base.oci.tar
           fi
-
       - name: Resolve latest successful compatible Redox base image
         id: base
         shell: bash
@@ -148,7 +140,6 @@ jobs:
           echo "artifact_name=redox-x86_64-desktop-$selected" >> "$GITHUB_OUTPUT"
           echo "evidence_name=redox-build-evidence-$selected" >> "$GITHUB_OUTPUT"
           echo "Using compatible, unmodified Redox base image from run $selected."
-
       - name: Download the existing Redox base disk image
         uses: actions/download-artifact@v4
         with:
@@ -157,7 +148,6 @@ jobs:
           run-id: ${{ steps.base.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: .cache/redox-runtime/build/x86_64/desktop
-
       - name: Download and verify base image checksum evidence
         uses: actions/download-artifact@v4
         with:
@@ -166,7 +156,6 @@ jobs:
           run-id: ${{ steps.base.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: .cache/redox-base-evidence
-
       - name: Verify the downloaded base image
         shell: bash
         run: |
@@ -181,7 +170,6 @@ jobs:
             exit 1
           }
           printf 'Verified pristine base image SHA-256: %s\n' "$actual"
-
       - name: Prepare the pinned Redox checkout
         shell: bash
         run: |
@@ -213,7 +201,6 @@ jobs:
             exit 1
           }
           bash engineering/cache/validate-redox.sh .cache/redox
-
       - name: Enforce committed Cargo lockfiles
         shell: bash
         run: |
@@ -232,7 +219,6 @@ jobs:
             git ls-files --error-unmatch "$lockfile" >/dev/null
             printf 'Verified committed Cargo lockfile: %s\n' "$lockfile"
           done
-
       - name: Build and publish the SFTP package and recursive dependencies
         id: package-build
         shell: bash
@@ -298,7 +284,6 @@ jobs:
           (cd repo && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           rm -rf "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
           cp -a repo "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
-
       - name: Export Redox base container image for reusable cache
         if: always()
         shell: bash
@@ -314,7 +299,6 @@ jobs:
           else
             echo "No redox-base image is available to export."
           fi
-
       - name: Record Redox build fingerprint for resumable cache
         if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
         shell: bash
@@ -323,7 +307,6 @@ jobs:
         run: |
           printf '%s\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
           printf '%s\n' "$GITHUB_SHA" > .cache/redox/.orun-cache-source-revision
-
       - name: Save reusable Redox build cache
         if: always() && steps.package-build.outcome == 'success' && hashFiles('.cache/redox/.git/HEAD') != '' && steps.redox-cache.outputs.cache-hit != 'true'
         continue-on-error: true
@@ -333,14 +316,12 @@ jobs:
             .cache/redox
             .cache/redox-base.oci.tar
           key: ws10-redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.sha }}
-
       - name: Report reusable cache footprint
         if: always()
         shell: bash
         run: |
           set -euo pipefail
           du -sh .cache/redox .cache/redox-base.oci.tar 2>/dev/null || true
-
       - name: Upload signed Redox package repository
         uses: actions/upload-artifact@v4
         with:
@@ -349,7 +330,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
-
       - name: Prepare the chrooted OpenSSH SFTP server
         shell: bash
         run: |
@@ -402,7 +382,6 @@ jobs:
             echo "ORUN_SFTP_TEST_WRONG_HOST_KEY=$(sudo cat /tmp/orun-ws10-wrong-host-key.pub)"
             echo "ORUN_SFTP_TEST_PASSWORD=ws10-integration-password"
           } >> "$GITHUB_ENV"
-
       - name: Exercise host OpenSSH transport contract
         shell: bash
         env:
@@ -412,7 +391,6 @@ jobs:
         run: |
           set -euo pipefail
           python3 engineering/acceptance/run.py --stage host-integration --evidence .orun/evidence/host-integration
-
       - name: Serve the published package repository to the guest
         shell: bash
         run: |
@@ -427,7 +405,15 @@ jobs:
             sleep 1
           done
           curl --fail --silent http://127.0.0.1:8765/id_ed25519.pub.toml >/dev/null
-
+      - name: Start SSH packet capture
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo tcpdump -i lo -nn -s0 -U -w /tmp/orun-ws10-ssh.pcap 'tcp port 2222' \
+            >/tmp/orun-ws10-tcpdump.log 2>&1 &
+          echo $! > /tmp/orun-ws10-tcpdump.pid
+          sleep 1
+          sudo kill -0 "$(cat /tmp/orun-ws10-tcpdump.pid)"
       - name: Exercise package installation and /scheme/sftp in Redox guest
         shell: bash
         run: |
@@ -439,12 +425,21 @@ jobs:
             --image "$GITHUB_WORKSPACE/.cache/redox-runtime/build/x86_64/desktop/harddrive.img" \
             --repo-url http://10.0.2.2:8765 \
             --evidence .orun/evidence/ws10-guest
-
       - name: Preserve integration diagnostics
         if: always()
         shell: bash
         run: |
           mkdir -p .orun/evidence/ws10-guest .orun/evidence/libssh2-build
+          if [[ -s /tmp/orun-ws10-tcpdump.pid ]]; then
+            sudo kill -INT "$(cat /tmp/orun-ws10-tcpdump.pid)" 2>/dev/null || true
+            sleep 1
+          fi
+          for file in /tmp/orun-ws10-ssh.pcap /tmp/orun-ws10-tcpdump.log; do
+            if [[ -s "$file" ]]; then
+              sudo cp "$file" .orun/evidence/ws10-guest/
+              sudo chown "$(id -u):$(id -g)" ".orun/evidence/ws10-guest/$(basename "$file")"
+            fi
+          done
           libssh2_root=.cache/redox/recipes/libs/libssh2
           if [[ -d "$libssh2_root" ]]; then
             for relative in recipe.toml target/x86_64-unknown-redox/build/config.log target/x86_64-unknown-redox/build/config.status target/x86_64-unknown-redox/build/src/libssh2_config.h; do
@@ -482,7 +477,6 @@ jobs:
             --input host-integration=.orun/evidence/host-integration \
             --input sshd=.orun/evidence/ws10-guest/orun-ws10-sshd.log \
             --input repository-http=/tmp/orun-sftp-repo-http.log
-
       - name: Upload guest integration evidence
         if: always()
         uses: actions/upload-artifact@v4

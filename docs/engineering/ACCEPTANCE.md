@@ -1,98 +1,53 @@
 # Engineering acceptance and diagnostics
-
 ## Purpose
-
 Use one evidence-producing runner for inexpensive checks and protocol integration. The Redox guest remains the authoritative OS-level acceptance gate; a successful host test or package build must never be reported as proof that the Redox scheme works.
-
 ## Run checks
-
 Fast checks:
-
 ```sh
 python3 engineering/acceptance/run.py --stage fast
 python3 engineering/acceptance/report.py .orun/evidence/acceptance/fast-results.json
 ```
-
 The host OpenSSH protocol stage uses a prepared OpenSSH server and requires all six ORUN_SFTP_TEST_* environment variables listed in engineering/acceptance/manifest.toml:
-
 ```sh
 python3 engineering/acceptance/run.py --stage host-integration
 ```
-
 The live test is deliberately ignored by ordinary cargo test invocations. The dedicated runner opts into it explicitly, preventing a missing test server from being mistaken for a passing integration test.
-
 ## Evidence model
-
 Each check emits a log and a versioned JSON result. The report records pass, fail or blocked separately, elapsed time and evidence path. A blocked check (for example, missing server credentials) is not a pass.
-
 Use engineering/acceptance/classify_failure.py path/to/job.log for a first-pass classification. Classifications are heuristic; retain and inspect the full log before changing code.
-
 The daemon emits structured SFTP state events alongside its human-readable trace. The schema is engineering/diagnostics/sftp-event.schema.json; normalise and validate them with engineering/diagnostics/normalise_sftp.py path/to/daemon.log --output .orun/evidence/diagnostics/sftp-events.jsonl. Events carry a process-session identifier and monotonic timestamp, and never include credentials.
-
 Use engineering/diagnostics/collect.py --output .orun/evidence/diagnostics --input guest=path/to/guest.log to collect files. Text diagnostics are redacted for common secret patterns and private-key blocks. Files whose names resemble private keys, password/secret/token stores or environment files are excluded. Review the bundle before publishing it; automated redaction cannot guarantee removal of every secret or personal datum. The collector and failure classifier have unit tests in tests/engineering.
-
 ## WS-10 transport replacement: libssh2
-
 The Russh implementation and its post-KEX guest diagnostics are historical. The production choice is now the blocking libssh2 client through the Rust `ssh2` bindings. The daemon keeps the existing synchronous `RemoteFileSystem` contract and does not instantiate Tokio or an async SSH runtime.
-
 The Redox Cookbook already packages libssh2 1.10.0 against `openssl3`. The daemon recipe depends on that package and sets `LIBSSH2_SYS_USE_PKG_CONFIG=1` and `OPENSSL_NO_VENDOR=1`, preventing `libssh2-sys` and `openssl-sys` from silently compiling private copies. The adapter workflow validates the Cookbook patch, exercises the complete host OpenSSH contract, and cross-compiles the Redox scheme adapter for `x86_64-unknown-redox`. The daemon's native libssh2 linkage is built through the Cookbook package environment, not the host-runner cross-check.
-
 Host tests and target compilation are necessary, not guest acceptance. The manual WS-10 guest workflow now builds and installs only the production daemon package; the direct-Russh probe package and its execution path are no longer part of acceptance. A fresh guest run must prove the complete authentication, host-key, scheme registration, filesystem and confinement contract using libssh2.
-
 ## Redox cache contract
-
 engineering/cache/validate-redox.sh validates the configured upstream, exact pinned revision and generated .config without mutating the cache. OCI image IDs are recorded when Podman is available. A cache miss is an explicit bootstrap condition; an incompatible restored cache is discarded and rebuilt from the pinned source; a cache is never used without provenance validation.
-
 The Redox image itself must be verified against its build-produced SHA-256 evidence. Never treat a cache key as provenance or integrity proof.
-
 The guest-acceptance and manual image-build workflows use the pinned Redox configuration fingerprint as the broad compatibility boundary. Application source edits do not invalidate the full Redox build tree; Cargo's own fingerprints rebuild changed application crates incrementally. A fingerprint mismatch retains the pinned source checkout and reusable OCI base image but discards incompatible compiled Redox outputs. The workflows persist the fingerprint and save reusable state after interrupted or failed builds where possible, so a subsequent run can resume rather than restart the entire toolchain build.
-
 The libssh2 backend maps the transport-neutral append option to SFTP `OpenFlags::APPEND`; this is essential because SFTP append writes are server-side append operations, not client-side offset calculations. The live OpenSSH round-trip acceptance test verifies append across close/reopen and must preserve the original bytes.
-
 The Redox container mounts `build/podman` over `/root`. This is not merely an arbitrary cache directory: upstream `podman/rustinstall.sh` installs rustup, the Rust toolchain, sccache, just and cbindgen into that home directory. Mounting an empty directory hides any image contents under `/root`, and the build then fails with missing `rustup`/`rustc`. The guest workflow and local build entrypoint therefore call `scripts/redox/ensure-container-toolchain.sh` after registering a restored `redox-base` image. It bootstraps the upstream tools only when missing, verifies the executables, and leaves them inside the persisted cache for subsequent runs. Run 44 confirmed the intended warm-cache path: the container reported `Redox container toolchain cache is complete; reusing it`, then reported Rust 1.100.1 and sccache 0.15.0 without bootstrapping. The run saved a new run/attempt-scoped cache containing approximately 15 GiB of Redox build state and a 618 MiB OCI base image.
-
 The guest verifier must respect Ion's command syntax rather than assuming POSIX shell semantics. Keep repository setup as discrete commands: create `/etc/pkg.d`, write the repository URL as a plain line to `/etc/pkg.d/50_orun`, then invoke `pkg test`. Redox `pkg` reads each non-comment line in files under `/etc/pkg.d` as a repository URL; no additional repository-configuration command is required. Generated SFTP TOML values are double-quoted with Ion-aware escaping. Run 44 passed package compilation/publication, cache restoration and save, and the real host OpenSSH protocol stage, but the guest stage stopped before `pkg test` because the verifier referenced an undefined `repo_config` variable. The subsequent fix removes that stale reference. Consequently, neither package installation nor `/scheme/sftp` behaviour has yet been exercised by this run. A host-side OpenSSH pass and a successful package build do not bypass the live guest acceptance gate.
-
 Host Cargo registry and Git checkouts, the Redox build tree and the OCI base image are cached together. Cache snapshots use run/attempt-scoped keys because GitHub cache entries are immutable; the fingerprint restore prefix lets each subsequent run restore a compatible snapshot and publish a newer one, including after a failed or interrupted build. The guest workflow exports `redox-base` to an OCI archive before saving the snapshot.
-
-
 ## Historical guest findings from the superseded Russh implementation
-
 Run 44 ([CI run](https://github.com/zharia/orun/actions/runs/50125537226)) established three useful facts: the restored container toolchain is reusable without bootstrap; the package build and signed repository publication succeed; and the host OpenSSH transport contract, including append semantics, passes. Its guest stage failed in the test harness before repository testing, with `NameError: name 'repo_config' is not defined`. The repository URL had already been written to `/etc/pkg.d/50_orun`; Redox `pkg` consumes that file directly, so the stale extra command was removed. This is a harness correction, not a demonstrated Redox package-manager or SFTP-scheme failure. The next guest run must establish repository reachability, package installation, daemon startup, `/scheme/sftp` registration, and the full filesystem contract before WS-10 can be marked complete.
-
 ## Run 48/49 finding: Redox channel-success delivery
-
 Runs 48 ([CI run](https://github.com/zharia/orun/actions/runs/50133196974)) and 49 ([CI run](https://github.com/zharia/orun/actions/runs/50134717105)) both passed image verification, package build/publication, guest repository testing, package installation, host-key rejection, TCP reachability, SSH key exchange and password authentication. The verifier import regression is now covered by an executable unrelated-working-directory smoke test, which passed Engineering Acceptance run 28.
-
 The remaining failure was isolated to subsystem startup. The guest trace showed the SFTP subsystem request being queued, but no channel-success message reached the Redox client. Independently, the OpenSSH server log confirmed receipt of the subsystem request and startup of `internal-sftp`. The daemon then timed out before SFTP INIT, and `/scheme/sftp` remained unavailable. This is a Redox/Russh channel-reply delivery problem, not a package, TCP, host-key or password-authentication failure.
-
 The Redox target now sends the subsystem request without requesting the optional SSH channel reply and treats the mandatory SFTP INIT/VERSION exchange as the definitive readiness test. Other targets retain the explicit channel-success acknowledgement path. This is a protocol-compatible target-specific workaround: failure to start SFTP still fails the INIT exchange. The next guest run must validate this change and then exercise the full filesystem contract. WS-10 remains open until that run passes.
-
 ## Host-side SFTP scheme tests
-
 The Redox adapter is testable without booting Redox or rebuilding its base system. Its host test suite constructs the real `SftpScheme`, registers an in-memory `RemoteFileSystem`, and invokes the actual `SchemeSync` handlers directly. This exercises scheme path resolution, directory handles, open flags, read/write/append, rename, unlink, truncation, metadata, directory enumeration, sync and handle lifecycle. It deliberately does not call `serve()`, create a Redox scheme socket, or claim to validate Redox kernel registration.
-
 Run the focused suite with the pinned nightly toolchain:
-
 ```sh
 cargo +nightly test --manifest-path crates/orun-sftp-redox/Cargo.toml
 ```
-
 The WS-10 adapter workflow runs this host suite before Redox scheme-adapter cross-compilation. Remote symlink confinement is a libssh2-backend responsibility and is covered by the host OpenSSH integration tests as well as guest acceptance.
-
 ## CI policy
-
 The fast workflow runs formatting, transport-independent tests, libssh2 backend unit tests and Python syntax checks. Host OpenSSH protocol tests are an explicit stage, using a real server. The Redox guest workflow remains the final acceptance gate and must retain its guest console, daemon, OpenSSH, package repository and structured result evidence.
-
 Failure domains are classified as infrastructure, cache, toolchain, package, SSH authentication, SSH protocol, filesystem, test harness or unclassified. Classification does not replace root-cause analysis.
-
 ## Change selection
-
 The manifest associates checks with changed-path patterns. CI fetches sufficient history to select only the relevant fast checks; if Git cannot establish the base comparison, the runner deliberately falls back to the complete stage. The framework self-tests run for every fast-stage invocation. The complete SFTP guest workflow remains a separate, authoritative acceptance gate. Security-sensitive changes to authentication, host-key verification, path handling or scheme registration must run both host protocol integration and Redox guest acceptance.
-
-
 ## Implementation references
-
 - [Acceptance manifest](../../engineering/acceptance/manifest.toml)
 - [Acceptance runner](../../engineering/acceptance/run.py)
 - [Failure classifier](../../engineering/acceptance/classify_failure.py)
@@ -100,51 +55,29 @@ The manifest associates checks with changed-path patterns. CI fetches sufficient
 - [SFTP event schema](../../engineering/diagnostics/sftp-event.schema.json)
 - [OpenSSH acceptance launcher](../../tests/sftp/run-openssh-acceptance.sh)
 - [Redox cache validator](../../engineering/cache/validate-redox.sh)
-
-
 ## Run 45 finding: SSH key comments and Ion expansion
-
 Run 45 ([CI run](https://github.com/zharia/orun/actions/runs/50128846155)) advanced beyond the previous verifier failure. The guest successfully reached the published repository, completed repository testing and installed the SFTP daemon package; the host OpenSSH protocol acceptance also passed. The guest verifier then stopped while writing the deliberately incorrect host-key profile. The generated OpenSSH public-key line included its optional comment (for example, `root@runner-host`). Embedding that comment inside an Ion double-quoted command caused Ion to interpret the host portion as variable expansion. This was a guest-harness quoting defect, not a host-key verification failure.
-
 The verifier now normalises each public key to its algorithm and base64 key blob before constructing either TOML profile. The optional authorized_keys comment is discarded because it is not part of the cryptographic key. The shared normaliser rejects malformed public-key inputs, and acceptance unit tests cover both comment removal and malformed input. This also removes a class of runner-hostname-dependent failures rather than hard-coding the hostname seen in run 45.
-
 The next guest run must still prove wrong-key rejection, successful pinned-key authentication, TCP reachability, daemon startup, `/scheme/sftp` registration, and the read/write/append/rename/unlink/directory/symlink contract. Run 45 did **not** reach those assertions; package installation is now evidenced, but live scheme acceptance remains open.
-
 ## Run 46 finding: missing verifier import
-
 Run 46 ([CI run](https://github.com/zharia/orun/actions/runs/50130726994)) passed Redox image verification, package build and publication, repository testing, guest package installation, and the host OpenSSH protocol stage. The guest verifier then failed before the wrong-host-key assertion with `NameError: name 'public_key_material' is not defined`. The SSH key normaliser had been added to `engineering/acceptance/ssh.py` and covered by unit tests, but the guest verifier called it without importing it.
-
 The verifier now imports the shared helper and explicitly adds the repository root to `sys.path` based on its own file location. This avoids depending on Python's launch-directory path behaviour when invoked as `python3 tests/redox/verify-sftp-guest.py`. The framework now executes the verifier's real `--help` entry point from an unrelated working directory with a stub `pexpect` module, so repository-package import resolution is tested in the same invocation shape as CI rather than inferred from source text. The verifier also reports its computed repository root, helper-file presence and `sys.path` if the import fails. Run 46 therefore proves package installation but does not prove wrong-key rejection, successful pinned-key authentication, or live `/scheme/sftp` filesystem operations. The corrected verifier must be exercised by the next guest run.
-
-
 ## Redox SFTP package source identity
-
 The guest acceptance workflow must build `orun-sftp-daemon` from the same Ọ̀run commit being tested. The Redox cookbook recipe is a separate Git source, so its revision must be set to the workflow checkout SHA after the pinned Redox checkout is prepared and before the package build starts. The workflow validates this pin before invoking the cookbook build. A successful package build from an older recipe revision is not evidence for the current client transport implementation.
-
-
 ## Superseded Russh guest result
-
 The previous Russh daemon completed TCP connection, key exchange and host-key verification but stalled before authentication. Run 62's wake/poll instrumentation narrowed the failure to the Russh session driver. That implementation and all direct-Russh probes have been removed. No further diagnosis or remediation of Russh is planned.
-
 The active transport is libssh2. Its host OpenSSH filesystem contract now passes, the scheme adapter cross-compiles for Redox, and the package recipe validates against the pinned Cookbook source. The remaining work is to build the daemon with the Cookbook's target libssh2/OpenSSL 3 packages and complete the manual unmodified-guest acceptance workflow.
-
-
 ## WS-10 current acceptance status — 2026-12-18
-
 **Status: OPEN — real Redox guest SSH handshake is not yet accepted.**
-
 Current implementation baseline:
 `a31f158af24e278775d1a7114900711f7a075fd3`.
-
 ### Confirmed from the latest guest run
-
 Guest acceptance run 95
 ([50247798669](https://github.com/zharia/orun/actions/runs/50247798669))
 completed package build and publication, installed the package into the
 unmodified Redox guest, and launched the daemon. The host OpenSSH integration
 contract passed. The negative wrong-host-key check failed before host-key
 verification could be reached.
-
 The OpenSSH DEBUG3 log records the guest client identification
 (`libssh2_1.10.0`), server KEXINIT transmission, and client connection close.
 The guest daemon log records process startup, stderr redirection, outbound
@@ -152,29 +85,23 @@ profile setup, and libssh2 trace activation, but no handshake-call return,
 KEX completion, timeout, or host-key rejection. The verifier waited twelve
 seconds for the configured ten-second handshake timeout before collecting
 the log. It therefore did not simply terminate the process too early.
-
 The Redox libssh2 1.10.0 package was rebuilt during this run. Configure selected
 `O_NONBLOCK`; its summary showed compiler flags `-g -O2`. This does not prove
 that `HAVE_DISABLED_NONBLOCKING` was defined, and that macro is not accepted
 as the established root cause. The unsupported TCP_NODELAY option remains a
 non-fatal warning unless future evidence demonstrates otherwise.
-
 ### Current transport implementation
-
 The backend now applies `O_NONBLOCK` through Redox's supported
 `fcntl(F_GETFL/F_SETFL)` interface after the TCP stream has been attached to
 libssh2 and after libssh2 API mode is set nonblocking. It verifies the
 descriptor flags before negotiation.
-
 The verifier and daemon now mark entry into and return from the first
 `session.handshake()` call. It classifies failure at the descriptor, call-entry,
 call-return, or host-key-verification stage. The evidence workflow now preserves
 the Redox libssh2 recipe, configure log/status, generated configuration header,
 and effective socket-mode feature macros. These additions are committed but
 have not yet been exercised by another guest run.
-
 ### Remaining acceptance blockers
-
 - Establish whether the first libssh2 handshake call returns or blocks.
 - If it returns, capture the exact error/EAGAIN state and blocked directions.
 - Correlate guest receive evidence with the server KEXINIT and DEBUG3 trace.
@@ -186,21 +113,16 @@ have not yet been exercised by another guest run.
 - Complete the remaining daemon lifecycle, errno, handle-cleanup, and
   timeout audit items in
   [WS-10 implementation audit](WS-10-IMPLEMENTATION-AUDIT.md).
-
 The guest workflow remains capped at 30 minutes. Do not mark WS-10 complete
 based on host tests, package publication, TCP reachability, or server-side
 KEXINIT transmission. One consolidated guest acceptance run against the
 completed implementation is the acceptance gate.
-
-
 ## Remote-root confinement security boundary
-
 The client rejects lexical traversal, resolves existing paths with SFTP
 REALPATH, checks component-boundary containment beneath the configured
 remote root, canonicalises parent directories for new paths, and rejects
 symlink targets that resolve outside that root. Host integration covers
 ordinary symlink-escape attempts.
-
 This is client-side path confinement, not an atomic server-side sandbox.
 SFTP v3 exposes path-based operations and does not provide a portable
 `openat`-style operation relative to a pinned remote directory handle.
@@ -210,3 +132,18 @@ For adversarial multi-user deployments, configure the remote SSH account
 with a server-side chroot or equivalent filesystem export boundary rooted at
 the intended directory. Do not represent the client-side check alone as a
 defence against a malicious concurrent writer with the same remote account.
+## WS-10 run f681 transport finding
+Guest run `50253470718` confirmed that the connected descriptor remained
+nonblocking after libssh2 stream attachment (`fd=5`, flags `0x70000`).
+The backend's bounded handshake loop then expired with
+`blocked_directions=Inbound`. This proves the nonblocking loop is returning
+and waiting for inbound data; the earlier theory that the first handshake call
+was simply blocking is not supported by this run.
+The SSHD log shows the guest client banner and server KEXINIT transmission,
+but no client KEXINIT received before the client closes. The exact point at
+which the server's banner/KEXINIT fails to reach or be consumed by the guest
+remains unknown. The next guest acceptance commit adds first-call return
+markers. A subsequent diagnostic run now captures host loopback TCP packets
+for port 2222 to correlate the server's outbound sequence/ACK/payload with the
+guest's libssh2 inbound timeout. This capture is scoped to SSH traffic and
+does not require rebuilding the Redox image.
