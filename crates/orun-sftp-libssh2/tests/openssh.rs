@@ -173,5 +173,3 @@ fn rejects_invalid_password_after_host_key_verification() {
         Err(BackendError::PermissionDenied)
     ));
 }
-
-
