@@ -14,7 +14,7 @@ new file mode 100644
 @@ -0,0 +1,20 @@
 +[package]
 +description = "Outbound SFTP filesystem scheme client for Redox OS"
-+dependencies = ["libssh2", "openssl1"]
++dependencies = ["libssh2", "openssl3"]
 +
 +[source]
 +git = "https://github.com/zharia/orun.git"
@@ -23,7 +23,7 @@ new file mode 100644
 +
 +[build]
 +template = "custom"
-+dependencies = ["libssh2", "openssl1"]
++dependencies = ["libssh2", "openssl3"]
 +script = """
 +DYNAMIC_INIT
 +export LIBSSH2_SYS_USE_PKG_CONFIG=1
