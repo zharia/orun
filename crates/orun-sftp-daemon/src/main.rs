@@ -12,7 +12,7 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 
 use orun_sftp_core::{ProfileMount, ProfileName, RemoteRoot};
 use orun_sftp_redox::{SftpScheme, serve};
-use orun_sftp_russh::{ConnectionConfig, RusshBackend};
+use orun_sftp_libssh2::{ConnectionConfig, Libssh2Backend};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -94,26 +94,8 @@ fn diagnostic(message: &str) {
     }
 }
 
-fn init_protocol_tracing() {
-    // Russh emits its packet/state-machine diagnostics through tracing.
-    // Capture TRACE output in the guest log to locate post-KEX stalls.
-    let _ = tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::TRACE)
-        .with_ansi(false)
-        .with_target(true)
-        .with_thread_ids(true)
-        .with_writer(|| {
-            OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open("/home/root/orun-sftp-daemon.log")
-                .expect("open SFTP protocol diagnostic log")
-        })
-        .try_init();
-}
 
 fn run() -> Result<(), Box<dyn Error>> {
-    init_protocol_tracing();
     diagnostic("orun-sftp-daemon: process started");
     let config_path = env::args()
         .nth(1)
@@ -144,7 +126,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             .map_err(|error| format!("invalid remote root for {profile_name}: {error:?}"))?;
 
         diagnostic(&format!("connecting outbound SFTP profile: {profile_name}"));
-        let backend = RusshBackend::connect(ConnectionConfig {
+        let backend = Libssh2Backend::connect(ConnectionConfig {
             host: profile.host,
             port: profile.port,
             username: profile.username,
