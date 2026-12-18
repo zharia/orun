@@ -30,6 +30,6 @@ Profiles connect during daemon startup. A failed profile aborts startup rather t
 
 ## Transport implementation and verification
 
-The daemon uses the blocking libssh2 client through the Rust `ssh2` bindings. It links against Redox's packaged libssh2 1.10.0 and OpenSSL package; the build explicitly disables the binding's vendored-library fallback. There is no Tokio runtime or Russh dependency in the production daemon.
+The daemon uses the blocking libssh2 client through the Rust `ssh2` bindings. It links against Redox's packaged libssh2 1.10.0 and OpenSSL 3 package; the build explicitly disables the binding's vendored-library fallback. There is no Tokio runtime or Russh dependency in the production daemon.
 
 The libssh2 host OpenSSH integration suite passes the complete filesystem contract, including host-key rejection, invalid-password rejection, root confinement and append semantics. The Redox scheme adapter cross-compiles, but the daemon's libssh2 target package build has not yet been validated inside the Redox Cookbook environment. The previous Russh guest failure is historical context only. Full acceptance still requires a successful unmodified Redox guest run exercising authentication, scheme registration, filesystem operations and symlink confinement.
