@@ -53,6 +53,8 @@ grep -q 'Skipping legacy/incompatible Redox image' .github/workflows/ws10-redox-
 grep -q '^# ADR-0002: Machine identity' docs/decisions/0002-machine-identity-and-host-separation.md
 grep -q '^# ADR-0006: Native Redox scheme adapter' docs/decisions/0006-redox-sftp-scheme-adapter.md
 ! test -e docs/decisions/0002-redox-sftp-scheme-adapter.md
+! test -e docs/specifications/runtime/REDOX_SFTP_CLIENT_SCHEME.md
+grep -Fq 'storage/REDOX_SFTP_CLIENT_SCHEME.md' docs/specifications/README.md
 grep -q 'Initial review prioritisation' docs/specifications/security/THREAT_MODEL.md
 grep -q 'M0 review record' docs/specifications/security/THREAT_MODEL.md
 grep -q 'actions: read' .github/workflows/pages.yml
