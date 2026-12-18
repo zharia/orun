@@ -65,7 +65,7 @@ assert "LIBSSH2_SYS_USE_PKG_CONFIG=1" in script
 assert "OPENSSL_NO_VENDOR=1" in script
 
 libssh2_recipe = tomllib.loads(
-    Path(sys.argv[1]).parents[2] / "libs" / "libssh2" / "recipe.toml".read_text(encoding="utf-8")
+    (Path(sys.argv[1]).parents[2] / "libs" / "libssh2" / "recipe.toml").read_text(encoding="utf-8")
 )
 assert libssh2_recipe.get("source", {}).get("tar", "").endswith("libssh2-1.10.0.tar.gz")
 assert "openssl3" in libssh2_recipe.get("build", {}).get("dependencies", [])
