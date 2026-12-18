@@ -9,7 +9,7 @@ This component is not an SFTP server. It accepts no inbound SFTP sessions and do
 ## Components
 
 - `orun-sftp-core`: transport-neutral profile, path, handle and filesystem contracts.
-- `orun-sftp-russh`: Tokio/Russh SSH transport and SFTP v3 client backend.
+- `orun-sftp-libssh2`: blocking libssh2 SSH transport and SFTP v3 client backend.
 - `orun-sftp-redox`: Redox scheme adapter and service loop.
 - `orun-sftp-daemon`: configuration loading, secret handling, outbound profile connection and scheme registration.
 
@@ -36,14 +36,12 @@ The backend performs, in order:
 1. TCP connect with a bounded timeout.
 2. SSH key exchange and pinned host-key verification.
 3. Password authentication.
-4. Session-channel open.
-5. SFTP subsystem request and explicit channel acknowledgement.
-6. SFTP INIT/VERSION exchange.
-7. Remote-root canonicalisation and boundary validation.
+4. SFTP subsystem startup and SFTP INIT/VERSION exchange through libssh2's SFTP initialisation API.
+5. Remote-root canonicalisation and boundary validation.
 
-The current Redox compatibility workaround does not advertise the optional RFC 8308 EXT_INFO client negotiation markers. This is not a cryptographic downgrade: the configured cryptographic algorithm preferences and strict-KEX entries are retained. Password authentication does not require the optional extension data. This workaround remains provisional until the main-branch Redox guest acceptance run proves the full handshake against OpenSSH.
+The selected transport is libssh2 through the Rust `ssh2` bindings. It uses the blocking API and does not create a Tokio runtime or depend on Russh's async session driver. The daemon links to the Redox Cookbook's packaged libssh2 rather than compiling a private vendored copy. Host-key verification compares the complete SSH public-key wire blob against the configured OpenSSH key; host certificates are rejected.
 
-All connect, authentication, channel, subsystem and SFTP operations are bounded by configured timeouts. The backend emits trace diagnostics for SSH state progression and bounded TCP read/write observations when diagnostic tracing is enabled.
+All connect, authentication, channel, subsystem and SFTP operations are bounded by configured timeouts. The backend applies bounded TCP-connect and libssh2 blocking-operation timeouts. It emits daemon startup diagnostics without logging credentials.
 
 ## Filesystem and confinement semantics
 
