@@ -225,7 +225,9 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 "/usr/bin/orun-sftp-daemon /home/root/sftp-wrong-key.toml & "
                 "echo $! > /home/root/sftp-wrong-key.pid",
             )
-            time.sleep(5)
+            # Allow the daemon's full 10-second connect/handshake timeout
+            # to elapse so the final blocked-direction diagnostic is captured.
+            time.sleep(12)
             negative_log = run_command(
                 child, "cat /home/root/orun-sftp-daemon.log", timeout=15
             )

@@ -411,3 +411,16 @@ connected descriptor nonblocking, the bounded EAGAIN handshake loop, libssh2
 blocking API mode for internal readiness waits, and the background diagnostic
 capture for the wrong-host-key case. No guest acceptance claim is made until
 the negative pin test and full filesystem contract pass.
+
+
+## WS-10 run 95 diagnostic timing
+
+Run 95 (`50247798669`, commit `1ac7388f`) passed package build/publication,
+guest package installation, host OpenSSH integration, and workflow setup. The
+negative-key daemon launched and wrote its startup and libssh2-trace-enabled
+diagnostics, but the verifier inspected its log after five seconds and then
+terminated it. The profile's configured handshake timeout is ten seconds, so
+this run ended before the daemon could emit its terminal timeout and blocked
+direction. The verifier now waits twelve seconds before collecting the log and
+process list. This is a diagnostic-window correction; it does not claim the
+transport has been fixed.

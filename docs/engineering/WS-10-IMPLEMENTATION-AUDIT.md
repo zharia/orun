@@ -145,3 +145,11 @@ step-by-step debugging loop.
   blocking API mode for readiness waits and request timeouts.
 - [ ] Confirm this exact mode reaches the guest libssh2 receive path and the
   negative host-key check completes.
+## Run 95 diagnostic-window correction
+- [x] Confirm the wrong-key daemon starts and reaches the libssh2 handshake
+  setup on the real guest.
+- [x] Identify that the verifier terminated the process before the configured
+  ten-second handshake timeout could emit its terminal diagnostic.
+- [x] Extend the negative-test observation window to twelve seconds.
+- [ ] Inspect the resulting timeout / blocked-direction evidence and correct
+  the transport defect identified by it.
