@@ -138,7 +138,7 @@ jobs:
             break
           done <<<"$candidates"
           [[ -n "$selected" ]] || {
-            echo "No unexpired successful Redox image matches config/redox.env." >&2
+            echo "No unexpired successful Redox image matches the source configuration and pinned kernel ABI." >&2
             exit 1
           }
           echo "run_id=$selected" >> "$GITHUB_OUTPUT"
