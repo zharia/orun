@@ -103,7 +103,7 @@ fn openssh_sftp_file_and_directory_round_trip() {
         .expect("remove append test file");
     let directory = "/home/runner/ws10-directory";
     backend
-        .create_directory(directory)
+        .create_directory(directory, 0o755)
         .expect("create remote directory");
     let entries = backend.read_directory("/home/runner").unwrap();
     assert!(entries.iter().any(|entry| entry.name == "ws10-directory"));
