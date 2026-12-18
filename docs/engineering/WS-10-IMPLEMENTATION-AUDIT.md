@@ -174,3 +174,8 @@ eliminated the protocol-level race.
 - [ ] Verify the patched header is used by the target build and KEX advances.
 - [ ] Verify wrong-host-key rejection, correct-pin authentication, scheme
   registration, and the complete guest filesystem contract.
+- [x] Correct the target recipe patch context after the first CI patch-check
+  failure; regenerate against the pinned Cookbook recipe and verify the
+  resulting hunk locally.
+- [ ] Confirm the complete patch stack applies in CI and the target recipe
+  builds with receive flags disabled.

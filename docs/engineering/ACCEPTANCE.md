@@ -164,3 +164,8 @@ now sets `LIBSSH2_SOCKET_RECV_FLAGS(session)` to zero while preserving
 `MSG_NOSIGNAL` for sends. This is the next guest acceptance hypothesis to
 verify; it is not marked fixed until the guest completes KEX and rejects the
 wrong host-key pin.
+The first CI application of `0005-libssh2-recv-flags.patch` failed because
+the hunk context was too narrow, before the guest stage ran. The patch has
+been regenerated against the exact pinned recipe with its full surrounding
+context. The host-side Rust scheme tests themselves passed; this was a patch
+application failure, not a code/test regression.
