@@ -41,7 +41,13 @@ def ion_quote(value: str) -> str:
     return '"' + escaped + '"'
 
 
-def run_command(child: pexpect.spawn, command: str, timeout: int = 30, answer_yes: bool = False) -> str:
+def run_command(
+    child: pexpect.spawn,
+    command: str,
+    timeout: int = 30,
+    answer_yes: bool = False,
+    expected_status: int = 0,
+) -> str:
     """Wait for the command sentinel or Ion's explicit pipeline-redirection error."""
     marker = "__ORUN_COMMAND_COMPLETE__"
     status_marker = "__ORUN_EXIT_STATUS__"
@@ -78,10 +84,11 @@ def run_command(child: pexpect.spawn, command: str, timeout: int = 30, answer_ye
                 f"{command!r}; captured output: {output[-4000:]!r}"
             )
         status = int(status_match.group(1))
-        if status != 0:
+        if status != expected_status:
             raise RuntimeError(
-                f"Ion command failed with exit status {status}: "
-                f"{command!r}; captured output: {output[-4000:]!r}"
+                f"Ion command returned exit status {status}, expected "
+                f"{expected_status}: {command!r}; "
+                f"captured output: {output[-4000:]!r}"
             )
         child.expect(PROMPT, timeout=15)
         return output
@@ -213,7 +220,12 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             # do not assume a particular welcome banner.
             child.expect(PROMPT)
 
-            output = run_command(child, "ls /usr/bin/orun-sftp-daemon", timeout=15)
+            output = run_command(
+                child,
+                "ls /usr/bin/orun-sftp-daemon",
+                timeout=15,
+                expected_status=2,
+            )
             if "No such file or directory" not in output:
                 raise RuntimeError("base image unexpectedly contains the SFTP daemon")
             # The standard Redox test image documents root/password access.
@@ -340,11 +352,21 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                     f"serial diagnostics: {serial_log[-4000:]!r}"
                 )
 
-            output = run_command(child, "cat /scheme/sftp/archive/outside-link", timeout=30)
+            output = run_command(
+                child,
+                "cat /scheme/sftp/archive/outside-link",
+                timeout=30,
+                expected_status=1,
+            )
             if "Permission denied" not in output:
                 raise RuntimeError("remote-root symlink escape was not denied")
 
-            output = run_command(child, "cat /scheme/sftp/archive/dangling-link", timeout=30)
+            output = run_command(
+                child,
+                "cat /scheme/sftp/archive/dangling-link",
+                timeout=30,
+                expected_status=1,
+            )
             if "No such file or directory" not in output:
                 raise RuntimeError("dangling symlink did not return ENOENT")
 
