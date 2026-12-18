@@ -35,8 +35,6 @@ jobs:
           path: |
             .cache/redox
             .cache/redox-base.oci.tar
-            ~/.cargo/registry
-            ~/.cargo/git
           key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.sha }}
           restore-keys: |
             redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
@@ -55,7 +53,6 @@ jobs:
         shell: bash
         env:
           REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env') }}
-          LEGACY_REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env') }}
         run: |
           set -euo pipefail
           if [[ -d .cache/redox/.git ]]; then
@@ -71,19 +68,14 @@ jobs:
             if [[ "$cached_fingerprint" != "$REDOX_CACHE_FINGERPRINT" ]]; then
               # Build-cache compatibility is determined by Redox source and
               # build configuration, not application Rust sources. Cargo's
-              # own fingerprinting incrementally rebuilds changed SFTP crates;
-              # invalidating the entire Redox build tree here costs over an hour.
+              # own fingerprinting incrementally rebuilds changed SFTP crates.
               legacy_base="df5bae80571bf4e9fab9f79c15e7dde5384c5593"
-              if [[ "$cached_fingerprint" == "$LEGACY_REDOX_CACHE_FINGERPRINT" ]]; then
-                echo "Migrating the verified legacy cache to the Redox-build fingerprint."
+              git fetch --no-tags origin "$legacy_base"
+              if git diff --quiet "$legacy_base" HEAD -- config/redox.env scripts/redox recipes patches/redox; then
+                echo "Redox build inputs unchanged; retaining compiled outputs for Cargo incremental rebuild."
               else
-                git fetch --no-tags origin "$legacy_base"
-                if git diff --quiet "$legacy_base" HEAD -- config/redox.env scripts/redox recipes patches/redox; then
-                  echo "Redox build inputs unchanged; retaining compiled outputs for Cargo incremental rebuild."
-                else
-                  echo "Redox build inputs changed; discarding incompatible compiled outputs."
-                  rm -rf .cache/redox/build
-                fi
+                echo "Redox build inputs changed; discarding incompatible compiled outputs."
+                rm -rf .cache/redox/build
               fi
             fi
           fi
@@ -272,7 +264,11 @@ jobs:
           set -euo pipefail
           mkdir -p .cache
           if command -v podman >/dev/null 2>&1 && podman image exists redox-base; then
-            podman save --format oci-archive --output .cache/redox-base.oci.tar redox-base || echo "Warning: could not export redox-base OCI cache." >&2
+            if [[ ! -s .cache/redox-base.oci.tar ]]; then
+              podman save --format oci-archive --output .cache/redox-base.oci.tar redox-base || echo "Warning: could not export redox-base OCI cache." >&2
+            else
+              echo "Reusing the restored OCI archive; no redundant image export is needed."
+            fi
           else
             echo "No redox-base image is available to export."
           fi
@@ -301,7 +297,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          du -sh .cache/redox .cache/redox-base.oci.tar "$HOME/.cargo/registry" "$HOME/.cargo/git" 2>/dev/null || true
+          du -sh .cache/redox .cache/redox-base.oci.tar 2>/dev/null || true
 
       - name: Upload signed Redox package repository
         uses: actions/upload-artifact@v4
