@@ -94,3 +94,6 @@ The latest guest run [#50325386705](https://github.com/zharia/orun/actions/runs/
 ### Guest verifier expected exit statuses
 
 The live guest verifier checks each command's exit status. The pristine image preflight intentionally expects `ls /usr/bin/orun-sftp-daemon` to return status 2 before package installation; the two symlink-confinement probes intentionally expect `cat` to return status 1. These expected non-zero statuses are explicit at their call sites. All other commands default to requiring status 0. This distinction prevents both hidden runtime failures and false failures in negative security tests. The correction passed Basic Testing [#50331961482](https://github.com/zharia/orun/actions/runs/50331961482), Integration Testing [#50331762483](https://github.com/zharia/orun/actions/runs/50331762483), and Engineering Acceptance [#50331961441](https://github.com/zharia/orun/actions/runs/50331961441).
+
+
+The guest TCP preflight deliberately speaks HTTP to the SFTP endpoint only to prove socket establishment. The expected curl exit status is 56 because the SFTP server closes the non-HTTP exchange; the verifier additionally requires curl's `Established connection to 10.0.2.2` diagnostic. This probe is not an SFTP protocol test. All later SFTP operations use the native libssh2 client and must succeed with status 0.
