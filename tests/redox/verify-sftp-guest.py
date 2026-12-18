@@ -44,16 +44,19 @@ def ion_quote(value: str) -> str:
 def run_command(child: pexpect.spawn, command: str, timeout: int = 30, answer_yes: bool = False) -> str:
     """Wait for the command sentinel or Ion's explicit pipeline-redirection error."""
     marker = "__ORUN_COMMAND_COMPLETE__"
+    status_marker = "__ORUN_EXIT_STATUS__"
     if answer_yes:
-        # pkg install may request confirmation. Queue the response and sentinel
-        # after the command; pkg consumes the response only when it asks.
+        # pkg install may request confirmation. Queue the response and status
+        # marker after the command; if no prompt appears, the unexpected "y"
+        # command returns non-zero and is reported rather than hidden.
         child.sendline(command)
         child.sendline("y")
-        child.sendline(f"echo {marker}")
+        child.sendline(f"echo {status_marker}$?; echo {marker}")
     else:
-        # Keeping the command and sentinel on one input line avoids a race in
-        # Ion where a separately queued echo can be lost during prompt redraw.
-        child.sendline(f"{command}; echo {marker}")
+        # Keep the operation, exit-status capture and completion marker on one
+        # input line. A sentinel alone is insufficient: it would hide failures
+        # such as Redox mv returning EINVAL before the following read-back.
+        child.sendline(f"{command}; echo {status_marker}$?; echo {marker}")
     try:
         matched = child.expect(
             [
@@ -67,6 +70,18 @@ def run_command(child: pexpect.spawn, command: str, timeout: int = 30, answer_ye
             raise RuntimeError(
                 f"Ion reported a pipeline/redirection error for {command!r}; "
                 f"captured output: {output[-4000:]!r}"
+            )
+        status_match = re.search(re.escape(status_marker) + r"(\\d+)", output)
+        if status_match is None:
+            raise RuntimeError(
+                f"Ion command completed without an exit-status marker: "
+                f"{command!r}; captured output: {output[-4000:]!r}"
+            )
+        status = int(status_match.group(1))
+        if status != 0:
+            raise RuntimeError(
+                f"Ion command failed with exit status {status}: "
+                f"{command!r}; captured output: {output[-4000:]!r}"
             )
         child.expect(PROMPT, timeout=15)
         return output
