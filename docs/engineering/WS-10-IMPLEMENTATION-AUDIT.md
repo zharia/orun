@@ -1,7 +1,7 @@
 # WS-10 Redox SFTP implementation audit
 **Status:** OPEN — guest transport failure unresolved
 **Last reviewed:** 2026-12-18
-**Current baseline:** `f8114647ac311134f1dc9c488f9eec0d84c56041`
+**Current baseline:** `6b4e3c682e991058d1adbb4060f98ab203452193`
 **Authoritative failure:** [Guest acceptance run 50239233766](https://github.com/zharia/orun/actions/runs/50239233766)
 This checklist is the implementation gate for WS-10. It distinguishes source review,
 host acceptance, target compilation, and real Redox guest acceptance. A green host
@@ -137,8 +137,8 @@ step-by-step debugging loop.
   retrieves the daemon's own libssh2 diagnostic log and process list.
 - [ ] Use the captured libssh2 trace and blocked direction to identify why the
   nonblocking handshake is not advancing on Redox.
-- [x] Explicitly set the connected Redox `TcpStream` nonblocking before
-  passing it to libssh2; do not rely solely on libssh2's internal mode probe.
+- [x] Set `O_NONBLOCK` on the original descriptor using `fcntl(F_GETFL/F_SETFL)`;
+  avoid the generic `TcpStream::set_nonblocking` wrapper's `ioctl(FIONBIO)` path.
 - [ ] Confirm guest trace reports progress beyond server KEXINIT and that
   libssh2's blocking API readiness wait works for subsequent SFTP operations.
 - [x] Use `fcntl(F_GETFL/F_SETFL)` on the original TCP descriptor to set

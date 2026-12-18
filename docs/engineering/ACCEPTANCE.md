@@ -361,12 +361,14 @@ failure/blocked direction on the next guest acceptance run.
 ## Explicit Redox nonblocking socket setup
 
 The guest trace still stalled before the client KEXINIT despite the libssh2
-handshake loop being in API-nonblocking mode. To remove ambiguity about
-libssh2's configure-time socket-mode probe, the backend now explicitly calls
-`TcpStream::set_nonblocking(true)` on the connected Redox descriptor before
-transferring ownership to libssh2. Libssh2 then sees an already-nonblocking
-socket at startup; its API mode is switched back to blocking after KEX so
-subsequent synchronous SFTP calls use its readiness-wait path.
+handshake loop being in API-nonblocking mode. The earlier attempt to call
+`TcpStream::set_nonblocking(true)` was superseded after inspection of the
+pinned Rust standard library showed that its generic Unix implementation uses
+`ioctl(FIONBIO)`. The backend now sets `O_NONBLOCK` directly on the original
+descriptor with `libc::fcntl(F_GETFL/F_SETFL)`, using the interface explicitly
+implemented by Redox netstack. Libssh2's API mode is switched back to blocking
+after KEX while the physical socket remains nonblocking, so subsequent
+synchronous SFTP calls use libssh2's readiness-wait path.
 
 
 ## WS-10 run f811 fast-check result
@@ -389,3 +391,8 @@ The backend therefore sets the original socket descriptor nonblocking with
 for the session lifetime; `Session::set_blocking(true)` selects libssh2's
 synchronous API behaviour and internal readiness waits. The direct `libc`
 dependency is recorded in both lockfiles.
+
+
+The Redox Cookbook configure output from run 85 confirms
+`checking non-blocking sockets style... O_NONBLOCK`, and confirms both
+`poll` and `select` are available to libssh2's readiness-wait implementation.
