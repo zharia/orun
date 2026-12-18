@@ -6,8 +6,8 @@ Statuses: Proposed (under discussion), Accepted (selected direction), Superseded
 
 | ADR | Decision | Status |
 |---|---|---|
-| 0001 | Redox OS and QEMU x86-64 as initial platform | Accepted |
-| 0002 | Redox SFTP client scheme adapter | Accepted |
+| [0001](0001-redox-qemu-initial-platform.md) | Redox OS and QEMU x86-64 as initial platform | Accepted |
+| [0002](0002-redox-sftp-scheme-adapter.md) | Redox SFTP client scheme adapter | Accepted |
 | [0003](0003-state-ownership-and-lifecycle.md) | Machine-owned persistent state and explicit lifecycle authority | Proposed |
 | [0004](0004-restart-based-migration-and-fencing.md) | Restart-based migration before live migration | Proposed |
 | [0005](0005-project-license-and-governance.md) | Project licence and contribution governance | Proposed |
