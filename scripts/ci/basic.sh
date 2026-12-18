@@ -87,7 +87,11 @@ grep -q 'orun-sftp-package-repo-' .github/workflows/ws10-redox-guest-integration
 grep -q 'pkg test' tests/redox/verify-sftp-guest.py
 grep -q 'pkg install orun-sftp-daemon' tests/redox/verify-sftp-guest.py
 grep -q 'ion: pipeline execution error:' tests/redox/verify-sftp-guest.py
+grep -q '__ORUN_EXIT_STATUS__' tests/redox/verify-sftp-guest.py
+grep -q 'status_match = re.search' tests/redox/verify-sftp-guest.py
 ! grep -A8 'matched = child.expect' tests/redox/verify-sftp-guest.py | grep -q 'PROMPT'
+grep -q 'renameat_resolves_relative_names_against_open_directory_handles' crates/orun-sftp-redox/src/lib.rs
+grep -q 'RENAME request old_dir=' crates/orun-sftp-redox/src/lib.rs
 grep -q 'truncate-test.txt' tests/redox/verify-sftp-guest.py
 grep -q '^  workflow_dispatch:' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq "'tests/redox/acceptance-trigger-20261218'" .github/workflows/ws10-redox-sftp-guest.yml
