@@ -1,3 +1,13 @@
-Final consolidated WS-10 Redox guest acceptance trigger — 2026-12-18 (expected-status corrections complete).
+Final consolidated WS-10 Redox guest acceptance trigger — 2026-12-18.
 
-The adapter/host protocol batch, Redox cross-compilation, daemon configuration/secret tests, Basic Testing, Integration Testing and Engineering Acceptance are green. The verifier requires exit status 0 by default and explicitly expects status 2 for the absent pre-install daemon binary, status 1 for outside-root/dangling-link reads, and status 56 for the HTTP-over-SFTP TCP-only probe after it establishes the socket. It still requires the explicit TCP-established marker. All remaining package, authentication, host-key, scheme registration, confinement, write/read-back, rename, truncate, append, delete and directory operations must succeed in this single consolidated guest run. This is not an iterative debugging trigger; if it fails, inspect the complete evidence bundle and resolve the full remaining issue set before considering another guest acceptance.
+The previous guest run #50333754759 passed package installation, host-key rejection, TCP reachability, SSH authentication, SFTP initialisation, scheme registration, listing, confinement, dangling-link handling, host read and guest write/read-back. It failed at rename with EINVAL. Source inspection confirmed the ABI defect: relibc sends Frenameat as a two-descriptor StdFsCall, while redox-scheme 0.12.0's default translator rejects multi-ID Frenameat before the scheme handler. The adapter now overrides translate_std_fs_call, validates the two descriptor IDs and NUL-separated paths, and delegates to the confined rename handler. A regression test covers the exact dirfd-relative ABI. Flinkat is explicitly EOPNOTSUPP because remote hard links are outside the supported contract.
+
+The full host-side correction batch is green:
+- WS-10 adapter/host acceptance #50340235556 and follow-up #50340469788: adapter tests, Redox target cross-compilation and chrooted OpenSSH contract passed.
+- Basic Testing #50341057705 passed.
+- Integration Testing #50340235475 passed.
+- Engineering Acceptance #50341057801 passed.
+
+Run the complete remaining guest contract in this single acceptance: package install and configuration, deliberate host-key rejection, authenticated SFTP setup, scheme registration, listing, confinement and dangling-link checks, host read, guest write/read-back, rename, truncate, append, unlink, mkdir and rmdir. The verifier requires status 0 by default and explicitly expects status 2 for the absent pre-install daemon binary, status 1 for outside-root/dangling-link reads, and status 56 for the HTTP-over-SFTP TCP-only probe after it proves TCP establishment.
+
+This is a consolidated acceptance, not an iterative probe. If it fails, inspect the complete evidence bundle and resolve the full remaining issue set before another guest run. Workflow timeout remains 30 minutes; ordinary code pushes do not trigger it.
