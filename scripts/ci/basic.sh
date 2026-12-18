@@ -100,6 +100,9 @@ grep -q 'renameat_resolves_relative_names_against_open_directory_handles' crates
 grep -q 'const RENAME_NOREPLACE: u32 = 0x01' crates/orun-sftp-redox/src/lib.rs
 grep -q 'flags & !RENAME_NOREPLACE' crates/orun-sftp-redox/src/lib.rs
 grep -q 'frenameat_rejects_unsupported_renameat2_flags' crates/orun-sftp-redox/src/lib.rs
+grep -q 'fn translate_std_fs_call' crates/orun-sftp-redox/src/lib.rs
+grep -q 'StdFsCallKind::Frenameat' crates/orun-sftp-redox/src/lib.rs
+grep -q 'std_fs_frenameat_dispatches_two_descriptors_and_path_payload' crates/orun-sftp-redox/src/lib.rs
 grep -q 'frenameat_noreplace_preserves_an_existing_destination' crates/orun-sftp-redox/src/lib.rs
 grep -q 'frenameat_replaces_existing_destination_without_noreplace_flag' crates/orun-sftp-redox/src/lib.rs
 grep -q 'self.sftp.lstat(Path::new(&entry))' crates/orun-sftp-libssh2/src/lib.rs
