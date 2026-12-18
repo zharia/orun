@@ -228,3 +228,34 @@ eliminated the protocol-level race.
   `recipe.toml`) as package failures rather than leaving them unclassified.
 - [ ] Confirm the new classifier regression test passes in the consolidated
   host acceptance run.
+## Source-level lifecycle and filesystem review
+The following properties are established by source inspection and existing
+host-side adapter tests. They are not substitutes for the remaining guest
+lifecycle acceptance.
+- The synchronous scheme loop converts each request into a syscall response;
+  an individual failed operation does not terminate the service loop. The
+  loop exits only when the scheme socket closes or request/response I/O fails.
+- `OnClose` removes the resource record and closes an associated backend file
+  handle. Directory resources are removed without a remote file close.
+- `OnDetach` is passed to `SchemeState::on_detach`; the scheme retains no
+  separate detached-process resource table.
+- The backend field declaration order drops open file handles before SFTP and
+  SFTP before the SSH session.
+- The append path obtains EOF from the open remote handle, so a rename after
+  open does not redirect append to a stale pathname. A host adapter regression
+  test covers this case.
+- Directory enumeration uses an immutable per-open snapshot and entry-index
+  cookies. The adapter returns the next entry index as the opaque cookie.
+- Unsupported descriptor and symlink flags are rejected rather than silently
+  weakened; cross-profile rename and profile-root removal are rejected.
+- The scheme server is synchronous and serialises requests. It does not
+  multiplex concurrent network requests across profiles. This is an explicit
+  current architectural limitation, not a proven concurrency guarantee.
+- Remote path confinement canonicalises existing paths and canonicalises the
+  parent for new or dangling entries. SFTP v3 does not provide a general
+  atomic openat/renameat operation; a hostile remote peer concurrently
+  replacing symlinks can create a check/use race. This limitation remains
+  documented and must not be represented as race-free confinement.
+Still outstanding: observe actual guest detach/close and process-exit behaviour;
+exercise multiple simultaneous remote clients; and complete the real guest
+filesystem contract after the SSH transport is repaired.

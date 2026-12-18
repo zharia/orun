@@ -232,3 +232,13 @@ preserves the fallback definition, and replaces the continuation line with
 `0`. The subsequent guest acceptance run is
 `50259249857` against `34d6ed5d`; it is still in progress at the time of
 this update. No target-build or guest-protocol success is claimed yet.
+## Source audit boundaries
+The daemon request loop, close/detach callbacks, backend drop ordering,
+directory snapshot cookies, append-after-rename behaviour, unsupported-flag
+rejection, and profile-root guards have been reviewed in source and covered
+by host-side adapter tests where applicable. The scheme server is synchronous
+and serialises requests; concurrent network multiplexing is not implemented.
+Remote-root confinement uses canonicalisation but cannot eliminate races
+against a hostile server changing symlinks between check and use. These
+source-level findings do not satisfy the outstanding real-guest lifecycle,
+concurrency, or filesystem acceptance items.
