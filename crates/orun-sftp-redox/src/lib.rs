@@ -1422,11 +1422,19 @@ mod tests {
                 .openat(0, "archive/sub", O_RDONLY | O_DIRECTORY, 0, &ctx)
                 .unwrap(),
         );
-        let profile = ProfileName::parse("archive").unwrap();
-        let backend = scheme.backends.get_mut(&profile).unwrap();
-        backend
-            .files
-            .insert("/srv/root/sub/renamed.txt".to_owned(), b"old".to_vec());
+        let existing = opened_id(
+            scheme
+                .openat(
+                    directory,
+                    "renamed.txt",
+                    O_WRONLY | O_CREAT | O_TRUNC | 0o644,
+                    0,
+                    &ctx,
+                )
+                .unwrap(),
+        );
+        assert_eq!(scheme.write(existing, b"old", 0, 0, &ctx).unwrap(), 3);
+        scheme.on_close(existing);
 
         assert_eq!(
             scheme
@@ -1434,12 +1442,22 @@ mod tests {
                 .unwrap(),
             0
         );
-        let backend = scheme.backends.get_mut(&profile).unwrap();
-        assert_eq!(
-            backend.files.get("/srv/root/sub/renamed.txt").unwrap(),
-            b"hello"
+        let renamed = opened_id(
+            scheme
+                .openat(directory, "renamed.txt", O_RDONLY, 0, &ctx)
+                .unwrap(),
         );
-        assert!(!backend.files.contains_key("/srv/root/sub/file.txt"));
+        let mut bytes = [0u8; 8];
+        assert_eq!(scheme.read(renamed, &mut bytes, 0, 0, &ctx).unwrap(), 5);
+        assert_eq!(&bytes[..5], b"hello");
+        scheme.on_close(renamed);
+        assert_eq!(
+            scheme
+                .openat(directory, "file.txt", O_RDONLY, 0, &ctx)
+                .unwrap_err()
+                .errno,
+            ENOENT
+        );
     }
 
     #[test]
@@ -1464,13 +1482,19 @@ mod tests {
                 .openat(0, "archive/sub", O_RDONLY | O_DIRECTORY, 0, &ctx)
                 .unwrap(),
         );
-        let profile = ProfileName::parse("archive").unwrap();
-        scheme
-            .backends
-            .get_mut(&profile)
-            .unwrap()
-            .files
-            .insert("/srv/root/sub/renamed.txt".to_owned(), b"old".to_vec());
+        let existing = opened_id(
+            scheme
+                .openat(
+                    directory,
+                    "renamed.txt",
+                    O_WRONLY | O_CREAT | O_TRUNC | 0o644,
+                    0,
+                    &ctx,
+                )
+                .unwrap(),
+        );
+        assert_eq!(scheme.write(existing, b"old", 0, 0, &ctx).unwrap(), 3);
+        scheme.on_close(existing);
 
         assert_eq!(
             scheme
@@ -1486,15 +1510,30 @@ mod tests {
                 .errno,
             EEXIST
         );
-        let backend = scheme.backends.get_mut(&profile).unwrap();
-        assert_eq!(
-            backend.files.get("/srv/root/sub/file.txt").unwrap(),
-            b"hello"
+        let source = opened_id(
+            scheme
+                .openat(directory, "file.txt", O_RDONLY, 0, &ctx)
+                .unwrap(),
         );
-        assert_eq!(
-            backend.files.get("/srv/root/sub/renamed.txt").unwrap(),
-            b"old"
+        let mut source_bytes = [0u8; 8];
+        assert_eq!(scheme.read(source, &mut source_bytes, 0, 0, &ctx).unwrap(), 5);
+        assert_eq!(&source_bytes[..5], b"hello");
+        scheme.on_close(source);
+
+        let destination = opened_id(
+            scheme
+                .openat(directory, "renamed.txt", O_RDONLY, 0, &ctx)
+                .unwrap(),
         );
+        let mut destination_bytes = [0u8; 8];
+        assert_eq!(
+            scheme
+                .read(destination, &mut destination_bytes, 0, 0, &ctx)
+                .unwrap(),
+            3
+        );
+        assert_eq!(&destination_bytes[..3], b"old");
+        scheme.on_close(destination);
     }
 
     #[test]
