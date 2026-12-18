@@ -15,7 +15,7 @@ case "${1:---ci}" in
     source config/redox.env
     [[ "$REDOX_REVISION" =~ ^[0-9a-f]{40}$ ]]
     grep -q 'Check out Ọ̀run verification harness' .github/workflows/redox-boot-verification.yml
-    grep -q 'The current verification harness uses a different Redox build configuration' .github/workflows/redox-boot-verification.yml
+    grep -q 'No successful, unexpired Redox image matches the current source configuration and pinned kernel revision' .github/workflows/redox-boot-verification.yml
 grep -q 'Resolve and validate a kernel-compatible image build' .github/workflows/redox-boot-verification.yml
 grep -q 'Skipping incompatible build' .github/workflows/redox-boot-verification.yml
 grep -q 'No successful, unexpired Redox image matches the current source configuration and pinned kernel revision' .github/workflows/redox-boot-verification.yml
