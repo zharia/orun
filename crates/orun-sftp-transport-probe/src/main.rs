@@ -251,7 +251,17 @@ async fn connect_and_authenticate() -> Result<(), Box<dyn std::error::Error>> {
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let entropy = orun_sftp_transport_probe::secure_random_bytes()?;
     println!("RUSSH_PROBE entropy=ready bytes={}", entropy.len());
-    let runtime = Builder::new_current_thread().enable_all().build()?;
+    let runtime_mode = env::var("ORUN_RUSSH_PROBE_RUNTIME")
+        .unwrap_or_else(|_| "current_thread".to_owned());
+    let runtime = match runtime_mode.as_str() {
+        "current_thread" => Builder::new_current_thread().enable_all().build()?,
+        "multi_thread" => Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()?,
+        other => return Err(format!("unsupported probe runtime: {other}").into()),
+    };
+    println!("RUSSH_PROBE runtime={runtime_mode}");
     runtime.block_on(async {
         verify_tokio_timer().await?;
         verify_executor_wake().await?;
