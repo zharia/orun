@@ -327,7 +327,7 @@ impl Libssh2Backend {
             .map_err(map_ssh_error)?;
         let result = (|| {
             channel
-                .request_subsystem("sftp")
+                .subsystem("sftp")
                 .map_err(map_ssh_error)?;
 
             let mut init = vec![1u8]; // SSH_FXP_INIT
@@ -546,7 +546,7 @@ impl RemoteFileSystem for Libssh2Backend {
         ) {
             // File::drop performs one final native close. Keep that fallback
             // bounded if the explicit nonblocking close exhausted its deadline.
-            self._session.set_timeout(100);
+            self.session.set_timeout(100);
         }
         result.map_err(map_ssh_error)
     }
@@ -661,7 +661,7 @@ impl RemoteFileSystem for Libssh2Backend {
                                 &result,
                                 Err(error) if error.code() == ErrorCode::Session(LIBSSH2_ERROR_TIMEOUT)
                             ) {
-                                self._session.set_timeout(100);
+                                self.session.set_timeout(100);
                             }
                             return Err(BackendError::InvalidInput);
                         }
@@ -678,7 +678,7 @@ impl RemoteFileSystem for Libssh2Backend {
                         &result,
                         Err(error) if error.code() == ErrorCode::Session(LIBSSH2_ERROR_TIMEOUT)
                     ) {
-                        self._session.set_timeout(100);
+                        self.session.set_timeout(100);
                     }
                     return Err(map_ssh_error(error));
                 }
@@ -692,7 +692,7 @@ impl RemoteFileSystem for Libssh2Backend {
             Err(error) if error.code() == ErrorCode::Session(LIBSSH2_ERROR_FILE) => {}
             Err(error) => {
                 if error.code() == ErrorCode::Session(LIBSSH2_ERROR_TIMEOUT) {
-                    self._session.set_timeout(100);
+                    self.session.set_timeout(100);
                 }
                 return Err(map_ssh_error(error));
             }
@@ -793,14 +793,14 @@ impl Drop for Libssh2Backend {
             }
         }
         if cleanup_timeout != self.request_timeout {
-            self._session.set_timeout(100);
+            self.session.set_timeout(100);
         }
         self.handles.clear();
         if matches!(
             retry_ssh(cleanup_timeout, || self.sftp.shutdown()),
             Err(error) if error.code() == ErrorCode::Session(LIBSSH2_ERROR_TIMEOUT)
         ) {
-            self._session.set_timeout(100);
+            self.session.set_timeout(100);
         }
     }
 }
