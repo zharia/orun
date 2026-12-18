@@ -64,3 +64,11 @@ The golden path is complete only when all of the following are demonstrated from
 - A second person can follow the instructions on a clean supported environment without relying on undocumented local state.
 
 A graphical desktop is not required for this first gate. A headless or terminal-first guest is sufficient, provided userspace and ordinary command execution are demonstrated.
+
+
+
+## Automated boot verification update — 2026-12-18
+
+The first independent boot-verification run [#50341783847](https://github.com/zharia/orun/actions/runs/50341783847) reached the Redox UEFI bootloader but timed out at its interactive display-mode selector. The guest kernel and login prompt were not reached. The verifier has been corrected to detect the bootloader menu, select its default resolution, and report the actual failing stage. This is a harness correction, not evidence of a successful boot.
+
+The WS-10 guest run also revealed that the previously published image was built with an older kernel ABI. The current image build [#50344650215](https://github.com/zharia/orun/actions/runs/50344650215) is rebuilding from the pinned kernel source and records the exact kernel revision in build evidence. The boot workflow is configured to run after a successful Redox image build; the independent boot/persistence gate remains open until it reaches userspace, executes commands and demonstrates restart persistence.
