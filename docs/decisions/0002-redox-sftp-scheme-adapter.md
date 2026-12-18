@@ -1,6 +1,6 @@
 # ADR-0002: Native Redox scheme adapter for SFTP
 
-- Status: Accepted for the client-only implementation; live guest SSH/SFTP interoperability pending
+- Status: Accepted; transport migration from Russh to libssh2 in progress; live guest SSH/SFTP interoperability pending
 - Date: 2026-12-16
 - Workstream: WS-10
 
@@ -19,7 +19,7 @@ The base image build evidence records the resolved kernel dependency as `redox_s
 1. Implement SFTP as a userspace scheme named `sftp`, accessible at `/scheme/sftp/<profile>/<remote-path>`.
 2. Use the upstream `redox-scheme` provider interface (`SchemeSync` initially) rather than implementing raw kernel scheme-v2 packet handling directly.
 3. Keep one scheme daemon and dispatch the first path component to a configured remote profile. Each profile owns its SSH connection/session pool and remote-root policy.
-4. Use the pure-Rust Russh client (`russh 0.66.1`) with `russh-sftp 4.0.0`, Tokio's multi-thread runtime configured with two workers, and the ring crypto backend. The current main-branch implementation yields after initial KEX completion and after queuing the acknowledged SFTP subsystem request so the Russh session driver can dispatch queued messages. These scheduling hand-offs are implementation details, not proof of successful Redox guest interoperability.
+4. Use libssh2 through the Rust `ssh2` bindings as the SSH2/SFTP client. Prefer the existing Redox Cookbook `libssh2` package (currently pinned there to 1.10.0 and built against `openssl1`) over compiling a second vendored copy. Use the blocking API behind the existing synchronous `RemoteFileSystem` boundary; do not introduce Tokio or an async SSH runtime into the transport. The Rust binding must be configured to link the target's packaged libssh2 rather than silently building its own vendored copy.
 5. Verify the server using an explicitly pinned OpenSSH public-key line. Unknown keys and certificates are rejected; no trust-on-first-use fallback is permitted.
 6. Use password authentication from a runtime secret file owned by the daemon user and mode 0600 or stricter. Do not place passwords in TOML, process arguments or environment variables.
 7. Keep the SFTP backend behind the transport-independent `RemoteFileSystem` contract.
