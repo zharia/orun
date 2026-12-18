@@ -1330,18 +1330,24 @@ mod tests {
     fn frenameat_noreplace_preserves_an_existing_destination() {
         let mut scheme = scheme();
         let ctx = context();
-        let profile = ProfileName::parse("archive").unwrap();
-        scheme
-            .backends
-            .get_mut(&profile)
-            .unwrap()
-            .files
-            .insert("/srv/root/sub/existing.txt".to_owned(), b"keep".to_vec());
         let directory = opened_id(
             scheme
                 .openat(0, "archive/sub", O_RDONLY | O_DIRECTORY, 0, &ctx)
                 .unwrap(),
         );
+        let existing = opened_id(
+            scheme
+                .openat(
+                    directory,
+                    "existing.txt",
+                    O_WRONLY | O_CREAT | O_EXCL | 0o600,
+                    0,
+                    &ctx,
+                )
+                .unwrap(),
+        );
+        assert_eq!(scheme.write(existing, b"keep", 0, 0, &ctx).unwrap(), 4);
+        scheme.on_close(existing);
 
         assert_eq!(
             scheme
@@ -1358,15 +1364,33 @@ mod tests {
             EEXIST
         );
 
-        let backend = scheme.backends.get_mut(&profile).unwrap();
-        assert_eq!(
-            backend.files.get("/srv/root/sub/file.txt").unwrap(),
-            b"hello"
+        let source = opened_id(
+            scheme
+                .openat(directory, "file.txt", O_RDONLY, 0, &ctx)
+                .unwrap(),
         );
+        let mut source_bytes = [0u8; 8];
         assert_eq!(
-            backend.files.get("/srv/root/sub/existing.txt").unwrap(),
-            b"keep"
+            scheme.read(source, &mut source_bytes, 0, 0, &ctx).unwrap(),
+            5
         );
+        assert_eq!(&source_bytes[..5], b"hello");
+        scheme.on_close(source);
+
+        let destination = opened_id(
+            scheme
+                .openat(directory, "existing.txt", O_RDONLY, 0, &ctx)
+                .unwrap(),
+        );
+        let mut destination_bytes = [0u8; 8];
+        assert_eq!(
+            scheme
+                .read(destination, &mut destination_bytes, 0, 0, &ctx)
+                .unwrap(),
+            4
+        );
+        assert_eq!(&destination_bytes[..4], b"keep");
+        scheme.on_close(destination);
     }
 
     #[test]
