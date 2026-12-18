@@ -1,6 +1,6 @@
 # WS-10 Redox SFTP implementation and acceptance audit
 
-**Status:** Redox creation-mode and verifier corrections are implemented; renameat2 semantics are corrected in source and awaiting consolidated host CI. Final live guest acceptance remains pending.  
+**Status:** libssh2 transport, Redox scheme adapter and host acceptance are implemented; the kernel ABI pin and guest image provenance gates are corrected. Final live guest filesystem acceptance remains pending a rebuilt compatible image.  
 **Scope:** Outbound SFTP client scheme only. No inbound SFTP server or local filesystem export.
 
 This document is the current authoritative audit. Earlier investigative checklists and hypotheses have been consolidated here; they must not be treated as still-open work when later evidence has resolved them.
@@ -172,3 +172,16 @@ The consolidated verifier now persists per-operation JSON and continues after an
 The first follow-up guest run [#50345869815](https://github.com/zharia/orun/actions/runs/50345869815) did not test the new kernel: the resolver chose the older successful image because its Redox source config matched. The image checksum was valid, but its legacy build evidence lacked \`kernel_source_revision\`, and the new ABI check correctly rejected it. The resolver now validates kernel provenance from each candidate's build-evidence artifact before selecting/downloading the large disk image. The build script records \`kernel_source_revision\` in \`run.env\`, and the build workflow's cache marker now uses the complete fingerprint shared with the restore/save key.
 
 Image build [#50344650215](https://github.com/zharia/orun/actions/runs/50344650215) reached its original 30-minute limit without producing an image; base container export succeeded, but cache save failed on mutable sccache files. Follow-up [#50349038770](https://github.com/zharia/orun/actions/runs/50349038770) is rebuilding cold under the 210-minute timeout. Future cache snapshots now exclude sccache. WS-10 remains open; the next live run must use the new provenance-verified image and complete the whole guest matrix in one execution.
+
+
+## 4. Current consolidated status — 2026-12-18
+
+The prior sections retain the historical failure evidence and root-cause analysis. The current state is:
+
+- Kernel source is pinned to \`24b4775f12f23b2fe3b86c31085fa1cc8edec52a\`, which defines \`Frenameat = 15\` and \`Flinkat = 16\`. The ineffective adapter-side syscall translation has been removed.
+- The guest verifier captures a per-operation result set and continues through local/remote rename, truncate, append ordering, unlink, mkdir and rmdir. Any failed assertion still fails the aggregate acceptance result.
+- The image resolver for WS-10 checks the exact kernel revision from build evidence before downloading/selecting a base image.
+- The separate M1 boot verifier had a second provenance-selection defect: run [#50352677228](https://github.com/zharia/orun/actions/runs/50352677228) selected a historical successful image with matching Redox configuration but the wrong kernel revision, then correctly failed its post-download kernel check before QEMU. The resolver in \`.github/workflows/redox-boot-verification.yml\` now filters successful candidates by source config, kernel revision, build exit status and unexpired image/evidence artifacts before download. Basic and Integration Testing now guard this selection contract.
+- Corrected image build [#50349038770](https://github.com/zharia/orun/actions/runs/50349038770) remains in progress under the 210-minute timeout. The previous run [#50344650215](https://github.com/zharia/orun/actions/runs/50344650215) reached its 30-minute limit without an image; its cache-save stage failed because mutable sccache files changed during archive creation. The follow-up is rebuilding cold; do not describe its cache restore as a cache hit.
+
+**Acceptance remains open.** Once the compatible image build succeeds, the automatic workflows must independently demonstrate (1) ordinary Redox userspace, console commands, filesystem write/read and persistence across QEMU restart, and (2) the full SFTP guest contract. The image build itself, successful host tests, and pre-QEMU provenance rejection do not satisfy either gate.
