@@ -124,7 +124,7 @@ jobs:
         if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
         shell: bash
         env:
-          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env') }}
+          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh', 'scripts/redox/common.sh', 'scripts/redox/prepare.sh', 'scripts/redox/ensure-container-toolchain.sh') }}
         run: printf '%s\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
 
       - name: Export Redox base container image for future runs
