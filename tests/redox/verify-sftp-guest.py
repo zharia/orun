@@ -299,6 +299,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 child,
                 "curl -sv --connect-timeout 5 --max-time 5 http://10.0.2.2:2222/",
                 timeout=15,
+                expected_status=56,
             )
             if not any(marker in tcp_probe for marker in ("Connected to 10.0.2.2", "Established connection to 10.0.2.2")):
                 raise RuntimeError(
