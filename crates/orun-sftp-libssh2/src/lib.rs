@@ -882,6 +882,30 @@ fn map_ssh_error(error: SshError) -> BackendError {
         ErrorCode::Session(_) => BackendError::Disconnected,
     }
 }
+fn append_sftp_string(packet: &mut Vec<u8>, value: &[u8]) -> Result<(), BackendError> {
+    let length = u32::try_from(value.len()).map_err(|_| BackendError::InvalidInput)?;
+    packet.extend_from_slice(&length.to_be_bytes());
+    packet.extend_from_slice(value);
+    Ok(())
+}
+fn write_sftp_packet(channel: &mut Channel, payload: &[u8]) -> Result<(), BackendError> {
+    let length = u32::try_from(payload.len()).map_err(|_| BackendError::InvalidInput)?;
+    channel
+        .write_all(&length.to_be_bytes())
+        .and_then(|_| channel.write_all(payload))
+        .map_err(map_io_error)
+}
+fn read_sftp_packet(channel: &mut Channel) -> Result<Vec<u8>, BackendError> {
+    let mut length = [0u8; 4];
+    channel.read_exact(&mut length).map_err(map_io_error)?;
+    let length = u32::from_be_bytes(length) as usize;
+    if !(5..=64 * 1024).contains(&length) {
+        return Err(BackendError::InvalidInput);
+    }
+    let mut payload = vec![0u8; length];
+    channel.read_exact(&mut payload).map_err(map_io_error)?;
+    Ok(payload)
+}
 fn map_io_error(error: std::io::Error) -> BackendError {
     match error.kind() {
         std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock => BackendError::TimedOut,
