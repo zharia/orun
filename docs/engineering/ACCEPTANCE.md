@@ -289,14 +289,11 @@ audit checklist; that was removed in commit
 
 A final source-level review of ssh2 0.9.7 / libssh2 1.10.0 established that
 `Session::set_blocking()` changes libssh2's API mode only; it does not change
-the underlying descriptor's `O_NONBLOCK` state. The backend now retains the original raw descriptor before handing the
-stream to libssh2. After nonblocking KEX completes, it clears `O_NONBLOCK`
-on that exact descriptor with `fcntl(F_GETFL/F_SETFL)`, then switches
-libssh2's API mode back to blocking. A duplicated descriptor was considered
-first, but Redox netstack stores `O_NONBLOCK` per descriptor; the duplicate
-would not change the original socket's mode. The guest acceptance result must
-verify both KEX and subsequent filesystem operations; handshake success alone
-is insufficient.
+the underlying descriptor's `O_NONBLOCK` state. The backend retains the socket in nonblocking mode after KEX and switches only
+libssh2's API mode back to blocking. Libssh2 then waits internally for socket
+readiness on EAGAIN, using the configured operation timeout. The guest
+acceptance result must verify both KEX and subsequent filesystem operations;
+handshake success alone is insufficient.
 
 
 ## Redox descriptor mode semantics
@@ -311,10 +308,8 @@ F_SETFL)` after KEX, and then restores libssh2's API blocking mode. The
 temporary duplicated-descriptor approach has been removed.
 
 
-The direct `libc` dependency used for raw-descriptor `fcntl` restoration is
-recorded in both the libssh2 crate lockfile and the daemon's lockfile. The
-host/guest workflows use locked builds, so both lockfiles must describe the
-path dependency graph consistently.
+The final design does not require a direct `libc` dependency; the existing
+lockfiles retain only the transitive libc dependency brought in by ssh2.
 
 
 ## WS-10 current CI snapshot — commit `009e33577cf6cbdb254caa0925f7e32229897763`
@@ -331,3 +326,14 @@ the current original-descriptor mode-restoration implementation is the
 acceptance run associated with commit `009e335`. WS-10 remains open until
 that guest demonstrates host-key rejection, successful authentication,
 scheme registration, and the filesystem contract.
+
+
+## Final libssh2 socket-mode contract
+
+The backend now follows libssh2's intended synchronous-I/O model: the socket
+remains physically nonblocking after transport startup, while
+`Session::set_blocking(true)` selects libssh2's blocking API behaviour.
+Libssh2 handles EAGAIN internally by waiting for socket readiness and applying
+the configured timeout. The explicit raw-descriptor `fcntl` restoration and
+its direct `libc` dependency have been removed. This avoids defeating
+libssh2's readiness wait and preserves bounded synchronous SFTP operations.

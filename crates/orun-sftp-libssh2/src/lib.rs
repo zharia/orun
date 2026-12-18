@@ -7,7 +7,6 @@ use std::{
     collections::HashMap,
     io::{Read, Seek, SeekFrom, Write},
     net::{TcpStream, ToSocketAddrs},
-    os::fd::RawFd,
     path::Path,
     thread,
     time::{Duration, Instant},
@@ -25,22 +24,6 @@ use ssh2::{
 
 const MAX_READ_PACKET: usize = 32 * 1024;
 const MAX_WRITE_PACKET: usize = 32 * 1024;
-
-fn set_socket_nonblocking(fd: RawFd, nonblocking: bool) -> std::io::Result<()> {
-    let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
-    if flags < 0 {
-        return Err(std::io::Error::last_os_error());
-    }
-    let updated = if nonblocking {
-        flags | libc::O_NONBLOCK
-    } else {
-        flags & !libc::O_NONBLOCK
-    };
-    if unsafe { libc::fcntl(fd, libc::F_SETFL, updated) } < 0 {
-        return Err(std::io::Error::last_os_error());
-    }
-    Ok(())
-}
 
 /// Drive the SSH handshake through the Redox nonblocking TCP readiness path.
 fn handshake_nonblocking(
@@ -154,11 +137,6 @@ impl Libssh2Backend {
             }
         })?;
         let _ = tcp.set_nodelay(true);
-        // Retain the original descriptor number. Redox netstack stores
-        // O_NONBLOCK per descriptor, so a dup()'d TcpStream would not change
-        // the mode of the socket owned by libssh2.
-        let tcp_fd = std::os::fd::AsRawFd::as_raw_fd(&tcp);
-
         let mut session = Session::new().map_err(map_ssh_error)?;
         if std::env::var_os("ORUN_SFTP_DEBUG").is_some() {
             session.trace(
@@ -173,15 +151,8 @@ impl Libssh2Backend {
         session.set_timeout(duration_millis(timeout));
         session.set_tcp_stream(tcp);
         handshake_nonblocking(&mut session, timeout, &mut diagnostic)?;
-        // libssh2's set_blocking toggles only its API behaviour. Restore the
-        // actual shared socket descriptor to blocking mode as well, then
-        // restore the synchronous libssh2 API contract for SFTP operations.
-        set_socket_nonblocking(tcp_fd, false).map_err(|error| {
-            diagnostic(&format!(
-                "could not restore blocking TCP socket mode: {error}"
-            ));
-            map_io_error(error)
-        })?;
+        // Keep libssh2's socket nonblocking. Its blocking API mode waits for
+        // readiness internally and enforces the configured operation timeout.
         session.set_blocking(true);
 
         // Compare the complete SSH wire-format public-key blob. A fingerprint

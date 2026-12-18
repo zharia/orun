@@ -1,7 +1,7 @@
 # WS-10 Redox SFTP implementation audit
 **Status:** OPEN — guest transport failure unresolved
 **Last reviewed:** 2026-12-18
-**Current baseline:** `009e33577cf6cbdb254caa0925f7e32229897763`
+**Current baseline:** pending final socket-mode contract commit
 **Authoritative failure:** [Guest acceptance run 50239233766](https://github.com/zharia/orun/actions/runs/50239233766)
 This checklist is the implementation gate for WS-10. It distinguishes source review,
 host acceptance, target compilation, and real Redox guest acceptance. A green host
@@ -123,8 +123,8 @@ step-by-step debugging loop.
 - [x] Restore libssh2 API blocking mode only after the descriptor is blocking.
 - [ ] Verify real Redox guest SFTP read/write/stat and directory operations
   after the mode transition.
-- [x] Verify Redox netstack stores `O_NONBLOCK` per descriptor in
-  `fcntl(F_SETFL)`; do not use a duplicated descriptor for mode restoration.
-- [x] Restore the exact raw descriptor passed to libssh2 using `fcntl`.
-- [x] Record the direct `libc` dependency in both the libssh2 and daemon lockfiles.
+- [x] Verify Redox netstack returns EAGAIN for nonblocking reads and exposes
+  readiness notifications to libssh2's internal wait path.
+- [x] Keep the socket physically nonblocking after libssh2 transport startup;
+  use libssh2 blocking API mode to wait for readiness and enforce timeouts.
 - [ ] Verify the restored socket mode with the complete guest filesystem suite.

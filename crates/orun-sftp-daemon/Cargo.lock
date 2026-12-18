@@ -143,7 +143,6 @@ name = "orun-sftp-libssh2"
 version = "0.1.0"
 dependencies = [
  "base64",
- "libc",
  "orun-sftp-core",
  "ssh2",
 ]
