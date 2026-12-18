@@ -18,7 +18,7 @@ use orun_sftp_core::{
 };
 use ssh2::{
     Error as SshError, ErrorCode, File as SftpFile, FileStat, FileType, OpenFlags, OpenType,
-    RenameFlags, Session, Sftp,
+    RenameFlags, Session, Sftp, TraceFlags,
 };
 
 const MAX_READ_PACKET: usize = 32 * 1024;
@@ -97,13 +97,24 @@ impl Libssh2Backend {
         let _ = tcp.set_nodelay(true);
 
         let mut session = Session::new().map_err(map_ssh_error)?;
+        if std::env::var_os("ORUN_SFTP_DEBUG").is_some() {
+            session.trace(
+                TraceFlags::CONN
+                    | TraceFlags::ERROR
+                    | TraceFlags::KEX
+                    | TraceFlags::SOCKET
+                    | TraceFlags::TRANS,
+            );
+            diagnostic("libssh2 detailed connection, socket, transport and KEX trace enabled");
+        }
         session.set_timeout(duration_millis(timeout));
         session.set_tcp_stream(tcp);
         session.handshake().map_err(|error| {
             diagnostic(&format!(
-                "libssh2 SSH handshake failed: code={:?}, message={}",
+                "libssh2 SSH handshake failed: code={:?}, message={}, blocked_directions={:?}",
                 error.code(),
-                error.message()
+                error.message(),
+                session.block_directions()
             ));
             map_ssh_error(error)
         })?;
