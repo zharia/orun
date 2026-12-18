@@ -583,7 +583,13 @@ pub trait RemoteFileSystem {
 
     fn remove_directory(&mut self, path: &str) -> Result<(), BackendError>;
 
-    fn rename(&mut self, from: &str, to: &str) -> Result<(), BackendError>;
+    /// Rename a remote entry, optionally replacing an existing destination.
+    fn rename(
+        &mut self,
+        from: &str,
+        to: &str,
+        replace_existing: bool,
+    ) -> Result<(), BackendError>;
 
     fn set_len(&mut self, handle: BackendHandle, len: u64) -> Result<(), BackendError>;
 
