@@ -13,7 +13,7 @@ It is excluded from the root stable Cargo workspace because the pinned `redox-sc
 
 `SftpScheme` receives one `RemoteFileSystem` backend per profile. The future SSH/SFTP transport constructs those backends after loading credentials and strict host-key policy, then calls `serve(scheme)`. `serve` creates a Redox scheme socket, registers the name `sftp` in the current namespace, and services requests until the socket closes.
 
-The production daemon in `crates/orun-sftp-daemon` loads protected runtime credentials and pinned host keys, constructs one Russh backend per profile, registers the resulting scheme, and serves requests. The snippet above remains a minimal API illustration rather than the daemon entry point.
+The production daemon in `crates/orun-sftp-daemon` loads protected runtime credentials and pinned host keys, constructs one libssh2 backend per profile, registers the resulting scheme, and serves requests. The snippet above remains a minimal API illustration rather than the daemon entry point.
 
 ## Deliberate limitations
 
