@@ -88,6 +88,11 @@ class AcceptanceFrameworkTests(unittest.TestCase):
         selected = select_checks(checks, "fast", ["crates/orun-sftp-core/src/lib.rs"])
         self.assertEqual([item["id"] for item in selected], ["core", "framework"])
 
+    def test_failure_classifier_identifies_recipe_toml_parse_errors(self) -> None:
+        category, excerpt = classify("Package error: Failed parsing package: TOML parse error at line 17")
+        self.assertEqual(category, "package")
+        self.assertIn("TOML parse error", excerpt)
+
     def test_failure_classifier_identifies_authentication(self) -> None:
         category, excerpt = classify("debug: password authentication rejected by server")
         self.assertEqual(category, "ssh-authentication")

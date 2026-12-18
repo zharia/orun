@@ -223,3 +223,8 @@ eliminated the protocol-level race.
   send flags unchanged.
 - [ ] Verify guest SSH key exchange, host-key pin enforcement, authentication,
   scheme mounting, and the complete filesystem contract.
+- [x] Extend the acceptance failure classifier to recognise Cookbook TOML
+  parse failures (`TOML parse error`, `Failed parsing package`, and
+  `recipe.toml`) as package failures rather than leaving them unclassified.
+- [ ] Confirm the new classifier regression test passes in the consolidated
+  host acceptance run.
