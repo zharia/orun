@@ -334,3 +334,9 @@ were read from `self` after a mutable handle borrow. The fix copies the
 differences, now corrected. Retry deadline errors are classified explicitly
 as `TimedOut`, and the blocking fallback in ssh2-rs Drop is shortened only
 when an explicit close actually exhausts its retry deadline.
+The host OpenSSH contract in run `50271263990` then caught a directory
+iteration bug: ssh2-rs `File::readdir()` returns a filename, not a path.
+Calling `Path::file_name()` rejects the special entries `.` and `..`, so
+the adapter returned `InvalidInput`. The adapter now consumes the returned
+filename directly, and the host contract explicitly asserts both special
+entries as well as the newly-renamed file.

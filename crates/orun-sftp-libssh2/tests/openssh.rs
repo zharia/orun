@@ -1,8 +1,6 @@
 use std::{env, time::Duration};
-
 use orun_sftp_core::{AccessMode, BackendError, OpenOptions, RemoteFileSystem, RemoteObjectKind};
 use orun_sftp_libssh2::{ConnectionConfig, Libssh2Backend};
-
 fn test_config() -> ConnectionConfig {
     ConnectionConfig {
         host: env::var("ORUN_SFTP_TEST_HOST").expect("SFTP test host"),
@@ -18,7 +16,6 @@ fn test_config() -> ConnectionConfig {
         request_timeout: Duration::from_secs(5),
     }
 }
-
 #[test]
 #[ignore = "requires the dedicated live OpenSSH acceptance harness"]
 fn openssh_sftp_file_and_directory_round_trip() {
@@ -26,7 +23,6 @@ fn openssh_sftp_file_and_directory_round_trip() {
     let mut backend = Libssh2Backend::connect(config).expect("connect to pinned OpenSSH server");
     let path = "/home/runner/ws10-round-trip.txt";
     let renamed = "/home/runner/ws10-renamed.txt";
-
     let handle = backend
         .open(
             path,
@@ -39,14 +35,12 @@ fn openssh_sftp_file_and_directory_round_trip() {
             },
         )
         .expect("create remote file exclusively");
-
     assert_eq!(backend.write(handle, 0, b"alpha"), Ok(5));
     let mut contents = [0u8; 8];
     assert_eq!(backend.read(handle, 0, &mut contents), Ok(5));
     assert_eq!(&contents[..5], b"alpha");
     assert_eq!(backend.read(handle, 5, &mut contents), Ok(0));
     assert_eq!(backend.metadata_handle(handle).unwrap().size, 5);
-
     backend
         .set_len(handle, 3)
         .expect("truncate through FSETSTAT");
@@ -56,17 +50,17 @@ fn openssh_sftp_file_and_directory_round_trip() {
         Err(error) => panic!("unexpected fsync result: {error:?}"),
     }
     backend.close(handle).expect("close remote handle");
-
     backend.rename(path, renamed).expect("rename remote file");
     assert_eq!(backend.metadata(renamed).unwrap().size, 3);
     let root_entries = backend.read_directory("/home/runner").unwrap();
+    assert!(root_entries.iter().any(|entry| entry.name == "."));
+    assert!(root_entries.iter().any(|entry| entry.name == ".."));
     assert!(
         root_entries
             .iter()
             .any(|entry| entry.name == "ws10-renamed.txt")
     );
     backend.remove_file(renamed).expect("remove renamed file");
-
     let append_path = "/home/runner/ws10-append.txt";
     let first = backend
         .open(
@@ -82,7 +76,6 @@ fn openssh_sftp_file_and_directory_round_trip() {
         .expect("create append-mode file");
     assert_eq!(backend.write(first, 0, b"alpha"), Ok(5));
     backend.close(first).expect("close first append handle");
-
     let second = backend
         .open(
             append_path,
@@ -95,7 +88,6 @@ fn openssh_sftp_file_and_directory_round_trip() {
         .expect("reopen file in append mode");
     assert_eq!(backend.write(second, 0, b"beta"), Ok(4));
     backend.close(second).expect("close second append handle");
-
     let reader = backend
         .open(append_path, AccessMode::ReadOnly, OpenOptions::default())
         .expect("reopen appended file for reading");
@@ -108,7 +100,6 @@ fn openssh_sftp_file_and_directory_round_trip() {
     backend
         .remove_file(append_path)
         .expect("remove append test file");
-
     let directory = "/home/runner/ws10-directory";
     backend
         .create_directory(directory)
@@ -118,7 +109,6 @@ fn openssh_sftp_file_and_directory_round_trip() {
     backend
         .remove_directory(directory)
         .expect("remove remote directory");
-
     assert!(
         matches!(
             backend.metadata("/outside"),
@@ -150,7 +140,6 @@ fn openssh_sftp_file_and_directory_round_trip() {
         .remove_file("/home/runner/dangling-link")
         .expect("remove dangling symlink without following it");
 }
-
 #[test]
 #[ignore = "requires the dedicated live OpenSSH acceptance harness"]
 fn rejects_unpinned_server_host_key() {
@@ -162,7 +151,6 @@ fn rejects_unpinned_server_host_key() {
         Err(BackendError::Disconnected)
     ));
 }
-
 #[test]
 #[ignore = "requires the dedicated live OpenSSH acceptance harness"]
 fn rejects_invalid_password_after_host_key_verification() {

@@ -3,15 +3,6 @@
 //! Redox keeps the SSH socket nonblocking and drives libssh2's native EAGAIN
 //! state machines with bounded retries. No Tokio runtime, async executor, or
 //! Russh session driver is involved.
-use std::{
-    collections::HashMap,
-    io::{self, Read, Seek, SeekFrom, Write},
-    net::{TcpStream, ToSocketAddrs},
-    os::fd::RawFd,
-    path::Path,
-    thread,
-    time::{Duration, Instant},
-};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use orun_sftp_core::{
     AccessMode, BackendError, BackendHandle, OpenOptions, RemoteDirectoryEntry, RemoteFileSystem,
@@ -20,6 +11,15 @@ use orun_sftp_core::{
 use ssh2::{
     Error as SshError, ErrorCode, File as SftpFile, FileStat, FileType, OpenFlags, OpenType,
     RenameFlags, Session, Sftp, TraceFlags,
+};
+use std::{
+    collections::HashMap,
+    io::{self, Read, Seek, SeekFrom, Write},
+    net::{TcpStream, ToSocketAddrs},
+    os::fd::RawFd,
+    path::Path,
+    thread,
+    time::{Duration, Instant},
 };
 const MAX_READ_PACKET: usize = 32 * 1024;
 const MAX_WRITE_PACKET: usize = 32 * 1024;
@@ -65,10 +65,7 @@ fn retry_ssh<T>(
         }
     }
 }
-fn retry_io<T>(
-    timeout: Duration,
-    mut operation: impl FnMut() -> io::Result<T>,
-) -> io::Result<T> {
+fn retry_io<T>(timeout: Duration, mut operation: impl FnMut() -> io::Result<T>) -> io::Result<T> {
     let started = Instant::now();
     loop {
         match operation() {
@@ -244,7 +241,9 @@ impl Libssh2Backend {
                     | TraceFlags::SOCKET
                     | TraceFlags::TRANS,
             );
-            diagnostic("libssh2 detailed connection, authentication, SFTP, socket, transport and KEX trace enabled");
+            diagnostic(
+                "libssh2 detailed connection, authentication, SFTP, socket, transport and KEX trace enabled",
+            );
         }
         session.set_timeout(duration_millis(timeout));
         session.set_tcp_stream(tcp);
@@ -253,7 +252,9 @@ impl Libssh2Backend {
         // readiness wait does not reliably observe Redox socket-scheme wakeups;
         // all later calls are therefore driven through retry_ssh/retry_io.
         #[cfg(target_os = "redox")]
-        diagnostic("Redox libssh2 session remains nonblocking; SFTP operations use bounded EAGAIN retries");
+        diagnostic(
+            "Redox libssh2 session remains nonblocking; SFTP operations use bounded EAGAIN retries",
+        );
         #[cfg(not(target_os = "redox"))]
         session.set_blocking(true);
         // Compare the complete SSH wire-format public-key blob. A fingerprint
@@ -303,10 +304,10 @@ impl Libssh2Backend {
             ));
             map_ssh_error(error)
         })?
-            .to_str()
-            .filter(|path| path.starts_with('/'))
-            .ok_or(BackendError::InvalidInput)?
-            .to_owned();
+        .to_str()
+        .filter(|path| path.starts_with('/'))
+        .ok_or(BackendError::InvalidInput)?
+        .to_owned();
         Ok(Self {
             handles: HashMap::new(),
             sftp,
@@ -317,10 +318,8 @@ impl Libssh2Backend {
         })
     }
     fn canonical_path(&self, path: &str) -> Result<String, BackendError> {
-        let canonical = retry_ssh(self.request_timeout, || {
-            self.sftp.realpath(Path::new(path))
-        })
-        .map_err(map_ssh_error)?
+        let canonical = retry_ssh(self.request_timeout, || self.sftp.realpath(Path::new(path)))
+            .map_err(map_ssh_error)?
             .to_str()
             .ok_or(BackendError::InvalidInput)?
             .to_owned();
@@ -472,13 +471,9 @@ impl RemoteFileSystem for Libssh2Backend {
         if !open.access.can_read() {
             return Err(BackendError::PermissionDenied);
         }
-        retry_io(timeout, || {
-            open.file.seek(SeekFrom::Start(offset))
-        })
-        .map_err(map_io_error)?;
+        retry_io(timeout, || open.file.seek(SeekFrom::Start(offset))).map_err(map_io_error)?;
         let count = buffer.len().min(MAX_READ_PACKET);
-        retry_io(timeout, || open.file.read(&mut buffer[..count]))
-            .map_err(map_io_error)
+        retry_io(timeout, || open.file.read(&mut buffer[..count])).map_err(map_io_error)
     }
     fn write(
         &mut self,
@@ -497,10 +492,8 @@ impl RemoteFileSystem for Libssh2Backend {
         // With SFTP APPEND set, the server selects EOF regardless of the
         // client offset. Otherwise use the caller's explicit byte offset.
         if !open.append {
-            retry_io(timeout, || {
-                open.file.seek(SeekFrom::Start(offset))
-            })
-            .map_err(map_io_error)?;
+            retry_io(timeout, || open.file.seek(SeekFrom::Start(offset)))
+                .map_err(map_io_error)?;
         }
         retry_io(timeout, || {
             open.file
@@ -543,8 +536,7 @@ impl RemoteFileSystem for Libssh2Backend {
     fn metadata_handle(&mut self, handle: BackendHandle) -> Result<RemoteMetadata, BackendError> {
         let timeout = self.request_timeout;
         let open = self.handle_mut(handle)?;
-        let attrs = retry_ssh(timeout, || open.file.stat())
-            .map_err(map_ssh_error)?;
+        let attrs = retry_ssh(timeout, || open.file.stat()).map_err(map_ssh_error)?;
         Ok(convert_metadata(attrs))
     }
     fn read_directory(&mut self, path: &str) -> Result<Vec<RemoteDirectoryEntry>, BackendError> {
@@ -557,11 +549,12 @@ impl RemoteFileSystem for Libssh2Backend {
         loop {
             match retry_ssh(self.request_timeout, || directory.readdir()) {
                 Ok((path, attrs)) => {
-                    let name = match path.file_name().and_then(|name| name.to_str()) {
+                    // ssh2-rs returns the directory entry's name, not a
+                    // path. Preserve "." and ".." as valid directory entries.
+                    let name = match path.to_str() {
                         Some(name) => name.to_owned(),
                         None => {
-                            let result =
-                                retry_ssh(self.request_timeout, || directory.close());
+                            let result = retry_ssh(self.request_timeout, || directory.close());
                             if matches!(
                                 &result,
                                 Err(error) if error.code() == ErrorCode::Session(LIBSSH2_ERROR_TIMEOUT)
@@ -599,8 +592,7 @@ impl RemoteFileSystem for Libssh2Backend {
     }
     fn remove_file(&mut self, path: &str) -> Result<(), BackendError> {
         self.validate_existing_path(path)?;
-        retry_ssh(self.request_timeout, || self.sftp.unlink(Path::new(path)))
-            .map_err(map_ssh_error)
+        retry_ssh(self.request_timeout, || self.sftp.unlink(Path::new(path))).map_err(map_ssh_error)
     }
     fn create_directory(&mut self, path: &str) -> Result<(), BackendError> {
         if self.path_exists(path)? {
@@ -617,8 +609,7 @@ impl RemoteFileSystem for Libssh2Backend {
         if canonical == self.remote_root {
             return Err(BackendError::PermissionDenied);
         }
-        retry_ssh(self.request_timeout, || self.sftp.rmdir(Path::new(path)))
-            .map_err(map_ssh_error)
+        retry_ssh(self.request_timeout, || self.sftp.rmdir(Path::new(path))).map_err(map_ssh_error)
     }
     fn rename(&mut self, from: &str, to: &str) -> Result<(), BackendError> {
         self.validate_existing_path(from)?;

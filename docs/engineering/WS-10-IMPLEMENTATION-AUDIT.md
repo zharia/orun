@@ -388,3 +388,11 @@ after the real guest completes the write/readback path.
   do not shorten the session timeout for ordinary close errors.
 - [ ] Re-run fast acceptance and host OpenSSH contract on the corrected source.
 - [ ] Re-run Redox guest acceptance on the corrected source.
+### READDIR filename correction — host run `50271263990`
+- [x] Correct the adapter's assumption about ssh2-rs `File::readdir()`:
+  its returned `PathBuf` is the entry name itself, not a full path.
+- [x] Preserve `.` and `..` rather than passing them through
+  `Path::file_name()`, which can return `None` for these special names.
+- [x] Extend the OpenSSH contract to assert both special directory entries
+  and the renamed file are returned.
+- [ ] Re-run rustfmt, host OpenSSH contract, and Redox guest acceptance.
