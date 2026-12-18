@@ -1,7 +1,7 @@
 use std::{
     borrow::Cow,
     env,
-    future::Future,
+    future::{poll_fn, Future},
     pin::Pin,
     process::ExitCode,
     sync::{
@@ -56,6 +56,7 @@ struct PollTrace<F> {
     pending: Arc<AtomicUsize>,
     completed: Arc<AtomicBool>,
     wakes: Arc<AtomicUsize>,
+    heartbeat: Arc<AtomicUsize>,
 }
 
 struct CountingWake {
@@ -104,16 +105,18 @@ fn spawn_poll_watchdog(
     pending: Arc<AtomicUsize>,
     completed: Arc<AtomicBool>,
     wakes: Arc<AtomicUsize>,
+    heartbeat: Arc<AtomicUsize>,
 ) -> (mpsc::Sender<()>, thread::JoinHandle<()>) {
     let (stop_tx, stop_rx) = mpsc::channel();
     let handle = thread::spawn(move || {
         if stop_rx.recv_timeout(Duration::from_secs(6)).is_err() {
             println!(
-                "RUSSH_PROBE watchdog=deadline poll_active={} polls={} pending={} wakes={} completed={}",
+                "RUSSH_PROBE watchdog=deadline poll_active={} polls={} pending={} wakes={} heartbeat={} completed={}",
                 active.load(Ordering::SeqCst),
                 polls.load(Ordering::SeqCst),
                 pending.load(Ordering::SeqCst),
                 wakes.load(Ordering::SeqCst),
+                heartbeat.load(Ordering::SeqCst),
                 completed.load(Ordering::SeqCst),
             );
         } else {
@@ -136,6 +139,30 @@ async fn verify_tokio_timer() -> Result<(), Box<dyn std::error::Error>> {
     .await
     .map_err(|_| "Tokio timer preflight timed out")?;
     println!("RUSSH_PROBE tokio_timer=completed");
+    Ok(())
+}
+
+async fn verify_executor_wake() -> Result<(), Box<dyn std::error::Error>> {
+    println!("RUSSH_PROBE executor_wake=starting");
+    let polls = Arc::new(AtomicUsize::new(0));
+    let observed = Arc::clone(&polls);
+    tokio::time::timeout(
+        Duration::from_secs(2),
+        poll_fn(move |cx| {
+            if observed.fetch_add(1, Ordering::SeqCst) == 0 {
+                cx.waker().wake_by_ref();
+                Poll::Pending
+            } else {
+                Poll::Ready(())
+            }
+        }),
+    )
+    .await
+    .map_err(|_| "Tokio executor did not repoll a self-woken future")?;
+    println!(
+        "RUSSH_PROBE executor_wake=completed polls={}",
+        polls.load(Ordering::SeqCst)
+    );
     Ok(())
 }
 
@@ -173,12 +200,21 @@ async fn connect_and_authenticate() -> Result<(), Box<dyn std::error::Error>> {
     let pending = Arc::new(AtomicUsize::new(0));
     let completed = Arc::new(AtomicBool::new(false));
     let wakes = Arc::new(AtomicUsize::new(0));
+    let heartbeat = Arc::new(AtomicUsize::new(0));
+    let heartbeat_task_count = Arc::clone(&heartbeat);
+    let heartbeat_task = tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            heartbeat_task_count.fetch_add(1, Ordering::SeqCst);
+        }
+    });
     let (watchdog_stop, watchdog) = spawn_poll_watchdog(
         Arc::clone(&active),
         Arc::clone(&polls),
         Arc::clone(&pending),
         Arc::clone(&completed),
         Arc::clone(&wakes),
+        Arc::clone(&heartbeat),
     );
     let traced_connect = PollTrace {
         inner: Box::pin(client::connect_stream(
@@ -195,6 +231,7 @@ async fn connect_and_authenticate() -> Result<(), Box<dyn std::error::Error>> {
     let connect_result = tokio::time::timeout(timeout, traced_connect).await;
     let _ = watchdog_stop.send(());
     let _ = watchdog.join();
+    heartbeat_task.abort();
 
     let mut session = match connect_result {
         Err(_) => return Err("RUSSH_PROBE connect_stream=timeout".into()),
@@ -218,6 +255,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let runtime = Builder::new_current_thread().enable_all().build()?;
     runtime.block_on(async {
         verify_tokio_timer().await?;
+        verify_executor_wake().await?;
         connect_and_authenticate().await
     })
 }
