@@ -190,10 +190,6 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             output = run_command(child, "ls /usr/bin/orun-sftp-daemon", timeout=15)
             if "No such file or directory" not in output:
                 raise RuntimeError("base image unexpectedly contains the SFTP daemon")
-            output = run_command(child, "ls /usr/bin/orun-sftp-transport-probe", timeout=15)
-            if "No such file or directory" not in output:
-                raise RuntimeError("base image unexpectedly contains the diagnostic probe")
-
             # The standard Redox test image documents root/password access.
             # Use root for package installation rather than relying on sudo,
             # which is not part of the base desktop image.
@@ -205,54 +201,13 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             # repository URL. There is no separate repo_config command: the
             # URL file above is the complete configuration step.
             run_command(child, "pkg test", timeout=90)
-            run_command(child, "pkg install orun-sftp-daemon orun-sftp-transport-probe", timeout=240, answer_yes=True)
+            run_command(child, "pkg install orun-sftp-daemon", timeout=240, answer_yes=True)
             output = run_command(child, "pkg info orun-sftp-daemon", timeout=30)
             if "orun-sftp-daemon" not in output:
                 raise RuntimeError("pkg info did not report the installed SFTP daemon")
             output = run_command(child, "ls /usr/bin/orun-sftp-daemon", timeout=30)
             if "/usr/bin/orun-sftp-daemon" not in output:
                 raise RuntimeError("installed SFTP daemon binary is missing")
-
-            output = run_command(child, "ls /usr/bin/orun-sftp-transport-probe", timeout=30)
-            if "/usr/bin/orun-sftp-transport-probe" not in output:
-                raise RuntimeError("installed direct Russh diagnostic probe is missing")
-            output = run_command(child, "pkg info orun-sftp-transport-probe", timeout=30)
-            if "orun-sftp-transport-probe" not in output:
-                raise RuntimeError("pkg info did not report the installed direct Russh diagnostic probe")
-
-            probe_environment = {
-                "ORUN_RUSSH_PROBE_HOST": "10.0.2.2",
-                "ORUN_RUSSH_PROBE_PORT": "2222",
-                "ORUN_RUSSH_PROBE_USERNAME": "runner",
-                "ORUN_RUSSH_PROBE_PASSWORD": password,
-                "ORUN_RUSSH_PROBE_HOST_KEY": host_key,
-            }
-            for name, value in probe_environment.items():
-                run_command(child, "export " + name + "=" + ion_quote(value))
-            # The current-thread runtime has already been measured in guest:
-            # its timer preflight succeeds, but the heartbeat stops after KEX.
-            # Repeat both negotiation modes with two Tokio workers to isolate
-            # runtime topology without changing Russh, endpoint or credentials.
-            run_command(child, "export ORUN_RUSSH_PROBE_RUNTIME=multi_thread")
-            for ext_info_disabled in (True, False):
-                run_command(
-                    child,
-                    "export ORUN_RUSSH_PROBE_DISABLE_EXT_INFO=" + ("1" if ext_info_disabled else "0"),
-                )
-                probe_output = run_command(
-                    child,
-                    "/usr/bin/orun-sftp-transport-probe",
-                    timeout=35,
-                )
-                if "RUSSH_PROBE result=PASS" not in probe_output:
-                    raise RuntimeError(
-                        "direct Russh guest probe failed "
-                        + ("with EXT_INFO disabled" if ext_info_disabled else "with EXT_INFO enabled")
-                        + f": {probe_output[-4000:]!r}"
-                    )
-                for marker in ("RUSSH_PROBE connect_stream=returned", "RUSSH_PROBE authentication=accepted"):
-                    if marker not in probe_output:
-                        raise RuntimeError(f"direct Russh guest probe omitted {marker}: {probe_output[-4000:]!r}")
 
             run_command(
                 child,
@@ -271,7 +226,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 raise RuntimeError("wrong host key was not rejected as expected")
 
             # Verify that Redox can establish a raw TCP connection to the
-            # same host endpoint before attributing a later stall to Russh.
+            # same host endpoint before exercising the libssh2 transport.
             tcp_probe = run_command(
                 child,
                 "curl -sv --connect-timeout 5 --max-time 5 http://10.0.2.2:2222/",
@@ -430,8 +385,7 @@ def main() -> int:
     checks = [
         "compatible_package_repository_verified",
         "guest_package_installation",
-        "direct_russh_guest_transport_ext_info_enabled",
-        "direct_russh_guest_transport_ext_info_disabled",
+        "libssh2_guest_transport",
         "wrong_host_key_rejected",
         "password_authentication",
         "sftp_subsystem_and_scheme_registration",
@@ -468,8 +422,7 @@ def main() -> int:
                 f"package_repository={args.repo_url}",
                 "package_repository_test=passed",
                 "guest_package_install=passed",
-                "direct_russh_guest_transport_ext_info_enabled=passed",
-                "direct_russh_guest_transport_ext_info_disabled=passed",
+                "libssh2_guest_transport=passed",
                 "guest_scheme=/scheme/sftp/archive",
                 "ssh_host_key_pinning_acceptance=passed",
                 "ssh_wrong_host_key_rejection=passed",
