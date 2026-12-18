@@ -60,16 +60,18 @@ grep -q 'actions/cache/restore@v4' .github/workflows/build-redox.yml
 grep -q 'actions/cache/save@v4' .github/workflows/build-redox.yml
 grep -q 'redox-base.oci.tar' .github/workflows/build-redox.yml
 grep -q 'restore-keys:' .github/workflows/build-redox.yml
+# The full Redox base-image cache is keyed only by the pinned OS build
+# configuration. The WS-10 package cache has its own, narrower fingerprint
+# and must include the daemon's committed dependency lockfiles.
 grep -Fq "hashFiles('config/redox.env')" .github/workflows/build-redox.yml
 grep -Fq "hashFiles('config/redox.env')" .github/workflows/ws10-redox-sftp-guest.yml
-if grep -Fq "hashFiles('config/redox.env', 'scripts/redox/**'" .github/workflows/build-redox.yml .github/workflows/ws10-redox-sftp-guest.yml; then
-  echo "Redox build dependency caches must not be invalidated by workflow, recipe or application source edits." >&2
+if grep -Fq "hashFiles('config/redox.env', 'scripts/redox/**'" .github/workflows/build-redox.yml; then
+  echo "The full Redox dependency cache must not be invalidated by Ọ̀run workflow or application edits." >&2
   exit 1
 fi
-if grep -Fq "Cargo.lock', 'crates/orun-sftp-*/**" .github/workflows/build-redox.yml .github/workflows/ws10-redox-sftp-guest.yml; then
-  echo "Application source changes must not invalidate the full Redox build cache." >&2
-  exit 1
-fi
+grep -Fq "'Cargo.lock', 'crates/**/Cargo.lock'" .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'Enforce committed Cargo lockfiles' .github/workflows/ws10-redox-sftp-guest.yml
+
 grep -q 'Record Redox build fingerprint for resumable cache' .github/workflows/build-redox.yml
 grep -q 'Save reusable Redox build cache' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'github.run_id' .github/workflows/ws10-redox-sftp-guest.yml
