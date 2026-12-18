@@ -650,8 +650,10 @@ impl RemoteFileSystem for Libssh2Backend {
     }
     fn remove_file(&mut self, path: &str) -> Result<(), BackendError> {
         let canonical = self.canonical_entry_path(path)?;
-        retry_ssh(self.request_timeout, || self.sftp.unlink(Path::new(&canonical)))
-            .map_err(map_ssh_error)
+        retry_ssh(self.request_timeout, || {
+            self.sftp.unlink(Path::new(&canonical))
+        })
+        .map_err(map_ssh_error)
     }
     fn create_directory(&mut self, path: &str, mode: u32) -> Result<(), BackendError> {
         let canonical = self.canonical_new_path(path)?;
@@ -669,8 +671,10 @@ impl RemoteFileSystem for Libssh2Backend {
         if canonical == self.remote_root {
             return Err(BackendError::PermissionDenied);
         }
-        retry_ssh(self.request_timeout, || self.sftp.rmdir(Path::new(&canonical)))
-            .map_err(map_ssh_error)
+        retry_ssh(self.request_timeout, || {
+            self.sftp.rmdir(Path::new(&canonical))
+        })
+        .map_err(map_ssh_error)
     }
     fn rename(&mut self, from: &str, to: &str) -> Result<(), BackendError> {
         let source = self.canonical_entry_path(from)?;
