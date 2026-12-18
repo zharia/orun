@@ -258,6 +258,10 @@ impl SftpScheme {
             return open_result(handle.raw());
         }
 
+        eprintln!(
+            "orun-sftp-redox: OPEN request path={:?} flags=0x{flags:x} fcntl_flags=0x{fcntl_flags:x}",
+            resolved.remote_path
+        );
         let access = match flags & O_ACCMODE {
             O_RDONLY => AccessMode::ReadOnly,
             O_WRONLY => AccessMode::WriteOnly,
@@ -351,6 +355,11 @@ impl SftpScheme {
                 );
                 map_backend_error(error)
             })?;
+        eprintln!(
+            "orun-sftp-redox: OPEN succeeded path={:?} access={access:?} options={options:?} handle={:?}",
+            resolved.remote_path,
+            backend_handle
+        );
         let handle = match self.handles.insert(OpenFileRecord {
             profile: profile.clone(),
             path: path.remote_path().clone(),
@@ -511,6 +520,13 @@ impl SchemeSync for SftpScheme {
             return Err(Error::new(EACCES));
         }
         let backend = self.backends.get_mut(&record.profile).ok_or(Error::new(ENOENT))?;
+        eprintln!(
+            "orun-sftp-redox: WRITE request profile={} path={:?} offset={offset} bytes={} append={}",
+            record.profile.as_str(),
+            record.path,
+            buf.len(),
+            record.append
+        );
         let write_offset = if record.append {
             backend
                 .metadata_handle(record.backend_handle)
