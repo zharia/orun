@@ -191,3 +191,22 @@ The guest workflow remains capped at 30 minutes. Do not mark WS-10 complete
 based on host tests, package publication, TCP reachability, or server-side
 KEXINIT transmission. One consolidated guest acceptance run against the
 completed implementation is the acceptance gate.
+
+
+## Remote-root confinement security boundary
+
+The client rejects lexical traversal, resolves existing paths with SFTP
+REALPATH, checks component-boundary containment beneath the configured
+remote root, canonicalises parent directories for new paths, and rejects
+symlink targets that resolve outside that root. Host integration covers
+ordinary symlink-escape attempts.
+
+This is client-side path confinement, not an atomic server-side sandbox.
+SFTP v3 exposes path-based operations and does not provide a portable
+`openat`-style operation relative to a pinned remote directory handle.
+A remote process with permission to mutate the same directory tree can race
+the client's REALPATH check and subsequent OPEN/RENAME/UNLINK operation.
+For adversarial multi-user deployments, configure the remote SSH account
+with a server-side chroot or equivalent filesystem export boundary rooted at
+the intended directory. Do not represent the client-side check alone as a
+defence against a malicious concurrent writer with the same remote account.

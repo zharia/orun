@@ -101,9 +101,10 @@ Redox guest mounting the SFTP scheme and exercising its filesystem contract.
 - [ ] Verify cross-profile/cross-root rejection and concurrent rename races.
 - [x] Review host integration for dangling symlink metadata and unlink.
 - [ ] Verify dangling symlink metadata and unlink semantics on guest.
-- [ ] Review TOCTOU exposure between remote REALPATH validation and subsequent
-  path-based SFTP operations; document the trust boundary and any server-side
-  limitation.
+- [x] Review TOCTOU exposure: SFTP v3 path operations cannot atomically bind
+  a REALPATH check to later OPEN/RENAME/UNLINK operations. Document the
+  concurrent-writer race and require server-side chroot/export confinement for
+  adversarial multi-user deployments.
 - [x] Review scheme adapter root unlink/rename rejection and backend canonical
   root guard.
 - [ ] Verify the profile mount root cannot be removed or escaped on guest.
@@ -143,3 +144,11 @@ current `main` commit demonstrates, in the real Redox guest:
 starting the next guest build. Do not use repeated full guest builds as a
 step-by-step debugging loop. The next guest run is the consolidated acceptance
 run after all outstanding implementation and audit work is complete.
+## Security boundary recorded
+Client-side REALPATH and component-boundary checks prevent ordinary traversal
+and symlink escapes, but cannot provide atomic confinement against a malicious
+concurrent writer under the same remote account. SFTP v3 lacks a portable
+directory-handle-relative open/rename/unlink contract. Strong isolation must be
+provided by the remote SSH account's chroot or equivalent export boundary.
+This is a documented deployment constraint, not a claim that the client has
+eliminated the protocol-level race.
