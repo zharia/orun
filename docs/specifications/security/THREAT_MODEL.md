@@ -168,3 +168,30 @@ The following are not settled by this threat model and require ADRs before imple
 ## 12. Review and acceptance
 
 This is an initial threat model for architecture review, not a certification or proof of security. Before M0 can close, reviewers must validate the trust assumptions, prioritise the threat register, assign owners to high-risk controls and record accepted residual risks. Before remote transfer, automated failover or decentralised placement is enabled, the identity, fencing, host-trust and recovery decisions above must be accepted and backed by conformance tests.
+
+
+
+## 13. Initial review prioritisation
+
+The following is a provisional review order based on the potential impact described above. It is not a likelihood estimate, risk acceptance or claim that mitigations are implemented.
+
+| Priority | Threats | Reason for review order | Required decision/evidence before enabling the capability |
+|---|---|---|---|
+| Critical | T-02, T-03, T-05, T-10, T-11 | Duplicate authority, stale writes, rollback and ambiguous transfer can corrupt or fork the logical machine | Select the authority/fencing primitive; define durable epoch semantics; test partitions, delayed source reappearance and interrupted commit/recovery |
+| High | T-01, T-04, T-06, T-08, T-09, T-12, T-15, T-17 | Identity takeover, replay, disclosure, malicious hosts, credential compromise and supply-chain compromise can undermine the trust model | Define identity/key custody, request freshness, encryption/key recovery, host trust profile, contributor/release controls and secret handling |
+| Medium | T-07, T-13, T-14, T-16, T-18 | Storage availability, seat/device isolation, resource exhaustion and operator error can cause serious but more bounded failures | Specify provider guarantees, seat/device permissions, quotas/backpressure and explicit recovery confirmation |
+
+Priority is intentionally not a numeric risk score: likelihood and exposure depend on the eventual deployment model, which has not yet been selected.
+
+## 14. M0 review record
+
+| Review item | Current evidence | Status |
+|---|---|---|
+| Initial platform decision | Accepted ADR-0001; Nix is clarified as optional development tooling, while the Redox image build uses rootless Podman | Accepted |
+| Machine/host identity boundary | Accepted ADR-0002; machine identity is independent of host and runtime identity | Accepted |
+| Architecture index | docs/architecture/README.md links the ADR index, accepted baseline decisions and this threat model | Updated |
+| Threat model content | Assets, adversaries, trust boundaries, trust assumptions, 18 threat cases, required controls, invariants, test requirements and operational requirements are recorded above | Draft complete; owner/security review pending |
+| Critical residual risks | Authority/fencing primitive, identity key custody/recovery, malicious-host confidentiality and supply-chain trust roots remain open design decisions | Not accepted |
+| Project licence and contribution terms | Proposed ADR-0005 recommends Apache-2.0 and DCO; no LICENSE has been added | Owner decision required |
+
+M0 must not be marked complete merely because these documents exist. It requires an explicit owner decision on the project licence/contribution model and an owner/security review that accepts, rejects or assigns the listed residual risks. The review must not imply that unimplemented controls are already effective.
