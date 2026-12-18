@@ -658,7 +658,7 @@ impl HandleTable {
             OpenResourceRecord::File(record) => Ok(record),
             OpenResourceRecord::Directory(_) | OpenResourceRecord::Stat(_) => {
                 Err(HandleError::WrongKind)
-            },
+            }
         }
     }
 
@@ -667,7 +667,7 @@ impl HandleTable {
             OpenResourceRecord::File(record) => Ok(record),
             OpenResourceRecord::Directory(_) | OpenResourceRecord::Stat(_) => {
                 Err(HandleError::WrongKind)
-            },
+            }
         }
     }
 
