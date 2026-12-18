@@ -261,3 +261,10 @@ the adapter accepted `O_CLOEXEC` in ordinary open flags but rejected it when
 Redox supplied it in `fcntl_flags`. The adapter now accepts it in either
 location, keeps rejecting unsupported status flags such as `O_NONBLOCK`, and
 logs rejected flag words plus SFTP readdir failures.
+The guest workflow now prioritises package installation and guest acceptance
+before saving the 5 GB compressed Redox build cache. Cache saving remains
+best-effort and runs after guest evidence upload, so cache-service delays
+cannot consume the time reserved for the actual guest contract. The libssh2
+evidence step now captures the exact Cookbook source header used by the
+compiler and asserts that receive flags are zero while send-side
+`MSG_NOSIGNAL` remains intact.

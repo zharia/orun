@@ -301,3 +301,11 @@ rejection while supporting Redox path-only descriptors.
 - [x] Add a regression test for `openat(..., fcntl_flags=O_CLOEXEC)`.
 - [x] Add narrow diagnostics for rejected open flags and SFTP readdir errors.
 - [ ] Verify guest directory open/enumeration and complete filesystem suite.
+- [x] Move best-effort 5 GB Redox cache saving after the guest acceptance and
+  evidence upload so cache service latency cannot block the guest test.
+- [x] Capture the exact Cookbook source header used for libssh2 compilation,
+  rather than the first unrelated `libssh2_priv.h` found in the build tree.
+- [x] Assert in the workflow evidence step that the receive macro is zero and
+  the send macro retains `MSG_NOSIGNAL`.
+- [ ] Validate the corrected evidence capture and full guest contract in the
+  current consolidated guest run.

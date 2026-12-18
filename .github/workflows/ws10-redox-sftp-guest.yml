@@ -307,21 +307,6 @@ jobs:
         run: |
           printf '%s\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
           printf '%s\n' "$GITHUB_SHA" > .cache/redox/.orun-cache-source-revision
-      - name: Save reusable Redox build cache
-        if: always() && steps.package-build.outcome == 'success' && hashFiles('.cache/redox/.git/HEAD') != '' && steps.redox-cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            .cache/redox
-            .cache/redox-base.oci.tar
-          key: ws10-redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.sha }}
-      - name: Report reusable cache footprint
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          du -sh .cache/redox .cache/redox-base.oci.tar 2>/dev/null || true
       - name: Upload signed Redox package repository
         uses: actions/upload-artifact@v4
         with:
@@ -440,11 +425,24 @@ jobs:
               sudo chown "$(id -u):$(id -g)" ".orun/evidence/ws10-guest/$(basename "$file")"
             fi
           done
-          libssh2_source_header="$(find .cache/redox -type f -path '*/src/libssh2_priv.h' -print -quit)"
-          if [[ -n "$libssh2_source_header" ]]; then
-            cp "$libssh2_source_header" .orun/evidence/libssh2-build/patched-libssh2_priv.h
-          fi
           libssh2_root=.cache/redox/recipes/libs/libssh2
+          libssh2_source_header="$libssh2_root/source/src/libssh2_priv.h"
+          if [[ ! -f "$libssh2_source_header" ]]; then
+            echo "The exact libssh2 Cookbook source header is missing: $libssh2_source_header" >&2
+            exit 1
+          fi
+          cp "$libssh2_source_header" .orun/evidence/libssh2-build/patched-libssh2_priv.h
+          recv_flags="$(awk 'index($0, "#define LIBSSH2_SOCKET_RECV_FLAGS(session)") == 1 { getline; print; exit }' "$libssh2_source_header")"
+          send_flags="$(awk 'index($0, "#define LIBSSH2_SOCKET_SEND_FLAGS(session)") == 1 { getline; print; exit }' "$libssh2_source_header")"
+          printf 'source=%s\nrecv_flags=%s\nsend_flags=%s\n' "$libssh2_source_header" "$recv_flags" "$send_flags" > .orun/evidence/libssh2-build/receive-flags-verification.txt
+          [[ "$recv_flags" == "    0" ]] || {
+            echo "libssh2 receive flags were not patched to zero." >&2
+            exit 1
+          }
+          [[ "$send_flags" == *MSG_NOSIGNAL* ]] || {
+            echo "libssh2 send-side MSG_NOSIGNAL was not preserved." >&2
+            exit 1
+          }
           if [[ -d "$libssh2_root" ]]; then
             for relative in recipe.toml target/x86_64-unknown-redox/build/config.log target/x86_64-unknown-redox/build/config.status target/x86_64-unknown-redox/build/src/libssh2_config.h; do
               if [[ -f "$libssh2_root/$relative" ]]; then
@@ -489,3 +487,18 @@ jobs:
           path: .orun/evidence/
           if-no-files-found: warn
           retention-days: 14
+      - name: Save reusable Redox build cache
+        if: always() && steps.package-build.outcome == 'success' && hashFiles('.cache/redox/.git/HEAD') != '' && steps.redox-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .cache/redox
+            .cache/redox-base.oci.tar
+          key: ws10-redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.sha }}
+      - name: Report reusable cache footprint
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          du -sh .cache/redox .cache/redox-base.oci.tar 2>/dev/null || true
