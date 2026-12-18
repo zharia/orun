@@ -126,7 +126,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             .map_err(|error| format!("invalid remote root for {profile_name}: {error:?}"))?;
 
         diagnostic(&format!("connecting outbound SFTP profile: {profile_name}"));
-        let backend = Libssh2Backend::connect(ConnectionConfig {
+        let backend = Libssh2Backend::connect_with_diagnostic(ConnectionConfig {
             host: profile.host,
             port: profile.port,
             username: profile.username,
@@ -135,7 +135,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             remote_root: profile.remote_root,
             connect_timeout: Duration::from_secs(profile.connect_timeout_secs),
             request_timeout: Duration::from_secs(profile.request_timeout_secs),
-        })
+        }, diagnostic)
         .map_err(|error| format!("could not connect SFTP profile {profile_name}: {error:?}"))?;
         diagnostic(&format!("connected outbound SFTP profile: {profile_name}"));
 
