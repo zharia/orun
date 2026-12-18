@@ -105,7 +105,9 @@ impl Libssh2Backend {
                     | TraceFlags::SOCKET
                     | TraceFlags::TRANS,
             );
-            diagnostic("libssh2 detailed connection, socket, transport and KEX trace enabled");
+            diagnostic(
+                "libssh2 detailed connection, socket, transport and KEX trace enabled",
+            );
         }
         session.set_timeout(duration_millis(timeout));
         session.set_tcp_stream(tcp);
