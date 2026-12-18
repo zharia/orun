@@ -70,7 +70,9 @@ impl Libssh2Backend {
         let mut last_error = None;
         let mut tcp = None;
         let sockets = address.to_socket_addrs().map_err(|error| {
-            diagnostic(&format!("libssh2 address resolution failed for {address}: {error}"));
+            diagnostic(&format!(
+                "libssh2 address resolution failed for {address}: {error}"
+            ));
             BackendError::Disconnected
         })?;
         for socket in sockets {
@@ -87,7 +89,9 @@ impl Libssh2Backend {
         }
         let tcp = tcp.ok_or_else(|| {
             if let Some(error) = &last_error {
-                diagnostic(&format!("libssh2 could not establish TCP connection: {error}"));
+                diagnostic(&format!(
+                    "libssh2 could not establish TCP connection: {error}"
+                ));
                 map_io_error(error.kind().into())
             } else {
                 diagnostic("libssh2 could not establish TCP connection: no resolved addresses");
@@ -105,9 +109,7 @@ impl Libssh2Backend {
                     | TraceFlags::SOCKET
                     | TraceFlags::TRANS,
             );
-            diagnostic(
-                "libssh2 detailed connection, socket, transport and KEX trace enabled",
-            );
+            diagnostic("libssh2 detailed connection, socket, transport and KEX trace enabled");
         }
         session.set_timeout(duration_millis(timeout));
         session.set_tcp_stream(tcp);
