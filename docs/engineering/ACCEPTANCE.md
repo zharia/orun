@@ -396,3 +396,18 @@ dependency is recorded in both lockfiles.
 The Redox Cookbook configure output from run 85 confirms
 `checking non-blocking sockets style... O_NONBLOCK`, and confirms both
 `poll` and `select` are available to libssh2's readiness-wait implementation.
+
+
+## WS-10 current implementation validation — commit `1ac7388f`
+
+- Integration Testing: passed.
+- Basic Testing: passed.
+- Engineering Acceptance: passed.
+- Redox scheme adapter / libssh2 host acceptance: running at the time of this record.
+- Real Redox guest acceptance: running at the time of this record.
+
+The current guest run uses direct `fcntl(F_GETFL/F_SETFL)` to set the
+connected descriptor nonblocking, the bounded EAGAIN handshake loop, libssh2
+blocking API mode for internal readiness waits, and the background diagnostic
+capture for the wrong-host-key case. No guest acceptance claim is made until
+the negative pin test and full filesystem contract pass.

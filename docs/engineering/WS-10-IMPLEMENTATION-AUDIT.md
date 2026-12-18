@@ -1,7 +1,7 @@
 # WS-10 Redox SFTP implementation audit
 **Status:** OPEN — guest transport failure unresolved
 **Last reviewed:** 2026-12-18
-**Current baseline:** `6b4e3c682e991058d1adbb4060f98ab203452193`
+**Current baseline:** `1ac7388fddb40d4f0ea5665cc98fbe83aa9d04e5`
 **Authoritative failure:** [Guest acceptance run 50239233766](https://github.com/zharia/orun/actions/runs/50239233766)
 This checklist is the implementation gate for WS-10. It distinguishes source review,
 host acceptance, target compilation, and real Redox guest acceptance. A green host
@@ -31,14 +31,14 @@ workflow is not evidence that the guest transport works.
   Prove the macro reaches the compiler and the source correction is compiled.
 - [ ] Inspect the compiled target library configuration or object preprocessor
   output and record the effective nonblocking implementation.
-- [ ] Inspect Redox Rust std's `TcpStream::connect_timeout` implementation and
-  the resulting descriptor flags. Establish whether the connected descriptor
-  is blocking or nonblocking before it is handed to libssh2.
-- [ ] Inspect Redox netstack socket `recv`, `read`, `poll` / readiness, and
-  timeout semantics for this exact socket path.
-- [ ] Instrument the next *single consolidated* guest acceptance run to capture
-  the guest-side TCP stream (or equivalent netstack receive evidence) around
-  KEXINIT. Determine whether the server's KEXINIT bytes reach the guest socket.
+- [x] Inspect pinned Redox Rust std `TcpStream::connect_timeout`: it toggles
+  nonblocking during connect and returns the descriptor to blocking mode.
+- [x] Inspect Redox netstack TCP `read_buf`, `fcntl(F_SETFL)`, and poll/readiness
+  handling: O_NONBLOCK reads return EAGAIN; blocking reads queue on wait.
+- [x] Instrument the negative host-key guest check to capture daemon/libssh2
+  diagnostics and process state without blocking the serial-console channel.
+- [ ] Add guest-side packet/receive evidence around KEXINIT if daemon traces
+  cannot identify whether KEXINIT bytes reach the guest socket.
 - [ ] Correlate guest-side receive evidence with the server DEBUG3 log and
   libssh2 trace. Identify the first missing or mishandled byte/event.
 - [ ] Handle the observed unsupported TCP_NODELAY socket option deliberately.
@@ -82,8 +82,8 @@ workflow is not evidence that the guest transport works.
 - [x] Pin the cookbook package source to the exact workflow checkout SHA.
 - [x] Preserve Redox source/build cache provenance and verify base image SHA-256.
 - [x] Keep the guest workflow runtime capped at 30 minutes.
-- [ ] Ensure the cache fingerprint invalidates compiled outputs for every
-  transport/build input that can affect the guest binary.
+- [x] Verify cache fingerprint invalidates compiled outputs for transport,
+  recipe, patch, and Cargo lock inputs (run 85 confirmed recipe change rebuild).
 - [ ] Preserve the exact libssh2 configure/build evidence and effective CFLAGS
   as a guest-run artifact.
 - [ ] Preserve guest-side network/receive diagnostics alongside daemon,
@@ -118,16 +118,14 @@ step-by-step debugging loop.
 ## Socket-mode restoration audit
 - [x] Confirm `ssh2::Session::set_blocking` changes libssh2 API mode but does
   not itself toggle the underlying socket descriptor.
-- [x] Retain the original raw TCP descriptor and explicitly restore its
-  blocking mode after successful nonblocking SSH negotiation.
-- [x] Restore libssh2 API blocking mode only after the descriptor is blocking.
 - [ ] Verify real Redox guest SFTP read/write/stat and directory operations
   after the mode transition.
 - [x] Verify Redox netstack returns EAGAIN for nonblocking reads and exposes
   readiness notifications to libssh2's internal wait path.
 - [x] Keep the socket physically nonblocking after libssh2 transport startup;
   use libssh2 blocking API mode to wait for readiness and enforce timeouts.
-- [ ] Verify the restored socket mode with the complete guest filesystem suite.
+- [ ] Verify libssh2's internal readiness wait and request timeout during the
+  real guest filesystem suite.
 ## Run 85 diagnostic recovery
 - [x] Confirm cache invalidation rebuilt libssh2 after removal of the forced
   blocking macro.
@@ -135,10 +133,10 @@ step-by-step debugging loop.
   reached OpenSSH before the harness ended the guest.
 - [x] Correct the negative host-key test so it runs in the background and
   retrieves the daemon's own libssh2 diagnostic log and process list.
-- [ ] Use the captured libssh2 trace and blocked direction to identify why the
-  nonblocking handshake is not advancing on Redox.
+- [ ] Use the captured libssh2 trace and blocked direction from the updated
+  background negative-test verifier to identify any remaining handshake stall.
 - [x] Set `O_NONBLOCK` on the original descriptor using `fcntl(F_GETFL/F_SETFL)`;
-  avoid the generic `TcpStream::set_nonblocking` wrapper's `ioctl(FIONBIO)` path.
+  avoid relying on the generic Rust wrapper's `ioctl(FIONBIO)` implementation.
 - [ ] Confirm guest trace reports progress beyond server KEXINIT and that
   libssh2's blocking API readiness wait works for subsequent SFTP operations.
 - [x] Use `fcntl(F_GETFL/F_SETFL)` on the original TCP descriptor to set
