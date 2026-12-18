@@ -1,6 +1,6 @@
 # WS-10 Redox SFTP implementation and acceptance audit
 
-**Status:** Implementation corrected; final live Redox guest acceptance pending.  
+**Status:** Redox creation-mode and verifier corrections are implemented; renameat2 semantics are corrected in source and awaiting consolidated host CI. Final live guest acceptance remains pending.  
 **Scope:** Outbound SFTP client scheme only. No inbound SFTP server or local filesystem export.
 
 This document is the current authoritative audit. Earlier investigative checklists and hypotheses have been consolidated here; they must not be treated as still-open work when later evidence has resolved them.
@@ -71,7 +71,7 @@ These are documented constraints or future hardening items, not reasons to keep 
 
 ## 6. Only remaining acceptance gate
 
-The current host CI batch is green. Run **one** deliberate guest acceptance against the resulting `main` commit. The existing verifier exercises:
+The previous host CI batch passed, but the renameat2 correction is not yet host-CI validated. First complete the adapter tests, OpenSSH overwrite/no-replace contract, Redox cross-compilation and verifier checks for this entire change set. Only when that batch is green, run **one** deliberate guest acceptance against the resulting `main` commit. The existing verifier exercises:
 
 1. Package repository verification and installation in an unmodified Redox guest.
 2. Wrong-host-key rejection, correct host-key acceptance, password authentication and SFTP initialisation.
