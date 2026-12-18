@@ -130,3 +130,5 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and the policies in [policies/](policies
 ## Licence
 
 The project licence has not yet been selected. No licence is implied by the presence of this repository. See [the project scope](docs/PROJECT_SCOPE.md#licensing-and-governance) for the decision to be made before external code contributions are accepted.
+
+The next guest attempt reached real file creation, write and read-back, then exposed a rename ABI gap: Redox relibc passes `RENAME_NOREPLACE` to `frenameat`, which the adapter previously rejected. The scheme now supports that flag and ordinary POSIX overwrite semantics; directory-relative rename and collision behaviour have new regression coverage. This correction is awaiting the complete host CI batch before another guest run.
