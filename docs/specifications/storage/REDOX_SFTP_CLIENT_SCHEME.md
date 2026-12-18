@@ -34,7 +34,7 @@ The daemon comprises:
 - SSH transport/client: encrypted transport, server authentication and SFTP subsystem channel.
 - Configuration/trust provider: endpoint profiles, credentials and known-host keys.
 
-Keep the scheme adapter independent of the SSH implementation. The provider API is pinned to `redox-scheme 0.12.0`, `redox_syscall 0.9.5` and `libredox 0.1.25`, with the kernel source pinned to the exact revision recorded in the verified base image build. The Russh stack has been selected and cross-compiled for the target; its live SSH handshake and SFTP interoperability remain under guest-level validation.
+Keep the scheme adapter independent of the SSH implementation. The provider API is pinned to `redox-scheme 0.12.0`, `redox_syscall 0.9.5` and `libredox 0.1.25`, with the kernel source pinned to the exact revision recorded in the verified base image build. The production transport is libssh2 through the Rust `ssh2` bindings. The target package builds against the Redox Cookbook's packaged libssh2 1.10.0; live guest filesystem acceptance remains pending.
 
 ## 4. Filesystem contract
 
@@ -43,7 +43,7 @@ The initial compatibility target is the SFTP v3 operation model, subject to the 
 Required operations:
 - Open and close remote file handles.
 - Read and write at explicit offsets; preserve short-read and short-write semantics.
-- Create and open existing files with correct create/exclusive/truncate/append handling where supported by Redox flags.
+- Create and open existing files with correct create/exclusive/truncate/append handling and preserve Redox's low-twelve-bit POSIX creation mode.
 - Enumerate directories with stable per-open iteration state; return end-of-directory distinctly.
 - Stat/lstat and expose remote metadata using Redox-compatible stat fields.
 - Create and remove files; create and remove directories.
@@ -120,5 +120,5 @@ The daemon is optional and must not be part of the minimum Redox boot dependency
 
 ## 11. Open implementation gates
 
-- Verify the live Russh post-key-exchange handshake, password authentication, SFTP subsystem and filesystem operations in a booted guest.
+- Verify the libssh2 handshake, password authentication, SFTP subsystem and complete filesystem contract in a booted guest.
 - Record guest-level evidence for ordinary Redox tools performing remote list/read/write/rename/remove and symlink confinement.
