@@ -494,11 +494,17 @@ impl RemoteFileSystem for Libssh2Backend {
         if !open.append {
             retry_io(timeout, || open.file.seek(SeekFrom::Start(offset))).map_err(map_io_error)?;
         }
-        retry_io(timeout, || {
-            open.file
-                .write(&buffer[..buffer.len().min(MAX_WRITE_PACKET)])
+        let count = buffer.len().min(MAX_WRITE_PACKET);
+        retry_io(timeout, || open.file.write(&buffer[..count])).map_err(|error| {
+            eprintln!(
+                "orun-sftp-libssh2: SFTP WRITE failed offset={offset} requested={} code={:?} raw_os_error={:?} message={}",
+                count,
+                error.kind(),
+                error.raw_os_error(),
+                error
+            );
+            map_io_error(error)
         })
-        .map_err(map_io_error)
     }
     fn metadata(&mut self, path: &str) -> Result<RemoteMetadata, BackendError> {
         // Preserve the profile-root confinement check even though lstat does
