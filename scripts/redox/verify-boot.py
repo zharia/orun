@@ -116,11 +116,12 @@ def run_guest(
             # The pinned Redox image presents an interactive UEFI bootloader
             # resolution selector on serial. Select its default mode instead
             # of waiting indefinitely for a login prompt that cannot appear.
-            try:
-                child.expect_exact(LOGIN, timeout=10)
-            except pexpect.TIMEOUT:
-                child.expect_exact("Arrow keys and enter select mode", timeout=60)
-                child.expect("640x480", timeout=30)
+            boot_state = child.expect(
+                [re.escape(LOGIN), re.escape("Arrow keys and enter select mode")],
+                timeout=timeout,
+            )
+            if boot_state == 1:
+                child.expect(re.escape("640x480"), timeout=30)
                 child.send("\r")
                 stage = "guest login"
                 child.expect_exact(LOGIN, timeout=timeout)
