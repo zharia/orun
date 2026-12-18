@@ -366,6 +366,22 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 f"Redox guest SFTP scheme contract failed; inspect {log_path}"
             ) from error
         finally:
+            # Always take the daemon log after the operation that failed. The
+            # readiness-loop snapshot is insufficient: subsequent OPEN/WRITE
+            # diagnostics are appended while the guest contract is running.
+            if child.isalive():
+                try:
+                    latest_log = run_command(
+                        child, "cat /home/root/orun-sftp-daemon.log", timeout=10
+                    )
+                    if latest_log:
+                        daemon_log = latest_log
+                except Exception as log_error:
+                    daemon_log = (
+                        daemon_log
+                        + "\\n"
+                        + f"[guest daemon log refresh failed: {log_error}]"
+                    )
             if daemon_log:
                 (log_path.parent / "sftp-daemon.log").write_text(daemon_log, encoding="utf-8")
             if child.isalive():
