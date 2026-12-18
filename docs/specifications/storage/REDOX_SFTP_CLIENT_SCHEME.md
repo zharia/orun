@@ -131,3 +131,39 @@ The guest verifier now retains per-operation JSON and continues after failures. 
 - all previously passing installation, authentication, listing, read/write and confinement checks.
 
 The image build must succeed and its evidence must record kernel revision `24b4775f12f23b2fe3b86c31085fa1cc8edec52a` before the guest workflow may select it. WS-10 remains open until every assertion passes in one unmodified guest run.
+
+
+
+## 12. Implementation inventory and operational contract
+
+The implementation is split into four crates:
+
+- orun-sftp-core: transport-neutral profile, path, handle and filesystem contracts.
+- orun-sftp-libssh2: blocking libssh2 SSH transport and SFTP v3 backend.
+- orun-sftp-redox: Redox SchemeSync adapter and service loop.
+- orun-sftp-daemon: configuration loading, secret handling, outbound profile connection and scheme registration.
+
+The daemon loads TOML configuration and connects each profile before registering the scheme. A profile is registered only after TCP connection, pinned host-key verification, password authentication, SFTP subsystem startup, SFTP INIT/VERSION exchange and remote-root canonicalisation have succeeded.
+
+Each profile contains host, port, username, password_file, host_key, remote_root, connect_timeout_secs and request_timeout_secs. The defaults are port 22, a 10-second connect timeout and a 15-second request timeout. The host_key is the complete OpenSSH public-key line pinned for the profile. Password secrets are opened with O_NOFOLLOW, must be regular files owned by the daemon's effective UID, must be private to that owner (mode 0600 or stricter), and must contain between 1 and 4096 bytes. Secrets are not accepted in TOML and are not logged.
+
+The backend uses the blocking libssh2 API through the Rust ssh2 bindings. It does not create a Tokio runtime or depend on Russh's asynchronous session driver. It links against the Redox Cookbook's packaged libssh2 1.10.0 and OpenSSL 3 libraries. Host-key verification compares the complete SSH public-key wire blob; host certificates are rejected.
+
+SFTP v3 read and write payloads are capped at 32 KiB per packet. Directory resources retain a validated snapshot so Redox getdents offsets remain stable across pages. The initial adapter dispatches requests synchronously and serially per profile; it does not claim concurrent channel multiplexing or automatic reconnect. A slow remote peer can delay other operations while one request is in flight.
+
+The authoritative main-branch guest workflow is [WS-10 Redox guest SFTP integration](https://github.com/zharia/orun/actions/workflows/ws10-redox-sftp-guest.yml). It selects only a successful image with matching source configuration and kernel provenance, verifies the image checksum, builds the daemon package against the pinned Redox checkout, publishes the signed package repository, serves it over QEMU user networking, prepares a chrooted OpenSSH server with correct and deliberately incorrect host keys, installs the package in the guest and preserves guest/daemon/SSH/package-server diagnostics. Guest acceptance is deliberately gated; ordinary source pushes do not boot QEMU.
+
+Operational references:
+
+- [WS-10 implementation issue](https://github.com/zharia/orun/issues/5)
+- [Guest verifier](../../../tests/redox/verify-sftp-guest.py)
+- [Package repository staging helper](../../../scripts/redox/update-sftp-image.sh)
+- [Pinned Redox build configuration](../../../config/redox.env)
+
+## 13. Current execution status
+
+The previous guest image used kernel revision 260f55f076d2fe62c03ec30c1378ca7546336c73, which predates Frenameat = 15 and Flinkat = 16. The kernel rejected rename before the userspace scheme was invoked. The kernel source pin is now 24b4775f12f23b2fe3b86c31085fa1cc8edec52a, and the adapter-level workaround has been removed.
+
+The first corrected image build, [#50344650215](https://github.com/zharia/orun/actions/runs/50344650215), reached its original 30-minute limit during the cold toolchain build. It produced no disk image, but its container export and partial source/build cache save succeeded. The extended 210-minute build, [#50349038770](https://github.com/zharia/orun/actions/runs/50349038770), is running; its cache-restore stage completed successfully. The guest resolver rejects legacy images unless their evidence records the exact kernel revision. The independent guest verifier also handles either a direct login prompt or the interactive UEFI selector before running the full filesystem matrix.
+
+Host/adapter acceptance, Basic Testing and Integration Testing pass. WS-10 remains open until one consolidated run against the provenance-verified image passes rename, truncate, append, unlink, mkdir/rmdir and all previously passing authentication, confinement, listing and read/write checks.
