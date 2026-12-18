@@ -1,16 +1,12 @@
 # WS-10 Redox SFTP implementation audit
-
-**Status:** OPEN — guest transport failure unresolved  
-**Last reviewed:** 2026-12-18  
-**Current baseline:** `135d17c8e43dba1e6bbdbdab546145615ecfbc4c` 
+**Status:** OPEN — guest transport failure unresolved
+**Last reviewed:** 2026-12-18
+**Current baseline:** `715321505a150f2a93cb46c95d87fd27d4dd5bec`
 **Authoritative failure:** [Guest acceptance run 50239233766](https://github.com/zharia/orun/actions/runs/50239233766)
-
 This checklist is the implementation gate for WS-10. It distinguishes source review,
 host acceptance, target compilation, and real Redox guest acceptance. A green host
 workflow is not evidence that the guest transport works.
-
 ## Confirmed current state
-
 - [x] The production daemon uses the synchronous `ssh2` / libssh2 backend; the
   superseded Russh implementation is not the active transport.
 - [x] The daemon package is built and published into the guest package repository.
@@ -26,9 +22,7 @@ workflow is not evidence that the guest transport works.
 - [ ] The guest performs the full filesystem acceptance contract.
 - [ ] Symlink confinement is demonstrated in the guest.
 - [ ] WS-10 is accepted for production use.
-
 ## Blocking transport investigation
-
 - [x] Inspect upstream libssh2 1.10.0 `session.c`: the disabled-nonblocking
   branches were shadowed by earlier `HAVE_O_NONBLOCK` / socket-mode probes.
 - [x] Remove the forced-blocking libssh2 workaround; the backend now drives
@@ -54,9 +48,7 @@ workflow is not evidence that the guest transport works.
   real guest; inspect EAGAIN/readiness diagnostics if it does not.
 - [ ] Add a focused regression check for the identified socket/readiness defect
   without adding a separate full Redox image build to every development step.
-
 ## Daemon and scheme audit
-
 - [ ] Verify startup failure semantics: no profile is reported ready until the
   SSH handshake, host-key verification, authentication, SFTP subsystem
   initialization, and remote-root canonicalisation have all succeeded.
@@ -71,9 +63,7 @@ workflow is not evidence that the guest transport works.
   SFTP requests, and stalled peer behaviour.
 - [ ] Verify logs remain useful without leaking passwords, private keys, or
   other credential material.
-
 ## SFTP contract acceptance
-
 - [ ] Read existing file and directory metadata.
 - [ ] Enumerate directory entries and validate continuation/opaque offsets.
 - [ ] Create, read, write, truncate, append, flush/sync, and close files.
@@ -87,9 +77,7 @@ workflow is not evidence that the guest transport works.
 - [ ] Verify the profile mount root cannot be removed or escaped.
 - [ ] Run the complete contract against the real unmodified Redox guest, not
   merely the host SchemeSync harness.
-
 ## Build, workflow, and evidence audit
-
 - [x] Commit and enforce lockfiles for the daemon and libssh2 crates.
 - [x] Pin the cookbook package source to the exact workflow checkout SHA.
 - [x] Preserve Redox source/build cache provenance and verify base image SHA-256.
@@ -104,9 +92,7 @@ workflow is not evidence that the guest transport works.
   package, network-connect, authentication, subsystem, and filesystem failures.
 - [ ] Update this checklist and `docs/engineering/ACCEPTANCE.md` from the
   final consolidated acceptance result.
-
 ## Acceptance rule
-
 WS-10 may be marked complete only when one authoritative run against the
 current `main` commit demonstrates the real Redox guest completing SSH KEX,
 pinned-host-key verification, authentication, SFTP initialisation, scheme
@@ -114,14 +100,10 @@ registration, the complete filesystem contract, and symlink confinement.
 Host tests, cross-compilation, package publication, TCP reachability, and
 server-side KEXINIT transmission are necessary intermediate evidence, not
 substitutes for this gate.
-
 **Development policy:** finish the source audit and implementation before
 starting the next guest build. Do not use repeated full guest builds as a
 step-by-step debugging loop.
-
-
 ## Run 84: verifier and transport correction
-
 - [x] Inspect guest evidence and OpenSSH DEBUG3 log for run 84.
 - [x] Identify the foreground negative-test command timing out before it can
   report host-key rejection; server received guest identification and sent
