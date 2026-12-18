@@ -123,3 +123,8 @@ The correction now:
 - canonicalises mutation paths under the configured remote root while preserving the final symlink entry.
 
 Regression coverage now includes dirfd-relative rename, ordinary replacement, no-replace collision handling, unsupported flags and final-symlink-safe mutation paths. The OpenSSH contract additionally exercises actual destination replacement. These changes are not yet host-CI validated. Do not modify the dated guest trigger or run the guest again until the complete host CI batch is green.
+
+
+### SFTP v3 replacement semantics — OpenSSH host run 50328938036
+
+The host OpenSSH contract then exposed a separate backend defect: `ssh2::Sftp::rename` with `RenameFlags::OVERWRITE` sends `SSH_FXP_RENAME`; for SFTP v3 the flags field is not transmitted. OpenSSH's SFTP v3 server therefore rejected replacement with `SSH_FX_FAILURE`, even though the Rust API appeared to request overwrite. This is not a Redox scheme issue. The backend now sends the explicit `posix-rename@openssh.com` extended request on a dedicated SFTP subsystem channel for `replace_existing=true`; the standard `SSH_FXP_RENAME` path remains the no-replace operation. The channel packet framing is bounded and validates response type/request ID/status. The host OpenSSH contract already exercises both replace and no-replace cases. The implementation and packet helpers are awaiting the complete CI batch; no guest run is authorised until formatting, adapter, host OpenSSH, Redox cross-compile and daemon checks pass.
