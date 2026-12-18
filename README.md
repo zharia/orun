@@ -135,3 +135,6 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and the policies in [policies/](policies
 ## Licence
 
 The project licence has not yet been selected. No licence is implied by the presence of this repository. See [the project scope](docs/PROJECT_SCOPE.md#licensing-and-governance) for the decision to be made before external code contributions are accepted.
+
+
+The independent boot verifier also exposed a stale-image selection defect: run [#50352677228](https://github.com/zharia/orun/actions/runs/50352677228) selected the historical image because its source configuration matched, then correctly rejected it because the build evidence did not contain the pinned kernel revision. It failed before QEMU and did not test the guest. The resolver now filters candidate builds by source configuration, exact kernel provenance, successful build status and unexpired image/evidence artifacts before downloading the disk image. Basic and Integration Testing include regression guards for this selection contract. M1 and WS-10 remain open until the current compatible image build and their respective guest acceptance runs pass.
