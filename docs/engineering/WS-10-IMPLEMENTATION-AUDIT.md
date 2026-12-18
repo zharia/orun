@@ -36,7 +36,7 @@ The scheme's accepted mask omitted the low twelve POSIX creation-mode bits. Redo
 - The OpenSSH backend contract asserts that file and directory creation modes survive the SFTP round-trip.
 - The guest verifier now captures the daemon log after the failing operation, rather than retaining a stale readiness snapshot.
 - The verifier waits for the explicit command-completion marker or Ion's explicit pipeline/redirection error. It does not use prompt redraws as a completion signal.
-- The guest acceptance workflow is now manual-dispatch plus one explicit dated acceptance-sentinel push; ordinary code pushes do not trigger the guest. Code commits and host-side checks cannot accidentally trigger another expensive guest boot.
+- The guest acceptance workflow was initially manual-dispatch plus one dated acceptance sentinel. It now also triggers once after a successful main-branch Build Redox run; ordinary source-code pushes still do not boot QEMU. Code commits and host-side checks cannot accidentally trigger a guest boot.
 
 ## 3. CI evidence
 
@@ -45,7 +45,7 @@ The scheme's accepted mask omitted the low twelve POSIX creation-mode bits. Redo
 - Fast acceptance [#50321175285](https://github.com/zharia/orun/actions/runs/50321175285) passed the SFTP test build, SFTP unit tests and acceptance-framework tests, but failed the libssh2 rustfmt check. The formatting discrepancy was corrected in commit `25d2a526`.
 - Consolidated host acceptance [#50322294546](https://github.com/zharia/orun/actions/runs/50322294546) passed after the mode, unsupported-flag and profile-root regression changes: adapter tests, Cookbook patch validation, full OpenSSH backend contract, Redox cross-compilation, daemon configuration/secret tests and lockfile publication all passed. Basic Testing [#50322375959](https://github.com/zharia/orun/actions/runs/50322375959) and Integration Testing [#50322375870](https://github.com/zharia/orun/actions/runs/50322375870) also passed after the manual-only workflow guard and verifier checks.
 
-The guest workflow remains capped at 30 minutes, is manual-dispatch plus one explicit dated acceptance-sentinel push; ordinary code pushes do not trigger the guest, and reuses the fingerprinted Redox build cache. The base-image build is a separate WS-01 dependency; the kernel ABI defect means a corrected image rebuild is required before the final WS-10 guest run.
+The guest workflow remains capped at 30 minutes and reuses the fingerprinted Redox build cache. Ordinary code pushes do not trigger it; a successful image build triggers one consolidated run, with manual dispatch and the dated sentinel retained for explicit reruns. The base-image build is a separate WS-01 dependency; the kernel ABI defect means a corrected image rebuild is required before the final WS-10 guest run.
 
 ## 4. Current implementation contract
 
