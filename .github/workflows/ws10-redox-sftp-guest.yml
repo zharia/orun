@@ -2,8 +2,21 @@ name: WS-10 Redox guest SFTP integration (main acceptance)
 run-name: WS-10 guest acceptance · ${{ github.event_name }} · ${{ github.sha }}
 
 on:
-  # This is the expensive, final guest acceptance gate. Keep it opt-in;
-  # routine libssh2 host integration and Redox target checks run in the adapter CI.
+  # Run the final guest acceptance automatically when WS-10 inputs change.
+  # This avoids requiring a manual Actions dispatch for release-critical changes.
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ws10-redox-sftp-guest.yml'
+      - 'config/redox.env'
+      - 'patches/redox/**'
+      - 'scripts/redox/**'
+      - 'recipes/**'
+      - 'crates/orun-sftp-*/**'
+      - 'tests/redox/**'
+      - 'engineering/acceptance/**'
+      - 'Cargo.lock'
+  # Retain manual dispatch for deliberate re-acceptance against an existing commit.
   workflow_dispatch:
     inputs:
       base_run_id:
