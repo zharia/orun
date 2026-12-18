@@ -137,3 +137,7 @@ step-by-step debugging loop.
   retrieves the daemon's own libssh2 diagnostic log and process list.
 - [ ] Use the captured libssh2 trace and blocked direction to identify why the
   nonblocking handshake is not advancing on Redox.
+- [x] Explicitly set the connected Redox `TcpStream` nonblocking before
+  passing it to libssh2; do not rely solely on libssh2's internal mode probe.
+- [ ] Confirm guest trace reports progress beyond server KEXINIT and that
+  libssh2's blocking API readiness wait works for subsequent SFTP operations.

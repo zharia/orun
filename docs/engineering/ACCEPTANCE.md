@@ -356,3 +356,14 @@ itself is wrong. The verifier now launches this negative test in the
 background, captures the daemon log and process list after a bounded interval,
 and terminates any stuck test process. This will expose the exact libssh2
 failure/blocked direction on the next guest acceptance run.
+
+
+## Explicit Redox nonblocking socket setup
+
+The guest trace still stalled before the client KEXINIT despite the libssh2
+handshake loop being in API-nonblocking mode. To remove ambiguity about
+libssh2's configure-time socket-mode probe, the backend now explicitly calls
+`TcpStream::set_nonblocking(true)` on the connected Redox descriptor before
+transferring ownership to libssh2. Libssh2 then sees an already-nonblocking
+socket at startup; its API mode is switched back to blocking after KEX so
+subsequent synchronous SFTP calls use its readiness-wait path.

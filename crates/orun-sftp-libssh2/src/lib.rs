@@ -137,6 +137,16 @@ impl Libssh2Backend {
             }
         })?;
         let _ = tcp.set_nodelay(true);
+        // Set the physical descriptor nonblocking explicitly before libssh2
+        // starts. This avoids relying on libssh2's configure-time socket-mode
+        // probe being interpreted identically by the Redox libc/netstack pair.
+        tcp.set_nonblocking(true).map_err(|error| {
+            diagnostic(&format!(
+                "could not set TCP socket nonblocking: {error}"
+            ));
+            map_io_error(error)
+        })?;
+
         let mut session = Session::new().map_err(map_ssh_error)?;
         if std::env::var_os("ORUN_SFTP_DEBUG").is_some() {
             session.trace(
