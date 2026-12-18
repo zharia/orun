@@ -56,7 +56,7 @@ fn retry_ssh<T>(
                 if started.elapsed() >= timeout {
                     return Err(SshError::new(
                         ErrorCode::Session(LIBSSH2_ERROR_TIMEOUT),
-                        "SFTP request timed out",
+                        "SFTP request timeout",
                     ));
                 }
                 thread::sleep(Duration::from_millis(2));
@@ -448,7 +448,10 @@ impl RemoteFileSystem for Libssh2Backend {
             .remove(&handle.0)
             .ok_or(BackendError::InvalidHandle)?;
         let result = retry_ssh(self.request_timeout, || open.file.close());
-        if result.is_err() {
+        if matches!(
+            &result,
+            Err(error) if error.code() == ErrorCode::Session(LIBSSH2_ERROR_TIMEOUT)
+        ) {
             // File::drop performs one final native close. Keep that fallback
             // bounded if the explicit nonblocking close exhausted its deadline.
             self._session.set_timeout(100);
@@ -464,16 +467,17 @@ impl RemoteFileSystem for Libssh2Backend {
         if buffer.is_empty() {
             return Ok(0);
         }
+        let timeout = self.request_timeout;
         let open = self.handle_mut(handle)?;
         if !open.access.can_read() {
             return Err(BackendError::PermissionDenied);
         }
-        retry_io(self.request_timeout, || {
+        retry_io(timeout, || {
             open.file.seek(SeekFrom::Start(offset))
         })
         .map_err(map_io_error)?;
         let count = buffer.len().min(MAX_READ_PACKET);
-        retry_io(self.request_timeout, || open.file.read(&mut buffer[..count]))
+        retry_io(timeout, || open.file.read(&mut buffer[..count]))
             .map_err(map_io_error)
     }
     fn write(
@@ -485,6 +489,7 @@ impl RemoteFileSystem for Libssh2Backend {
         if buffer.is_empty() {
             return Ok(0);
         }
+        let timeout = self.request_timeout;
         let open = self.handle_mut(handle)?;
         if !open.access.can_write() {
             return Err(BackendError::PermissionDenied);
@@ -492,12 +497,12 @@ impl RemoteFileSystem for Libssh2Backend {
         // With SFTP APPEND set, the server selects EOF regardless of the
         // client offset. Otherwise use the caller's explicit byte offset.
         if !open.append {
-            retry_io(self.request_timeout, || {
+            retry_io(timeout, || {
                 open.file.seek(SeekFrom::Start(offset))
             })
             .map_err(map_io_error)?;
         }
-        retry_io(self.request_timeout, || {
+        retry_io(timeout, || {
             open.file
                 .write(&buffer[..buffer.len().min(MAX_WRITE_PACKET)])
         })
@@ -536,8 +541,9 @@ impl RemoteFileSystem for Libssh2Backend {
         Ok(convert_metadata(attrs))
     }
     fn metadata_handle(&mut self, handle: BackendHandle) -> Result<RemoteMetadata, BackendError> {
+        let timeout = self.request_timeout;
         let open = self.handle_mut(handle)?;
-        let attrs = retry_ssh(self.request_timeout, || open.file.stat())
+        let attrs = retry_ssh(timeout, || open.file.stat())
             .map_err(map_ssh_error)?;
         Ok(convert_metadata(attrs))
     }
@@ -556,7 +562,10 @@ impl RemoteFileSystem for Libssh2Backend {
                         None => {
                             let result =
                                 retry_ssh(self.request_timeout, || directory.close());
-                            if result.is_err() {
+                            if matches!(
+                                &result,
+                                Err(error) if error.code() == ErrorCode::Session(LIBSSH2_ERROR_TIMEOUT)
+                            ) {
                                 self._session.set_timeout(100);
                             }
                             return Err(BackendError::InvalidInput);
@@ -570,7 +579,10 @@ impl RemoteFileSystem for Libssh2Backend {
                 Err(error) if error.code() == ErrorCode::Session(LIBSSH2_ERROR_FILE) => break,
                 Err(error) => {
                     let result = retry_ssh(self.request_timeout, || directory.close());
-                    if result.is_err() {
+                    if matches!(
+                        &result,
+                        Err(error) if error.code() == ErrorCode::Session(LIBSSH2_ERROR_TIMEOUT)
+                    ) {
                         self._session.set_timeout(100);
                     }
                     return Err(map_ssh_error(error));
@@ -578,7 +590,9 @@ impl RemoteFileSystem for Libssh2Backend {
             }
         }
         retry_ssh(self.request_timeout, || directory.close()).map_err(|error| {
-            self._session.set_timeout(100);
+            if error.code() == ErrorCode::Session(LIBSSH2_ERROR_TIMEOUT) {
+                self._session.set_timeout(100);
+            }
             map_ssh_error(error)
         })?;
         Ok(entries)
@@ -622,8 +636,9 @@ impl RemoteFileSystem for Libssh2Backend {
         .map_err(map_ssh_error)
     }
     fn set_len(&mut self, handle: BackendHandle, len: u64) -> Result<(), BackendError> {
+        let timeout = self.request_timeout;
         let open = self.handle_mut(handle)?;
-        retry_ssh(self.request_timeout, || {
+        retry_ssh(timeout, || {
             open.file.setstat(FileStat {
                 size: Some(len),
                 uid: None,
@@ -636,15 +651,19 @@ impl RemoteFileSystem for Libssh2Backend {
         .map_err(map_ssh_error)
     }
     fn sync(&mut self, handle: BackendHandle) -> Result<(), BackendError> {
+        let timeout = self.request_timeout;
         let open = self.handle_mut(handle)?;
-        retry_ssh(self.request_timeout, || open.file.fsync()).map_err(map_ssh_error)
+        retry_ssh(timeout, || open.file.fsync()).map_err(map_ssh_error)
     }
 }
 impl Drop for Libssh2Backend {
     fn drop(&mut self) {
         let mut cleanup_timeout = self.request_timeout;
         for open in self.handles.values_mut() {
-            if retry_ssh(self.request_timeout, || open.file.close()).is_err() {
+            if matches!(
+                retry_ssh(self.request_timeout, || open.file.close()),
+                Err(error) if error.code() == ErrorCode::Session(LIBSSH2_ERROR_TIMEOUT)
+            ) {
                 cleanup_timeout = Duration::from_millis(100);
             }
         }
@@ -652,7 +671,10 @@ impl Drop for Libssh2Backend {
             self._session.set_timeout(100);
         }
         self.handles.clear();
-        if retry_ssh(cleanup_timeout, || self.sftp.shutdown()).is_err() {
+        if matches!(
+            retry_ssh(cleanup_timeout, || self.sftp.shutdown()),
+            Err(error) if error.code() == ErrorCode::Session(LIBSSH2_ERROR_TIMEOUT)
+        ) {
             self._session.set_timeout(100);
         }
     }
@@ -719,6 +741,7 @@ fn map_ssh_error(error: SshError) -> BackendError {
         ErrorCode::SFTP(11) => BackendError::AlreadyExists,
         ErrorCode::SFTP(14) => BackendError::NoSpace,
         ErrorCode::SFTP(19) => BackendError::NotDirectory,
+        ErrorCode::Session(LIBSSH2_ERROR_TIMEOUT) => BackendError::TimedOut,
         ErrorCode::Session(_) if error.message().to_ascii_lowercase().contains("timeout") => {
             BackendError::TimedOut
         }

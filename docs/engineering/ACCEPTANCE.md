@@ -327,3 +327,10 @@ Host builds retain the established blocking-mode behaviour. The host
 acceptance run `50268306553` passed before this change; the new native
 retry-loop unit tests and a fresh host/guest acceptance run are required
 before claiming this design is validated.
+The first fast acceptance pass for the nonblocking driver (`fac48327`,
+run `50270946873`) caught a Rust borrow-checker error: retry timeout values
+were read from `self` after a mutable handle borrow. The fix copies the
+`Duration` before borrowing the handle. The same pass identified rustfmt
+differences, now corrected. Retry deadline errors are classified explicitly
+as `TimedOut`, and the blocking fallback in ssh2-rs Drop is shortened only
+when an explicit close actually exhausts its retry deadline.

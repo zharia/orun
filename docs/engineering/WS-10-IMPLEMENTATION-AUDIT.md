@@ -379,3 +379,12 @@ after the real guest completes the write/readback path.
   driver.
 - [ ] Re-run the full Redox guest filesystem contract, including create,
   write/readback, append, rename, truncate, symlink, and delete.
+### First compile/format correction for `fac48327`
+- [x] Resolve all seven E0503 borrow errors by copying the request timeout
+  before borrowing an open handle.
+- [x] Correct rustfmt output in the backend.
+- [x] Map the explicit libssh2 timeout code to `BackendError::TimedOut`.
+- [x] Restrict short cleanup timeouts to actual retry-deadline exhaustion;
+  do not shorten the session timeout for ordinary close errors.
+- [ ] Re-run fast acceptance and host OpenSSH contract on the corrected source.
+- [ ] Re-run Redox guest acceptance on the corrected source.
