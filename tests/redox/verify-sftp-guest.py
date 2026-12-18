@@ -71,7 +71,7 @@ def run_command(child: pexpect.spawn, command: str, timeout: int = 30, answer_ye
                 f"Ion reported a pipeline/redirection error for {command!r}; "
                 f"captured output: {output[-4000:]!r}"
             )
-        status_match = re.search(re.escape(status_marker) + r"(\\d+)", output)
+        status_match = re.search(re.escape(status_marker) + r"(\d+)", output)
         if status_match is None:
             raise RuntimeError(
                 f"Ion command completed without an exit-status marker: "
