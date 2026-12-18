@@ -612,13 +612,13 @@ impl RemoteFileSystem for Libssh2Backend {
         self.validate_existing_path(path)?;
         retry_ssh(self.request_timeout, || self.sftp.unlink(Path::new(path))).map_err(map_ssh_error)
     }
-    fn create_directory(&mut self, path: &str) -> Result<(), BackendError> {
+    fn create_directory(&mut self, path: &str, mode: u32) -> Result<(), BackendError> {
         if self.path_exists(path)? {
             return Err(BackendError::AlreadyExists);
         }
         let canonical = self.canonical_new_path(path)?;
         retry_ssh(self.request_timeout, || {
-            self.sftp.mkdir(Path::new(&canonical), 0o755)
+            self.sftp.mkdir(Path::new(&canonical), (mode & 0o7777) as i32)
         })
         .map_err(map_ssh_error)
     }
