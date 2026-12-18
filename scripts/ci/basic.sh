@@ -86,7 +86,7 @@ grep -q 'make container_touch' .github/workflows/ws10-redox-guest-integration.ym
 grep -q 'orun-sftp-package-repo-' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'pkg test' tests/redox/verify-sftp-guest.py
 grep -q 'pkg install orun-sftp-daemon' tests/redox/verify-sftp-guest.py
-grep -q 'returned to the prompt before its completion marker' tests/redox/verify-sftp-guest.py
+grep -q 'ion: pipeline execution error:' tests/redox/verify-sftp-guest.py
 grep -q 'truncate-test.txt' tests/redox/verify-sftp-guest.py
 grep -q '^  workflow_dispatch:' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq "'tests/redox/acceptance-trigger-20261218'" .github/workflows/ws10-redox-sftp-guest.yml
