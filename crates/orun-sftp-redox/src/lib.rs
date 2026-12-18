@@ -11,7 +11,7 @@ use std::collections::HashMap;
 
 use orun_sftp_core::{
     AccessMode, BackendError, DirectorySnapshot, HandleError, HandleTable, OpenDirectoryRecord,
-    OpenFileRecord, OpenOptions, OpenResourceRecord, ProfileError, ProfileMount, ProfileName,
+    OpenFileRecord, OpenOptions, OpenResourceRecord, OpenStatRecord, ProfileError, ProfileMount, ProfileName,
     ProfileTable, RemoteDirectoryEntry, RemoteFileSystem, RemoteMetadata, RemoteObjectKind,
     SchemePath,
 };
@@ -20,14 +20,17 @@ use redox_scheme::scheme::{register_sync_scheme, SchemeState, SchemeSync};
 use syscall::data::Stat;
 use syscall::dirent::{DirentBuf, DirentKind, DirEntry};
 use syscall::error::{
-    Error, Result, EACCES, EBADF, ECONNRESET, EEXIST, EINVAL, EIO, EISDIR, ENOENT, ENOSPC,
-    ENOTDIR, EOPNOTSUPP, ETIMEDOUT, EXDEV, EBUSY,
+    Error, Result, EACCES, EBADF, ECONNRESET, EEXIST, EINVAL, EIO, EISDIR, ELOOP, ENOENT,
+    ENOSPC, ENOTDIR, EOPNOTSUPP, ETIMEDOUT, EXDEV, EBUSY,
 };
 use syscall::flag::{
-    AT_REMOVEDIR, O_ACCMODE, O_APPEND, O_CREAT, O_DIRECTORY, O_EXCL, O_RDONLY, O_RDWR, O_TRUNC,
-    O_WRONLY,
+    AT_REMOVEDIR, O_ACCMODE, O_APPEND, O_CREAT, O_DIRECTORY, O_EXCL, O_NOFOLLOW, O_RDONLY,
+    O_RDWR, O_STAT, O_TRUNC, O_WRONLY,
 };
 use syscall::schemev2::NewFdFlags;
+
+/// Redox protocol O_CLOEXEC is not part of syscall::flag::O_FCNTL_MASK.
+const O_CLOEXEC: usize = 0x0100_0000;
 
 /// One native scheme instance. Each profile has its own backend/session object.
 pub struct SftpScheme {
@@ -108,6 +111,7 @@ impl SftpScheme {
                     .metadata(&resolved.remote_path)
                     .map_err(map_backend_error)
             }
+            OpenResourceRecord::Stat(stat) => Ok(stat.metadata.clone()),
         }
     }
 
@@ -148,6 +152,7 @@ impl SftpScheme {
         let (profile, path) = match resource {
             OpenResourceRecord::File(file) => (&file.profile, &file.path),
             OpenResourceRecord::Directory(directory) => (&directory.profile, &directory.path),
+            OpenResourceRecord::Stat(stat) => (&stat.profile, &stat.path),
         };
         let suffix = path.as_relative_str();
         if suffix.is_empty() {
@@ -184,22 +189,58 @@ impl SftpScheme {
     }
 
     fn open_at_path(&mut self, path: SchemePath, flags: usize, fcntl_flags: u32) -> Result<OpenResult> {
+        let stat_only = flags & O_STAT != 0;
+        let nofollow = flags & O_NOFOLLOW != 0;
+
         let Some(profile) = path.profile().cloned() else {
-            if flags & O_ACCMODE != O_RDONLY
-                || flags & (O_CREAT | O_EXCL | O_TRUNC | O_APPEND) != 0
-            {
+            let supported = O_ACCMODE | O_DIRECTORY | O_STAT | O_NOFOLLOW | O_CLOEXEC;
+            if flags & !supported != 0 || fcntl_flags != 0 {
+                return Err(Error::new(EOPNOTSUPP));
+            }
+            if flags & O_ACCMODE != 0 && flags & O_ACCMODE != O_RDONLY {
                 return Err(Error::new(EISDIR));
             }
             return open_result(0);
         };
-        let resolved = self.resolved(&path)?;
+
         let supported_open_flags =
-            O_ACCMODE | O_CREAT | O_EXCL | O_TRUNC | O_APPEND | O_DIRECTORY;
+            O_ACCMODE | O_CREAT | O_EXCL | O_TRUNC | O_APPEND | O_DIRECTORY | O_STAT
+                | O_NOFOLLOW | O_CLOEXEC;
         if flags & !supported_open_flags != 0
             || fcntl_flags as usize & !O_APPEND != 0
         {
             return Err(Error::new(EOPNOTSUPP));
         }
+
+        let resolved = self.resolved(&path)?;
+        let backend = self.backends.get_mut(&profile).ok_or(Error::new(ENOENT))?;
+
+        // O_STAT is Redox's O_PATH: it creates a metadata-only descriptor and
+        // must not require read permission or allocate a remote SFTP file handle.
+        if stat_only {
+            if flags & (O_CREAT | O_EXCL | O_TRUNC | O_APPEND) != 0 || fcntl_flags != 0 {
+                return Err(Error::new(EINVAL));
+            }
+            let metadata = if nofollow {
+                backend.metadata(&resolved.remote_path)
+            } else {
+                backend.metadata_follow(&resolved.remote_path)
+            }
+            .map_err(map_backend_error)?;
+            if flags & O_DIRECTORY != 0 && metadata.kind != RemoteObjectKind::Directory {
+                return Err(Error::new(ENOTDIR));
+            }
+            let handle = self
+                .handles
+                .insert_stat(OpenStatRecord {
+                    profile,
+                    path: path.remote_path().clone(),
+                    metadata,
+                })
+                .map_err(map_handle_error)?;
+            return open_result(handle.raw());
+        }
+
         let access = match flags & O_ACCMODE {
             O_RDONLY => AccessMode::ReadOnly,
             O_WRONLY => AccessMode::WriteOnly,
@@ -213,6 +254,7 @@ impl SftpScheme {
         if exclusive && !create || truncate && !access.can_write() {
             return Err(Error::new(EINVAL));
         }
+
         let options = OpenOptions {
             create,
             exclusive,
@@ -220,20 +262,30 @@ impl SftpScheme {
             append,
         };
 
-        let backend = self.backends.get_mut(&profile).ok_or(Error::new(ENOENT))?;
-        let metadata = match backend.metadata(&resolved.remote_path) {
+        let metadata = if nofollow {
+            backend.metadata(&resolved.remote_path)
+        } else {
+            backend.metadata_follow(&resolved.remote_path)
+        };
+        let metadata = match metadata {
             Ok(metadata) => Some(metadata),
             Err(BackendError::NotFound) if create => None,
             Err(error) => return Err(map_backend_error(error)),
         };
 
         if let Some(metadata) = metadata {
+            if nofollow && metadata.kind == RemoteObjectKind::Symlink {
+                return Err(Error::new(ELOOP));
+            }
             if exclusive && create {
                 return Err(Error::new(EEXIST));
             }
             if metadata.kind == RemoteObjectKind::Directory {
                 if access.can_write() {
                     return Err(Error::new(EISDIR));
+                }
+                if flags & O_DIRECTORY == 0 && metadata.kind != RemoteObjectKind::Directory {
+                    return Err(Error::new(ENOTDIR));
                 }
                 let entries = backend
                     .read_directory(&resolved.remote_path)
@@ -251,26 +303,6 @@ impl SftpScheme {
             }
         } else if !create {
             return Err(Error::new(ENOENT));
-        } else if flags & O_DIRECTORY != 0 {
-            if access.can_write() {
-                return Err(Error::new(EISDIR));
-            }
-            backend
-                .create_directory(&resolved.remote_path)
-                .map_err(map_backend_error)?;
-            let entries = backend
-                .read_directory(&resolved.remote_path)
-                .map_err(map_backend_error)?;
-            let snapshot = DirectorySnapshot::new(entries).map_err(map_backend_error)?;
-            let handle = self
-                .handles
-                .insert_directory(OpenDirectoryRecord {
-                    profile,
-                    path: path.remote_path().clone(),
-                    snapshot,
-                })
-                .map_err(map_handle_error)?;
-            return open_result(handle.raw());
         }
 
         if flags & O_DIRECTORY != 0 {
@@ -296,6 +328,7 @@ impl SftpScheme {
         };
         open_result(handle.raw())
     }
+
 }
 
 impl Default for SftpScheme {
@@ -400,8 +433,10 @@ impl SchemeSync for SftpScheme {
             .get_resource(orun_sftp_core::SchemeHandle::from_raw(handle))
             .map_err(map_handle_error)?
             .clone();
-        let OpenResourceRecord::File(record) = resource else {
-            return Err(Error::new(EISDIR));
+        let record = match resource {
+            OpenResourceRecord::File(record) => record,
+            OpenResourceRecord::Directory(_) => return Err(Error::new(EISDIR)),
+            OpenResourceRecord::Stat(_) => return Err(Error::new(EBADF)),
         };
         if !record.access.can_read() {
             return Err(Error::new(EACCES));

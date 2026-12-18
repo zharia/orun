@@ -438,8 +438,21 @@ impl RemoteFileSystem for Libssh2Backend {
     }
 
     fn metadata(&mut self, path: &str) -> Result<RemoteMetadata, BackendError> {
-        self.validate_existing_path(path)?;
-        let attrs = self.sftp.lstat(Path::new(path)).map_err(map_ssh_error)?;
+        // Constrain the containing directory, but do not resolve the final
+        // component: lstat must be able to describe a symlink itself, including
+        // a dangling link or one whose target lies outside the profile root.
+        let canonical = if path == self.remote_root {
+            self.remote_root.clone()
+        } else {
+            self.canonical_new_path(path)?
+        };
+        let attrs = self.sftp.lstat(Path::new(&canonical)).map_err(map_ssh_error)?;
+        Ok(convert_metadata(attrs))
+    }
+
+    fn metadata_follow(&mut self, path: &str) -> Result<RemoteMetadata, BackendError> {
+        let canonical = self.canonical_path(path)?;
+        let attrs = self.sftp.stat(Path::new(&canonical)).map_err(map_ssh_error)?;
         Ok(convert_metadata(attrs))
     }
 

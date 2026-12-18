@@ -542,6 +542,14 @@ pub trait RemoteFileSystem {
 
     fn metadata(&mut self, path: &str) -> Result<RemoteMetadata, BackendError>;
 
+    /// Return target metadata after following remote symlinks.
+    ///
+    /// Backends that distinguish lstat from stat should override this method.
+    /// The default preserves compatibility with simple in-memory backends.
+    fn metadata_follow(&mut self, path: &str) -> Result<RemoteMetadata, BackendError> {
+        self.metadata(path)
+    }
+
     /// Return metadata for an already-open file handle (SFTP FSTAT semantics).
     fn metadata_handle(&mut self, handle: BackendHandle) -> Result<RemoteMetadata, BackendError>;
 
@@ -577,11 +585,20 @@ pub struct OpenDirectoryRecord {
     pub snapshot: DirectorySnapshot,
 }
 
-/// A Redox-visible resource can represent either an SFTP file or a directory.
+/// A metadata-only resource opened with Redox O_STAT/O_PATH.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OpenStatRecord {
+    pub profile: ProfileName,
+    pub path: RemotePath,
+    pub metadata: RemoteMetadata,
+}
+
+/// A Redox-visible resource can represent a file, directory, or metadata-only path.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum OpenResourceRecord {
     File(OpenFileRecord),
     Directory(OpenDirectoryRecord),
+    Stat(OpenStatRecord),
 }
 
 /// A checked mapping from Redox-visible resource IDs to backend resources.
@@ -618,6 +635,10 @@ impl HandleTable {
         record: OpenDirectoryRecord,
     ) -> Result<SchemeHandle, HandleError> {
         self.insert_resource(OpenResourceRecord::Directory(record))
+    }
+
+    pub fn insert_stat(&mut self, record: OpenStatRecord) -> Result<SchemeHandle, HandleError> {
+        self.insert_resource(OpenResourceRecord::Stat(record))
     }
 
     fn insert_resource(&mut self, record: OpenResourceRecord) -> Result<SchemeHandle, HandleError> {
