@@ -1266,6 +1266,42 @@ mod tests {
     }
 
     #[test]
+    fn frenameat_resolves_names_relative_to_an_open_profile_root() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let root = opened_id(
+            scheme
+                .openat(0, "archive", O_RDONLY | O_DIRECTORY, 0, &ctx)
+                .unwrap(),
+        );
+
+        assert_eq!(
+            scheme
+                .frenameat(root, "file.txt", root, "renamed.txt", 0, &ctx)
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            scheme
+                .backends
+                .get_mut(&ProfileName::parse("archive").unwrap())
+                .unwrap()
+                .metadata("/srv/root/renamed.txt")
+                .unwrap()
+                .size,
+            5
+        );
+        assert_eq!(
+            scheme
+                .backends
+                .get_mut(&ProfileName::parse("archive").unwrap())
+                .unwrap()
+                .metadata("/srv/root/file.txt"),
+            Err(BackendError::NotFound)
+        );
+    }
+
+    #[test]
     fn append_uses_remote_eof_and_sync_reaches_backend() {
         let mut scheme = scheme();
         let ctx = context();
