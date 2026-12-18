@@ -8,10 +8,14 @@ need git
 daemon_recipe="$ORUN_ROOT/patches/redox/0002-orun-sftp-daemon-package.patch"
 grep -Fq 'COOKBOOK_SOURCE="${COOKBOOK_SOURCE}/crates/orun-sftp-daemon"' "$daemon_recipe" ||
   die "daemon cookbook recipe must set the active source directory to its standalone Cargo package"
-grep -Fq 'COOKBOOK_SOURCE="${COOKBOOK_SOURCE}/crates/orun-sftp-transport-probe"' "$daemon_recipe" ||
-  die "transport probe cookbook recipe must set the active source directory to its standalone Cargo package"
+grep -Fq 'dependencies = ["libssh2"]' "$daemon_recipe" ||
+  die "SFTP daemon recipe must depend on the packaged Redox libssh2 library"
+grep -Fq 'LIBSSH2_SYS_USE_PKG_CONFIG=1' "$daemon_recipe" ||
+  die "SFTP daemon must link the packaged libssh2 rather than build a vendored copy"
+grep -Fq 'OPENSSL_NO_VENDOR=1' "$daemon_recipe" ||
+  die "SFTP daemon must link the packaged Redox OpenSSL library"
 grep -Fq 'cookbook_cargo' "$daemon_recipe" ||
-  die "SFTP recipes must invoke the Redox Cargo cross-compilation helper"
+  die "SFTP recipe must invoke the Redox Cargo cross-compilation helper"
 if grep -Fq 'PACKAGE_PATH=' "$daemon_recipe"; then
   die "SFTP recipes must not use the ineffective PACKAGE_PATH override"
 fi
