@@ -428,7 +428,7 @@ impl RemoteFileSystem for Libssh2Backend {
                 .open_mode(
                     Path::new(&canonical),
                     flags,
-                    options.mode & 0o7777,
+                    (options.mode & 0o7777) as i32,
                     OpenType::File,
                 )
         })
