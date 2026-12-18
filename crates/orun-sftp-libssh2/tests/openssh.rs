@@ -57,6 +57,27 @@ fn openssh_sftp_file_and_directory_round_trip() {
         Err(error) => panic!("unexpected fsync result: {error:?}"),
     }
     backend.close(handle).expect("close remote handle");
+    let collision = "/home/runner/ws10-collision.txt";
+    let existing = backend
+        .open(
+            collision,
+            AccessMode::WriteOnly,
+            OpenOptions {
+                create: true,
+                exclusive: true,
+                mode: 0o600,
+                ..OpenOptions::default()
+            },
+        )
+        .expect("create existing rename destination");
+    assert_eq!(backend.write(existing, 0, b"keep"), Ok(4));
+    backend.close(existing).expect("close existing rename destination");
+    assert!(
+        matches!(backend.rename(path, collision), Err(BackendError::AlreadyExists)),
+        "rename must preserve an existing destination"
+    );
+    assert_eq!(backend.metadata(collision).unwrap().size, 4);
+    backend.remove_file(collision).expect("remove rename collision fixture");
     backend.rename(path, renamed).expect("rename remote file");
     assert_eq!(backend.metadata(renamed).unwrap().size, 3);
     let root_entries = backend.read_directory("/home/runner").unwrap();
