@@ -207,3 +207,10 @@ send-side suppression intact.
 The receive-flags recipe helper and patch-stack validation passed host CI on
 `25dfa1d8`. The real Redox guest acceptance run for that commit is in
 progress; no guest filesystem acceptance is claimed yet.
+The first target build exposed an error in the recipe adjustment: the sed
+command also matched the fallback one-line macro and replaced its following
+`#endif`, leaving the header unterminated. The helper now uses an awk
+transformation that changes only the first (multi-line) receive macro and
+leaves the fallback branch and header guards intact. The target build itself
+reached the patched source and failed at this generated-header error; no guest
+acceptance was claimed.

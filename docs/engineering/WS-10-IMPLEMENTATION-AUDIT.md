@@ -204,3 +204,8 @@ eliminated the protocol-level race.
   pass host CI on `25dfa1d8`.
 - [ ] Confirm the target libssh2 package build applies the receive-flags
   adjustment and the real guest completes SSH key exchange.
+- [x] Correct the recipe transformation to modify only the first,
+  multi-line `LIBSSH2_SOCKET_RECV_FLAGS` definition; preserve the fallback
+  definition and `#endif`.
+- [ ] Rebuild the target package and verify the patched header remains
+  syntactically valid.
