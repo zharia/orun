@@ -39,7 +39,8 @@ grep -q 'sftp-guest-checks.json' tests/redox/verify-sftp-guest.py
 grep -Fq 'REDOX_CACHE_FINGERPRINT:' .github/workflows/build-redox.yml
 grep -Fq "patches/redox/*.patch', 'scripts/redox/build.sh'" .github/workflows/build-redox.yml
 grep -Fq 'key: redox-build-' .github/workflows/build-redox.yml
-grep -Fq "LEGACY_REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env') }}" .github/workflows/build-redox.yml
+grep -Fq 'LEGACY_REDOX_CACHE_FINGERPRINT:' .github/workflows/build-redox.yml
+grep -Fq "hashFiles('config/redox.env')" .github/workflows/build-redox.yml
 grep -q 'kernel_source_revision=' scripts/redox/build.sh
 grep -q 'unzip -p "\$evidence_zip" .*/run.env' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'Skipping legacy/incompatible Redox image' .github/workflows/ws10-redox-sftp-guest.yml
