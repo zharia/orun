@@ -156,8 +156,8 @@ a subsequent guest run.
 
 The authoritative guest workflow,
 [WS-10 Redox guest SFTP integration (main acceptance)](https://github.com/zharia/orun/actions/workflows/ws10-redox-sftp-guest.yml),
-is manual-dispatch only. A fresh run against the current `main` commit is still
-required. Do not close WS-10 or describe the feature as guest-accepted until
+supports both automatic push-triggered acceptance and manual dispatch. A fresh
+run against the corrected transport implementation is still required. Do not close WS-10 or describe the feature as guest-accepted until
 the probe, daemon startup, scheme registration, and full filesystem and
 symlink-confinement assertions pass in that guest.
 
@@ -225,3 +225,22 @@ TCP path from the Redox socket receive operation through libssh2's handshake.
 The unsupported TCP_NODELAY option should be handled deliberately (or
 documented as an expected unsupported optimisation), but must not be conflated
 with the KEX failure without evidence.
+
+
+## WS-10 libssh2 portability patch correction — 2026-12-18
+
+Source review of the upstream libssh2 1.10.0 `session.c` established that the
+previous `HAVE_DISABLED_NONBLOCKING` definition did not necessarily override
+the earlier `HAVE_O_NONBLOCK`, `HAVE_FIONBIO`, and related portability
+branches. The Redox Cookbook recipe patch now modifies the target
+`session.c` translation unit to suppress those nonblocking probes when
+`HAVE_DISABLED_NONBLOCKING` is enabled. This makes libssh2's existing
+disabled-nonblocking branches reachable and consistent in both
+`session_nonblock()` and `get_socket_nonblocking()`.
+
+The correction is committed on `main` at
+`83648eb341b964c2f836ed3cce729f149339e9b2`. This is a source-level correction
+to the ineffective prior patch, **not yet a proven guest transport fix**.
+The target package has not been rebuilt with this correction and no new guest
+run has been started. Effective target compile flags and the actual blocking
+socket behaviour remain to be evidenced. The KEX failure remains open.
