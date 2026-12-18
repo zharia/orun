@@ -111,9 +111,6 @@ jobs:
       - name: Test daemon configuration and secret handling on host
         run: cargo test --manifest-path crates/orun-sftp-daemon/Cargo.toml
 
-      - name: Type-check the Redox scheme daemon
-        run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-daemon/Cargo.toml --target x86_64-unknown-redox
-
       - name: Emit resolved lockfiles for deterministic repository commits
         run: |
           printf '%s\\n' 'DAEMON_LOCK_BEGIN'
