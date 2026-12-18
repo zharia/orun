@@ -29,6 +29,12 @@ assert not prompt.search(">>>"), "obsolete prompt must not be accepted"
 PY
 grep -q 'qemu-system-x86_64' scripts/redox/verify-boot.py
 grep -q 'write_run_env(run_env, values)' scripts/redox/verify-boot.py
+grep -q 'Arrow keys and enter select mode' scripts/redox/verify-boot.py
+grep -q 'child.send("\\r")' scripts/redox/verify-boot.py
+grep -q 'filesystem_failures' tests/redox/verify-sftp-guest.py
+grep -q 'remote_rename_relative' tests/redox/verify-sftp-guest.py
+grep -q 'local_rename' tests/redox/verify-sftp-guest.py
+grep -q 'sftp-guest-checks.json' tests/redox/verify-sftp-guest.py
 
 source config/redox.env
 [[ "$REDOX_REVISION" =~ ^[0-9a-f]{40}$ ]]
