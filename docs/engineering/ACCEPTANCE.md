@@ -219,3 +219,16 @@ basic string. TOML rejected the unsupported escape before the package build.
 The transformation now uses awk's literal `index()` prefix check instead,
 avoiding backslash escaping entirely while still matching only the first
 receive macro.
+## TOML recipe parsing failure — run 50259083040
+Guest run `50259083040` failed before package compilation. The generated
+libssh2 recipe contained an awk regular-expression escape (`\(`) inside a
+TOML multiline basic string. TOML rejected that escape while parsing
+`recipes/libs/libssh2/recipe.toml`; the guest was never booted and this run
+provides no evidence about the receive-flags correction.
+The recipe helper was then changed to use awk's literal `index()` prefix
+match, avoiding backslash escapes in the generated TOML script. It changes
+only the first, multi-line `LIBSSH2_SOCKET_RECV_FLAGS(session)` definition,
+preserves the fallback definition, and replaces the continuation line with
+`0`. The subsequent guest acceptance run is
+`50259249857` against `34d6ed5d`; it is still in progress at the time of
+this update. No target-build or guest-protocol success is claimed yet.

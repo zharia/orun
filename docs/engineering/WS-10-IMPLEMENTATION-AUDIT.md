@@ -214,3 +214,12 @@ eliminated the protocol-level race.
   parser and preserves first-occurrence-only replacement.
 - [ ] Confirm patch validation and target package build pass after this
   TOML-safe correction.
+- [x] Diagnose run 50259083040: TOML parser rejected an escaped parenthesis
+  in the generated libssh2 recipe before package compilation.
+- [x] Remove awk regular-expression escaping from the recipe helper by using
+  a literal `index()` prefix match; preserve the fallback macro and header.
+- [ ] Validate the TOML-safe helper in the target Cookbook package build.
+- [ ] Verify the built libssh2 header has receive flags set to zero and the
+  send flags unchanged.
+- [ ] Verify guest SSH key exchange, host-key pin enforcement, authentication,
+  scheme mounting, and the complete filesystem contract.
