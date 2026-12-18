@@ -630,24 +630,51 @@ impl SchemeSync for SftpScheme {
         flags: u32,
         _ctx: &CallerCtx,
     ) -> Result<usize> {
+        eprintln!(
+            "orun-sftp-redox: RENAME request old_dir={old_dir} old_path={old_path:?} new_dir={new_dir} new_path={new_path:?} flags=0x{flags:x}"
+        );
         if flags != 0 {
+            eprintln!("orun-sftp-redox: RENAME rejected unsupported flags=0x{flags:x}");
             return Err(Error::new(EOPNOTSUPP));
         }
-        let old = self.resolve_at(old_dir, old_path)?;
-        let new = self.resolve_at(new_dir, new_path)?;
-        let old_resolved = self.resolved(&old)?;
-        let new_resolved = self.resolved(&new)?;
+        let old = self.resolve_at(old_dir, old_path).map_err(|error| {
+            eprintln!("orun-sftp-redox: RENAME source resolution failed: {error:?}");
+            error
+        })?;
+        let new = self.resolve_at(new_dir, new_path).map_err(|error| {
+            eprintln!("orun-sftp-redox: RENAME destination resolution failed: {error:?}");
+            error
+        })?;
+        let old_resolved = self.resolved(&old).map_err(|error| {
+            eprintln!("orun-sftp-redox: RENAME source profile resolution failed: {error:?}");
+            error
+        })?;
+        let new_resolved = self.resolved(&new).map_err(|error| {
+            eprintln!("orun-sftp-redox: RENAME destination profile resolution failed: {error:?}");
+            error
+        })?;
         if old_resolved.profile != new_resolved.profile {
+            eprintln!("orun-sftp-redox: RENAME rejected cross-profile move");
             return Err(Error::new(EXDEV));
         }
         if old.remote_path().is_root() || new.remote_path().is_root() {
+            eprintln!("orun-sftp-redox: RENAME rejected profile-root path");
             return Err(Error::new(EBUSY));
         }
-        self.backends
-            .get_mut(&old_resolved.profile)
-            .ok_or(Error::new(ENOENT))?
+        let backend = self.backends.get_mut(&old_resolved.profile).ok_or(Error::new(ENOENT))?;
+        backend
             .rename(&old_resolved.remote_path, &new_resolved.remote_path)
-            .map_err(map_backend_error)?;
+            .map_err(|error| {
+                eprintln!(
+                    "orun-sftp-redox: backend RENAME failed from={:?} to={:?} error={error:?}",
+                    old_resolved.remote_path, new_resolved.remote_path
+                );
+                map_backend_error(error)
+            })?;
+        eprintln!(
+            "orun-sftp-redox: RENAME succeeded from={:?} to={:?}",
+            old_resolved.remote_path, new_resolved.remote_path
+        );
         Ok(0)
     }
 
@@ -1297,6 +1324,35 @@ mod tests {
         assert_eq!(
             scheme.getdents(file, buffer, 0).unwrap_err().errno,
             ENOTDIR
+        );
+    }
+
+    #[test]
+    fn renameat_resolves_relative_names_against_open_directory_handles() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let directory = opened_id(
+            scheme
+                .openat(0, "archive/sub", O_RDONLY | O_DIRECTORY, 0, &ctx)
+                .unwrap(),
+        );
+
+        assert_eq!(
+            scheme
+                .frenameat(directory, "file.txt", directory, "renamed.txt", 0, &ctx)
+                .unwrap(),
+            0
+        );
+
+        let profile = ProfileName::parse("archive").unwrap();
+        let backend = scheme.backends.get_mut(&profile).unwrap();
+        assert_eq!(
+            backend.metadata("/srv/root/sub/renamed.txt").unwrap().size,
+            5
+        );
+        assert_eq!(
+            backend.metadata("/srv/root/sub/file.txt"),
+            Err(BackendError::NotFound)
         );
     }
 
