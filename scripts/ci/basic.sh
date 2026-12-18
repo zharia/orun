@@ -36,8 +36,8 @@ grep -q 'remote_rename_relative' tests/redox/verify-sftp-guest.py
 grep -q 'local_rename' tests/redox/verify-sftp-guest.py
 grep -q 'sftp-guest-checks.json' tests/redox/verify-sftp-guest.py
 ! grep -q 'Boot the image and verify the SFTP daemon package' .github/workflows/build-redox.yml
-grep -Fq "REDOX_CACHE_FINGERPRINT: \${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh'" .github/workflows/build-redox.yml
-grep -Fq "key: redox-build-\${{ runner.os }}-\${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh'" .github/workflows/build-redox.yml
+grep -Fq "REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh'" .github/workflows/build-redox.yml
+grep -Fq "key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh'" .github/workflows/build-redox.yml
 ! grep -Fq "      - 'config/redox.env'" .github/workflows/redox-boot-verification.yml
 
 source config/redox.env
