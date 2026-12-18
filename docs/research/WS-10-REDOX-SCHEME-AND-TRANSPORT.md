@@ -2,7 +2,7 @@
 
 Date: 2026-12-16
 
-> **Current implementation note (2026-12-18):** This file preserves the historical transport research, including the Russh candidate investigation. Russh is not the production transport. ADR-0002 selects libssh2 through the Rust `ssh2` bindings. Current code, CI evidence and the remaining guest acceptance gate are tracked in [the WS-10 implementation audit](../engineering/WS-10-IMPLEMENTATION-AUDIT.md).
+> **Current implementation note (2026-12-18):** This file preserves the historical transport research, including the Russh candidate investigation. Russh is not the production transport. ADR-0006 selects libssh2 through the Rust `ssh2` bindings. Current code, CI evidence and the remaining guest acceptance gate are tracked in [the WS-10 implementation audit](../engineering/WS-10-IMPLEMENTATION-AUDIT.md).
 
 ## 1. Redox scheme integration
 
@@ -271,7 +271,7 @@ This is a compiled, tested host-side SchemeSync adapter, not yet a functioning S
 - Remote symlink confinement, strict host-key verification, credentials, TCP/DNS, entropy and crypto compatibility remain transport gates.
 - Metadata fields unavailable through the current backend contract (notably remote ownership and timestamps) are not fabricated as authoritative values; the adapter currently supplies conservative synthetic stat fields.
 
-The next gates are therefore target compilation and guest registration, followed by a real outbound SFTP backend. Do not mark WS-10 complete or ADR-0002 accepted until those gates and end-to-end interoperability tests pass.
+The next gates are therefore target compilation and guest registration, followed by a real outbound SFTP backend. Do not mark WS-10 complete or ADR-0006 accepted until those gates and end-to-end interoperability tests pass.
 
 
 ## 13. First successful Redox target cross-compilation
