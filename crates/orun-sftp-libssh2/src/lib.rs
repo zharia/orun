@@ -46,7 +46,7 @@ struct OpenHandle {
 pub struct Libssh2Backend {
     handles: HashMap<u64, OpenHandle>,
     sftp: Sftp,
-    session: Session,
+    _session: Session,
     remote_root: String,
     next_handle: Option<u64>,
 }
@@ -114,7 +114,7 @@ impl Libssh2Backend {
         Ok(Self {
             handles: HashMap::new(),
             sftp,
-            session,
+            _session: session,
             remote_root,
             next_handle: Some(1),
         })
@@ -256,8 +256,9 @@ impl RemoteFileSystem for Libssh2Backend {
         open.file
             .seek(SeekFrom::Start(offset))
             .map_err(map_io_error)?;
+        let count = buffer.len().min(MAX_READ_PACKET);
         open.file
-            .read(&mut buffer[..buffer.len().min(MAX_READ_PACKET)])
+            .read(&mut buffer[..count])
             .map_err(map_io_error)
     }
 
