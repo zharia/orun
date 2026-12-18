@@ -337,3 +337,22 @@ Libssh2 handles EAGAIN internally by waiting for socket readiness and applying
 the configured timeout. The explicit raw-descriptor `fcntl` restoration and
 its direct `libc` dependency have been removed. This avoids defeating
 libssh2's readiness wait and preserves bounded synchronous SFTP operations.
+
+
+## WS-10 run 85 guest result
+
+Run 85 (`50245704294`, commit `36531ff0`) rebuilt libssh2 from the updated
+Cookbook recipe: the cache validator detected changed build inputs, discarded
+the compiled outputs, and the Cookbook reported `cook libssh2 - successful`.
+The guest still stalled during the wrong-host-key connection: OpenSSH received
+the guest's libssh2 1.10.0 identification and sent KEXINIT, but did not receive
+the client's KEXINIT before QEMU was terminated. Package publication and
+installation succeeded.
+
+The verifier's foreground negative-test invocation prevented it from reading
+the daemon's redirected diagnostic log when the handshake stalled. That is an
+observability defect in the verifier, not evidence that the host-key check
+itself is wrong. The verifier now launches this negative test in the
+background, captures the daemon log and process list after a bounded interval,
+and terminates any stuck test process. This will expose the exact libssh2
+failure/blocked direction on the next guest acceptance run.

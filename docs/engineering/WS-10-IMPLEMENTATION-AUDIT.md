@@ -128,3 +128,12 @@ step-by-step debugging loop.
 - [x] Keep the socket physically nonblocking after libssh2 transport startup;
   use libssh2 blocking API mode to wait for readiness and enforce timeouts.
 - [ ] Verify the restored socket mode with the complete guest filesystem suite.
+## Run 85 diagnostic recovery
+- [x] Confirm cache invalidation rebuilt libssh2 after removal of the forced
+  blocking macro.
+- [x] Confirm the guest still stalled after server KEXINIT; no client KEXINIT
+  reached OpenSSH before the harness ended the guest.
+- [x] Correct the negative host-key test so it runs in the background and
+  retrieves the daemon's own libssh2 diagnostic log and process list.
+- [ ] Use the captured libssh2 trace and blocked direction to identify why the
+  nonblocking handshake is not advancing on Redox.
