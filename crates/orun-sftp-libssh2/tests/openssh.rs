@@ -73,13 +73,36 @@ fn openssh_sftp_file_and_directory_round_trip() {
     assert_eq!(backend.write(existing, 0, b"keep"), Ok(4));
     backend.close(existing).expect("close existing rename destination");
     assert!(
-        matches!(backend.rename(path, collision), Err(BackendError::AlreadyExists)),
+        matches!(backend.rename(path, collision, false), Err(BackendError::AlreadyExists)),
         "rename must preserve an existing destination"
     );
     assert_eq!(backend.metadata(collision).unwrap().size, 4);
     backend.remove_file(collision).expect("remove rename collision fixture");
-    backend.rename(path, renamed).expect("rename remote file");
+    let replace_target = backend
+        .open(
+            renamed,
+            AccessMode::WriteOnly,
+            OpenOptions {
+                create: true,
+                exclusive: true,
+                mode: 0o600,
+                ..OpenOptions::default()
+            },
+        )
+        .expect("create replaceable rename destination");
+    assert_eq!(backend.write(replace_target, 0, b"old"), Ok(3));
+    backend.close(replace_target).expect("close replaceable destination");
+    backend
+        .rename(path, renamed, true)
+        .expect("rename with destination replacement");
     assert_eq!(backend.metadata(renamed).unwrap().size, 3);
+    let replaced = backend
+        .open(renamed, AccessMode::ReadOnly, OpenOptions::default())
+        .expect("open replaced rename destination");
+    let mut replaced_contents = [0u8; 4];
+    assert_eq!(backend.read(replaced, 0, &mut replaced_contents), Ok(3));
+    assert_eq!(&replaced_contents[..3], b"alp");
+    backend.close(replaced).expect("close replaced destination");
     let root_entries = backend.read_directory("/home/runner").unwrap();
     assert!(!root_entries.iter().any(|entry| entry.name == "."));
     assert!(!root_entries.iter().any(|entry| entry.name == ".."));
