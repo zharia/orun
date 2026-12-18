@@ -56,7 +56,7 @@ The guest verifier must respect Ion's command syntax rather than assuming POSIX 
 Host Cargo registry and Git checkouts, the Redox build tree and the OCI base image are cached together. Cache snapshots use run/attempt-scoped keys because GitHub cache entries are immutable; the fingerprint restore prefix lets each subsequent run restore a compatible snapshot and publish a newer one, including after a failed or interrupted build. The guest workflow exports `redox-base` to an OCI archive before saving the snapshot.
 
 
-## Latest guest acceptance finding
+## Historical guest findings from the superseded Russh implementation
 
 Run 44 ([CI run](https://github.com/zharia/orun/actions/runs/50125537226)) established three useful facts: the restored container toolchain is reusable without bootstrap; the package build and signed repository publication succeed; and the host OpenSSH transport contract, including append semantics, passes. Its guest stage failed in the test harness before repository testing, with `NameError: name 'repo_config' is not defined`. The repository URL had already been written to `/etc/pkg.d/50_orun`; Redox `pkg` consumes that file directly, so the stale extra command was removed. This is a harness correction, not a demonstrated Redox package-manager or SFTP-scheme failure. The next guest run must establish repository reachability, package installation, daemon startup, `/scheme/sftp` registration, and the full filesystem contract before WS-10 can be marked complete.
 
@@ -78,11 +78,11 @@ Run the focused suite with the pinned nightly toolchain:
 cargo +nightly test --manifest-path crates/orun-sftp-redox/Cargo.toml
 ```
 
-The WS-10 adapter workflow runs this host suite before cross-compilation. It is triggered on `main` for changes to the SFTP core, scheme adapter, libssh2 backend, daemon, Redox patches/scripts and its own workflow. Thus ordinary scheme logic changes get rapid host feedback without waiting for the full Redox guest build. Keep the guest workflow for package installation, actual `/scheme/sftp` registration and end-to-end Redox acceptance. Remote symlink confinement remains a Russh-backend responsibility and must be covered by the host OpenSSH integration tests as well as guest acceptance.
+The WS-10 adapter workflow runs this host suite before Redox scheme-adapter cross-compilation. Remote symlink confinement is a libssh2-backend responsibility and is covered by the host OpenSSH integration tests as well as guest acceptance.
 
 ## CI policy
 
-The fast workflow runs formatting, transport-independent tests, Russh unit tests and Python syntax checks. Host OpenSSH protocol tests are an explicit stage, using a real server. The Redox guest workflow remains the final acceptance gate and must retain its guest console, daemon, OpenSSH, package repository and structured result evidence.
+The fast workflow runs formatting, transport-independent tests, libssh2 backend unit tests and Python syntax checks. Host OpenSSH protocol tests are an explicit stage, using a real server. The Redox guest workflow remains the final acceptance gate and must retain its guest console, daemon, OpenSSH, package repository and structured result evidence.
 
 Failure domains are classified as infrastructure, cache, toolchain, package, SSH authentication, SSH protocol, filesystem, test harness or unclassified. Classification does not replace root-cause analysis.
 
@@ -149,8 +149,6 @@ This evidence corrects the earlier working diagnosis: the failure boundary is no
 Commit 25789c0def81f668421fc6494ae5268a7386328d adds an explicit event when the outer `connect_stream` timeout expires before a handle is returned. This is diagnostic instrumentation, not a transport fix. The next guest run must capture that event or a successful post-connect marker. If it times out, investigate the exact Russh 0.66.1 KEX completion path between `Handler::kex_done`, encrypted-state installation, oneshot signalling and `connect_stream` handle construction. Do not alter authentication or filesystem code without evidence that execution reaches those stages. WS-10 and issue #5 remain open.
 
 
-## Historical Russh investigation (superseded)
-
 WS-10 previously used Russh. Repeated guest attempts completed TCP connection, key exchange and pinned host-key verification but stalled before authentication. The final diagnostic run, [Run 62](https://github.com/zharia/orun/actions/runs/50187792572), recorded a wake without a subsequent poll in the Russh connection path. These results explain why the implementation was abandoned; they are not an active debugging workstream.
 
-The Russh backend and standalone probe have been removed from the production repository. Do not revive the Tokio/Russh diagnostic loop. The active acceptance path is the blocking libssh2 backend: run the host OpenSSH contract in the WS-10 adapter workflow, cross-compile the daemon for Redox, then manually dispatch the guest workflow and verify the full filesystem contract. WS-10 remains open until that guest run passes.
+The Russh backend and standalone probe have been removed from the production repository. Do not revive the Tokio/Russh diagnostic loop. The active acceptance path is the blocking libssh2 backend: run the host OpenSSH contract in the WS-10 adapter workflow, build the package through the pinned Redox Cookbook environment, then manually dispatch the guest workflow and verify the full filesystem contract. WS-10 remains open until that guest run passes.
