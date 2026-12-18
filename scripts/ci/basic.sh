@@ -49,12 +49,7 @@ grep -q 'workflow_dispatch:' .github/workflows/redox-boot-verification.yml
 grep -q 'actions/download-artifact@v4' .github/workflows/redox-boot-verification.yml
 grep -q 'persistence_across_qemu_restart' scripts/redox/verify-boot.py
 grep -Fq 'COOKBOOK_SOURCE="${COOKBOOK_SOURCE}/crates/orun-sftp-daemon"' patches/redox/0002-orun-sftp-daemon-package.patch
-grep -Fq 'COOKBOOK_SOURCE="${COOKBOOK_SOURCE}/crates/orun-sftp-transport-probe"' patches/redox/0002-orun-sftp-daemon-package.patch
 ! grep -Fq 'PACKAGE_PATH=' patches/redox/0002-orun-sftp-daemon-package.patch
-grep -q 'RUSSH_PROBE result=PASS' tests/redox/verify-sftp-guest.py
-grep -q 'tokio_timer=starting' crates/orun-sftp-transport-probe/src/main.rs
-grep -q 'tokio_timer=completed' crates/orun-sftp-transport-probe/src/main.rs
-grep -Fq 'for ext_info_disabled in (True, False):' tests/redox/verify-sftp-guest.py
 grep -q '^+cookbook_cargo$' patches/redox/0002-orun-sftp-daemon-package.patch
 
 # The expensive image build is manual; keep its entrypoint and artifacts coupled.
@@ -89,8 +84,6 @@ grep -q 'make container_touch' .github/workflows/ws10-redox-guest-integration.ym
 grep -q 'orun-sftp-package-repo-' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'pkg test' tests/redox/verify-sftp-guest.py
 grep -q 'pkg install orun-sftp-daemon' tests/redox/verify-sftp-guest.py
-grep -q 'pkg install orun-sftp-daemon orun-sftp-transport-probe' tests/redox/verify-sftp-guest.py
-grep -q 'ORUN_RUSSH_PROBE_HOST_KEY": host_key' tests/redox/verify-sftp-guest.py
 grep -q -- '--repo-url' tests/redox/verify-sftp-guest.py
 grep -q 'SHA256SUMS' scripts/redox/update-sftp-image.sh
 if grep -Eq 'prepare\.sh|make .*rp\.orun-sftp-daemon|fuse-overlayfs|slirp4netns' scripts/redox/update-sftp-image.sh; then
@@ -104,8 +97,11 @@ grep -q 'ssh_wrong_host_key_rejection=passed' tests/redox/verify-sftp-guest.py
 grep -q 'dangling_symlink=passed' tests/redox/verify-sftp-guest.py
 grep -q 'Permission denied' tests/redox/verify-sftp-guest.py
 grep -Fq "printf 'ORUN_FROM_HOST" .github/workflows/ws10-redox-adapter.yml
-grep -q 'openssh_sftp_file_and_directory_round_trip' crates/orun-sftp-russh/tests/openssh.rs
-grep -q 'flags |= OpenFlags::APPEND' crates/orun-sftp-russh/src/lib.rs
+grep -q 'openssh_sftp_file_and_directory_round_trip' crates/orun-sftp-libssh2/tests/openssh.rs
+grep -q 'flags |= OpenFlags::APPEND' crates/orun-sftp-libssh2/src/lib.rs
+grep -q 'dependencies = ["libssh2"]' patches/redox/0002-orun-sftp-daemon-package.patch
+grep -q 'LIBSSH2_SYS_USE_PKG_CONFIG=1' patches/redox/0002-orun-sftp-daemon-package.patch
+grep -q 'libssh2_guest_transport' tests/redox/verify-sftp-guest.py
 grep -Fq 'github.run_attempt' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'github.run_attempt' .github/workflows/build-redox.yml
 if grep -q 'ListenAddress 127.0.0.1' .github/workflows/ws10-redox-guest-integration.yml; then
