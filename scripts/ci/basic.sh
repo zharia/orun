@@ -97,6 +97,7 @@ grep -q 'const RENAME_NOREPLACE: u32 = 0x01' crates/orun-sftp-redox/src/lib.rs
 grep -q 'flags & !RENAME_NOREPLACE' crates/orun-sftp-redox/src/lib.rs
 grep -q 'frenameat_rejects_unsupported_renameat2_flags' crates/orun-sftp-redox/src/lib.rs
 grep -q 'frenameat_noreplace_preserves_an_existing_destination' crates/orun-sftp-redox/src/lib.rs
+grep -q 'frenameat_replaces_existing_destination_without_noreplace_flag' crates/orun-sftp-redox/src/lib.rs
 grep -q 'self.sftp.lstat(Path::new(&entry))' crates/orun-sftp-libssh2/src/lib.rs
 grep -q 'RENAME request old_dir=' crates/orun-sftp-redox/src/lib.rs
 grep -q 'posix-rename@openssh.com' crates/orun-sftp-libssh2/src/lib.rs
