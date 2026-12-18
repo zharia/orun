@@ -2,7 +2,7 @@
 
 **Status:** OPEN — guest transport failure unresolved  
 **Last reviewed:** 2026-12-18  
-**Current baseline:** run-84 transport correction pending commit  
+**Current baseline:** `36531ff0203e44677b88ba5f45e1927ee60c133c` 
 **Authoritative failure:** [Guest acceptance run 50239233766](https://github.com/zharia/orun/actions/runs/50239233766)
 
 This checklist is the implementation gate for WS-10. It distinguishes source review,
