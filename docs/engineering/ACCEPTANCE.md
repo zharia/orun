@@ -127,3 +127,36 @@ The guest acceptance workflow must build `orun-sftp-daemon` from the same Ọ̀r
 The previous Russh daemon completed TCP connection, key exchange and host-key verification but stalled before authentication. Run 62's wake/poll instrumentation narrowed the failure to the Russh session driver. That implementation and all direct-Russh probes have been removed. No further diagnosis or remediation of Russh is planned.
 
 The active transport is libssh2. Its host OpenSSH filesystem contract now passes, the scheme adapter cross-compiles for Redox, and the package recipe validates against the pinned Cookbook source. The remaining work is to build the daemon with the Cookbook's target libssh2/OpenSSL 3 packages and complete the manual unmodified-guest acceptance workflow.
+
+
+## WS-10 current acceptance status — 2026-12-18
+
+The libssh2 migration and its diagnostic instrumentation are on `main` at
+`0644610c42f39ce8a6f1a76c9fc53fac1f1b7d68`. All five push-triggered workflows
+for this exact commit completed successfully:
+
+- [Engineering acceptance, run 50203277718](https://github.com/zharia/orun/actions/runs/50203277718).
+- [Basic Testing, run 50203277780](https://github.com/zharia/orun/actions/runs/50203277780).
+- [Integration Testing, run 50203277649](https://github.com/zharia/orun/actions/runs/50203277649).
+- [Website deployment, run 50203277746](https://github.com/zharia/orun/actions/runs/50203277746).
+- [WS-10 scheme adapter and libssh2 host acceptance, run 50203277638](https://github.com/zharia/orun/actions/runs/50203277638).
+
+The WS-10 workflow completed every step successfully: native adapter API tests,
+Cookbook patch validation, the complete libssh2/OpenSSH backend contract,
+Redox adapter cross-compilation, daemon configuration/secret tests, and
+deterministic lockfile publication.
+
+These results establish host-side and cross-compilation acceptance only. They
+do **not** establish that libssh2 completes its SSH handshake inside an
+unmodified Redox guest. The latest guest evidence remains run
+[50201102954](https://github.com/zharia/orun/actions/runs/50201102954), which
+timed out during key exchange after the host received the guest identification
+and sent KEXINIT. The current trace-enabled build has not yet been exercised by
+a subsequent guest run.
+
+The authoritative guest workflow,
+[WS-10 Redox guest SFTP integration (main acceptance)](https://github.com/zharia/orun/actions/workflows/ws10-redox-sftp-guest.yml),
+is manual-dispatch only. A fresh run against the current `main` commit is still
+required. Do not close WS-10 or describe the feature as guest-accepted until
+the probe, daemon startup, scheme registration, and full filesystem and
+symlink-confinement assertions pass in that guest.
