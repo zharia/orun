@@ -549,12 +549,15 @@ impl RemoteFileSystem for Libssh2Backend {
         })
     }
     fn metadata(&mut self, path: &str) -> Result<RemoteMetadata, BackendError> {
-        // Preserve the profile-root confinement check even though lstat does
-        // not follow the final component. This is the established public
-        // metadata contract for paths supplied by the scheme.
-        let canonical = self.validate_existing_path(path)?;
-        let attrs = retry_ssh(self.request_timeout, || self.sftp.lstat(Path::new(&canonical)))
-            .map_err(map_ssh_error)?;
+        // LSTAT must describe the directory entry itself, including dangling
+        // symlinks. Validate the followed target separately for confinement,
+        // but do not use that target path for the final LSTAT request.
+        let entry = self.canonical_new_path(path)?;
+        self.validate_existing_path(path)?;
+        let attrs = retry_ssh(self.request_timeout, || {
+            self.sftp.lstat(Path::new(&entry))
+        })
+        .map_err(map_ssh_error)?;
         Ok(convert_metadata(attrs))
     }
     fn metadata_nofollow(&mut self, path: &str) -> Result<RemoteMetadata, BackendError> {
