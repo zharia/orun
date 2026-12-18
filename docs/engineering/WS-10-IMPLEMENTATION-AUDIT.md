@@ -209,3 +209,8 @@ eliminated the protocol-level race.
   definition and `#endif`.
 - [ ] Rebuild the target package and verify the patched header remains
   syntactically valid.
+- [x] Replace the invalid awk regular-expression escapes in the TOML recipe
+  string with a literal `index()` prefix test; this avoids TOML's escape
+  parser and preserves first-occurrence-only replacement.
+- [ ] Confirm patch validation and target package build pass after this
+  TOML-safe correction.

@@ -214,3 +214,8 @@ transformation that changes only the first (multi-line) receive macro and
 leaves the fallback branch and header guards intact. The target build itself
 reached the patched source and failed at this generated-header error; no guest
 acceptance was claimed.
+The first awk correction used escaped parentheses inside a TOML multiline
+basic string. TOML rejected the unsupported escape before the package build.
+The transformation now uses awk's literal `index()` prefix check instead,
+avoiding backslash escaping entirely while still matching only the first
+receive macro.

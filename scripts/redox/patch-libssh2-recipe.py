@@ -29,7 +29,7 @@ def main() -> int:
     if "cookbook_configure" not in body:
         raise SystemExit("libssh2 build script lacks cookbook_configure")
     adjustment = """awk '
-  !done && /^#define LIBSSH2_SOCKET_RECV_FLAGS\\(session\\)/ {
+  !done && index($0, "#define LIBSSH2_SOCKET_RECV_FLAGS(session)") == 1 {
     print
     if (getline <= 0) exit 1
     print "    0"
