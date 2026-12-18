@@ -41,10 +41,10 @@ jobs:
         id: redox-cache
         uses: actions/cache/restore@v4
         with:
+          # sccache is mutable and may still be writing after a timeout;
+          # exclude it so resumable cache snapshots remain stable.
           path: |
             .cache/redox
-            # sccache is a mutable compiler cache and may still be writing
-            # after a timed-out build; exclude it so cache snapshots are atomic.
             !.cache/redox/build/podman/.cache/sccache
             .cache/redox-base.oci.tar
             ~/.cargo/registry
@@ -172,10 +172,10 @@ jobs:
         if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
         uses: actions/cache/save@v4
         with:
+          # sccache is mutable and may still be writing after a timeout;
+          # exclude it so resumable cache snapshots remain stable.
           path: |
             .cache/redox
-            # sccache is a mutable compiler cache and may still be writing
-            # after a timed-out build; exclude it so cache snapshots are atomic.
             !.cache/redox/build/podman/.cache/sccache
             .cache/redox-base.oci.tar
             ~/.cargo/registry
