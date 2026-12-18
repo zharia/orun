@@ -20,7 +20,7 @@ jobs:
   build:
     name: Build pinned Redox x86_64 desktop image
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    timeout-minutes: 30
     steps:
       - name: Check out Ọ̀run
         uses: actions/checkout@v4
@@ -36,23 +36,23 @@ jobs:
             .cache/redox-base.oci.tar
             ~/.cargo/registry
             ~/.cargo/git
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/*.sh', 'scripts/redox/*.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
+            redox-build-${{ runner.os }}-
 
       - name: Validate cached Redox build inputs
         shell: bash
         env:
-          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env') }}
+          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/*.sh', 'scripts/redox/*.py') }}
           LEGACY_REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env') }}
         run: |
           set -euo pipefail
           if [[ -d .cache/redox/.git ]]; then
             cached_fingerprint="$(cat .cache/redox/.orun-cache-fingerprint 2>/dev/null || true)"
             if [[ "$cached_fingerprint" != "$REDOX_CACHE_FINGERPRINT" ]]; then
-              # Cache compatibility follows Redox source/configuration only.
-              # Cargo's own fingerprints incrementally rebuild changed SFTP crates;
-              # invalidating the entire Redox tree discards over an hour of work.
+              # Keep the expensive Redox source/build tree when upstream inputs
+              # are unchanged. Cookbook recipe fingerprints rebuild only packages
+              # affected by changed local Redox patches; do not cold-build the image.
               legacy_base="df5bae80571bf4e9fab9f79c15e7dde5384c5593"
               if [[ "$cached_fingerprint" == "$LEGACY_REDOX_CACHE_FINGERPRINT" ]]; then
                 echo "Migrating the verified legacy cache to the Redox-build fingerprint."
