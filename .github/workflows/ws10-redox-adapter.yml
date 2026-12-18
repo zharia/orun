@@ -8,12 +8,11 @@ on:
     paths:
       - "crates/orun-sftp-core/**"
       - "crates/orun-sftp-redox/**"
-      - "crates/orun-sftp-russh/**"
+      - "crates/orun-sftp-libssh2/**"
       - "crates/orun-sftp-daemon/**"
       - "patches/redox/**"
       - "scripts/redox/**"
       - "config/redox.env"
-      - "crates/orun-sftp-transport-probe/**"
       - ".github/workflows/ws10-redox-adapter.yml"
   workflow_dispatch:
 
@@ -101,39 +100,19 @@ jobs:
             echo "ORUN_SFTP_TEST_WRONG_HOST_KEY=$(sudo cat /tmp/orun-ws10-wrong-host-key.pub)"
           } >> "$GITHUB_ENV"
 
-      - name: Probe Russh KEX completion across runtime and EXT_INFO variants
+      - name: Test complete libssh2 backend contract against host OpenSSH
         env:
           ORUN_SFTP_DEBUG: "1"
-        run: cargo test --manifest-path crates/orun-sftp-russh/Cargo.toml --test openssh russh_connect_stream_kex_runtime_and_ext_info_matrix -- --ignored --nocapture
-
-      - name: Test complete Russh backend contract on host
-        env:
-          ORUN_SFTP_DEBUG: "1"
-        run: cargo test --manifest-path crates/orun-sftp-russh/Cargo.toml --test openssh -- --ignored --nocapture
-
-      - name: Exercise standalone direct-Russh executable against host OpenSSH
-        shell: bash
-        run: |
-          set -euo pipefail
-          export ORUN_RUSSH_PROBE_HOST=127.0.0.1
-          export ORUN_RUSSH_PROBE_PORT=2222
-          export ORUN_RUSSH_PROBE_USERNAME="$ORUN_SFTP_TEST_USERNAME"
-          export ORUN_RUSSH_PROBE_PASSWORD="$ORUN_SFTP_TEST_PASSWORD"
-          export ORUN_RUSSH_PROBE_HOST_KEY="$ORUN_SFTP_TEST_HOST_KEY"
-          cargo run --locked --manifest-path crates/orun-sftp-transport-probe/Cargo.toml
-          ORUN_RUSSH_PROBE_DISABLE_EXT_INFO=1 cargo run --locked --manifest-path crates/orun-sftp-transport-probe/Cargo.toml
+        run: cargo test --manifest-path crates/orun-sftp-libssh2/Cargo.toml --test openssh -- --ignored --nocapture
 
       - name: Cross-compile adapter for Redox
         run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-redox/Cargo.toml --target x86_64-unknown-redox
-
-      - name: Cross-compile standalone direct-Russh transport probe for Redox
-        run: cargo +nightly check --locked -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-transport-probe/Cargo.toml --target x86_64-unknown-redox
 
       - name: Test daemon configuration and secret handling on host
         run: cargo test --manifest-path crates/orun-sftp-daemon/Cargo.toml
 
       - name: Type-check the Redox scheme daemon
-        run: cargo +nightly check --locked -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-daemon/Cargo.toml --target x86_64-unknown-redox
+        run: cargo +nightly check -Z build-std=std,panic_abort --manifest-path crates/orun-sftp-daemon/Cargo.toml --target x86_64-unknown-redox
 
       - name: Emit resolved lockfiles for deterministic repository commits
         run: |
