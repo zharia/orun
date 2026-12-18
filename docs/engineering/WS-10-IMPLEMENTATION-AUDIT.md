@@ -326,3 +326,19 @@ rejection while supporting Redox path-only descriptors.
   before creating the SFTP subsystem.
 - [ ] Confirm remote file write/readback and the remainder of the guest
   filesystem contract.
+## Physical socket mode correction — commit `881fc5a2`
+- [x] Trace the previous guest's first remote-file write failure to a physical
+  TCP descriptor left `O_NONBLOCK` after the SSH handshake, despite libssh2
+  being switched to blocking API mode.
+- [x] Clear the descriptor's `O_NONBLOCK` bit with `F_SETFL`, verify it with
+  `F_GETFL`, and only then enable libssh2 blocking mode.
+- [x] Build the corrected Redox package in guest workflow run `50266883507`.
+- [ ] Confirm the real guest emits the blocking-mode verification diagnostic.
+- [ ] Confirm remote file creation, write, readback, rename, truncate, and
+  deletion in the real guest.
+- [ ] Complete the remaining guest lifecycle and filesystem acceptance.
+- [ ] Complete host backend acceptance run `50266883471`.
+The previous `EOPNOTSUPP` console result did not identify the failing SFTP
+packet; do not describe it as a proven server-side OPEN rejection. The current
+correction is grounded in the source/API mismatch and must be accepted only
+after the real guest completes the write/readback path.

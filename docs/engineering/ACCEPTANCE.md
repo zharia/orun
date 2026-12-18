@@ -270,19 +270,22 @@ compiler and asserts that receive flags are zero while send-side
 `MSG_NOSIGNAL` remains intact.
 The guest progressed through SSH key pinning, authentication, scheme
 registration, directory listing, symlink confinement, dangling-link handling,
-and host-file reads. It then failed when Ion redirected output to a new remote
-file, returning `EOPNOTSUPP`. The scheme accepted the open flags, so the
-failure is downstream in the SFTP OPEN path. New files are now created without
-the redundant SFTP `TRUNCATE` flag (which has no semantic effect on a newly
-created file); existing files still receive TRUNCATE. The backend also records
-the exact SFTP OPEN status code/message for this path if the server rejects it.
-The final guest run advanced through directory listing and symlink checks,
-then stalled on the first SFTP file write. Source inspection identified a
-mode mismatch: the explicit SSH handshake leaves the physical descriptor
-`O_NONBLOCK`, while `session.set_blocking(true)` only changes libssh2's
-internal API mode and does not clear the descriptor flag. Redox's socket
-readiness path cannot safely be assumed to satisfy libssh2's internal
-blocking wait on subsequent SFTP writes. The backend now restores the
-physical descriptor to blocking mode after successful key exchange, verifies
-the `O_NONBLOCK` bit is clear, and only then enables libssh2 blocking API
-mode for SFTP operations.
+and host-file reads. Run `50265546752` (source commit `ecab3a13`) then failed
+during Ion's first remote-file redirection. Its captured console reported
+`EOPNOTSUPP`; the evidence did not establish that the remote SFTP server had
+rejected the OPEN request, so that earlier attribution to SFTP OPEN was
+premature. The redundant SFTP `TRUNCATE` flag for newly-created files was
+removed independently; existing files still receive TRUNCATE.
+The decisive source-level defect was in the socket mode transition. The SSH
+handshake deliberately set the physical TCP descriptor `O_NONBLOCK`, but
+`session.set_blocking(true)` changes only libssh2's internal API mode; it does
+not clear the descriptor's `O_NONBLOCK` bit. The SFTP backend consequently
+entered its synchronous file-operation path with a nonblocking Redox socket.
+Commit `881fc5a2` corrects this by clearing `O_NONBLOCK` with `F_SETFL`,
+reading the flags back with `F_GETFL`, failing closed if the bit remains set,
+and only then switching libssh2 to blocking API mode.
+The corrected source and package build are passing in guest workflow run
+`50266883507`; the guest filesystem stage has not yet completed. Host
+OpenSSH/backend acceptance run `50266883471` is also in progress. No live
+guest write/readback or full filesystem acceptance is claimed until that run
+finishes successfully.
