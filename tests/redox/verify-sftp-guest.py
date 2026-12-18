@@ -229,6 +229,11 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             }
             for name, value in probe_environment.items():
                 run_command(child, "export " + name + "=" + ion_quote(value))
+            # The current-thread runtime has already been measured in guest:
+            # its timer preflight succeeds, but the heartbeat stops after KEX.
+            # Repeat both negotiation modes with two Tokio workers to isolate
+            # runtime topology without changing Russh, endpoint or credentials.
+            run_command(child, "export ORUN_RUSSH_PROBE_RUNTIME=multi_thread")
             for ext_info_disabled in (True, False):
                 run_command(
                     child,
