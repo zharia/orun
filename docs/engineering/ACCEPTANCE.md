@@ -289,13 +289,14 @@ audit checklist; that was removed in commit
 
 A final source-level review of ssh2 0.9.7 / libssh2 1.10.0 established that
 `Session::set_blocking()` changes libssh2's API mode only; it does not change
-the underlying descriptor's `O_NONBLOCK` state. The backend therefore retains
-a duplicated TCP descriptor across the handshake. After nonblocking KEX
-completes, it explicitly clears `O_NONBLOCK` through that shared descriptor
-and then switches libssh2's API mode back to blocking. This is required for
-the synchronous SFTP read/write/stat operations which follow negotiation.
-The guest acceptance result must verify both KEX and subsequent filesystem
-operations; handshake success alone is insufficient.
+the underlying descriptor's `O_NONBLOCK` state. The backend now retains the original raw descriptor before handing the
+stream to libssh2. After nonblocking KEX completes, it clears `O_NONBLOCK`
+on that exact descriptor with `fcntl(F_GETFL/F_SETFL)`, then switches
+libssh2's API mode back to blocking. A duplicated descriptor was considered
+first, but Redox netstack stores `O_NONBLOCK` per descriptor; the duplicate
+would not change the original socket's mode. The guest acceptance result must
+verify both KEX and subsequent filesystem operations; handshake success alone
+is insufficient.
 
 
 ## Redox descriptor mode semantics
@@ -314,3 +315,19 @@ The direct `libc` dependency used for raw-descriptor `fcntl` restoration is
 recorded in both the libssh2 crate lockfile and the daemon's lockfile. The
 host/guest workflows use locked builds, so both lockfiles must describe the
 path dependency graph consistently.
+
+
+## WS-10 current CI snapshot — commit `009e33577cf6cbdb254caa0925f7e32229897763`
+
+- Integration Testing: passed.
+- Basic Testing: running at the time of this record.
+- Fast Engineering Acceptance: passed.
+- Redox scheme adapter / libssh2 host acceptance: running.
+- Real Redox guest acceptance: queued behind the earlier guest run.
+
+The earlier run-85 guest job is still executing against the intermediate
+nonblocking-handshake implementation. The authoritative guest validation for
+the current original-descriptor mode-restoration implementation is the
+acceptance run associated with commit `009e335`. WS-10 remains open until
+that guest demonstrates host-key rejection, successful authentication,
+scheme registration, and the filesystem contract.
