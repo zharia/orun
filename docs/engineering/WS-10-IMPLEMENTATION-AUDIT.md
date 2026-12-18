@@ -43,9 +43,9 @@ The scheme's accepted mask omitted the low twelve POSIX creation-mode bits. Redo
 - Guest failure and diagnosis: [#50317077183](https://github.com/zharia/orun/actions/runs/50317077183).
 - The last completed full adapter acceptance, [#50321175240](https://github.com/zharia/orun/actions/runs/50321175240), passed native adapter tests, Cookbook patch validation, the complete libssh2/OpenSSH backend contract, Redox cross-compilation, daemon configuration and secret-handling tests, and lockfile publication.
 - Fast acceptance [#50321175285](https://github.com/zharia/orun/actions/runs/50321175285) passed the SFTP test build, SFTP unit tests and acceptance-framework tests, but failed the libssh2 rustfmt check. The formatting discrepancy was corrected in commit `25d2a526`.
-- Further consolidated host checks are running for the subsequent mode, verifier and profile-root regression changes. Their result must be inspected before the final guest acceptance.
+- Consolidated host acceptance [#50322294546](https://github.com/zharia/orun/actions/runs/50322294546) passed after the mode, unsupported-flag and profile-root regression changes: adapter tests, Cookbook patch validation, full OpenSSH backend contract, Redox cross-compilation, daemon configuration/secret tests and lockfile publication all passed. Basic Testing [#50322375959](https://github.com/zharia/orun/actions/runs/50322375959) and Integration Testing [#50322375870](https://github.com/zharia/orun/actions/runs/50322375870) also passed after the manual-only workflow guard and verifier checks.
 
-The guest workflow remains capped at 30 minutes and reuses the fingerprinted Redox build cache. Do not invoke the separate long-running base-image build as part of this workstream.
+The guest workflow remains capped at 30 minutes, is manual-dispatch only, and reuses the fingerprinted Redox build cache. Do not invoke the separate long-running base-image build as part of this workstream.
 
 ## 4. Current implementation contract
 
@@ -71,7 +71,7 @@ These are documented constraints or future hardening items, not reasons to keep 
 
 ## 6. Only remaining acceptance gate
 
-After the current host CI batch is green, run **one** deliberate guest acceptance against the resulting `main` commit. The existing verifier exercises:
+The current host CI batch is green. Run **one** deliberate guest acceptance against the resulting `main` commit. The existing verifier exercises:
 
 1. Package repository verification and installation in an unmodified Redox guest.
 2. Wrong-host-key rejection, correct host-key acceptance, password authentication and SFTP initialisation.
@@ -81,3 +81,8 @@ After the current host CI batch is green, run **one** deliberate guest acceptanc
 6. Existing-file truncate, append ordering, rename, unlink, mkdir and rmdir.
 
 Inspect the final evidence bundle, including the daemon log captured after the last filesystem operation. Close WS-10 only if that single run passes all assertions. If it fails, treat the complete evidence bundle as one diagnosis; do not resume one-operation-at-a-time guest runs.
+
+
+### Follow-up host regression correction
+
+Host run [#50322006302](https://github.com/zharia/orun/actions/runs/50322006302) caught an error in the newly-added profile-root rename test, not in the implementation: its destination `renamed-profile` selected a nonexistent profile and correctly returned `ENOENT`. The test was corrected to rename the profile root to `archive/renamed-profile`, keeping both paths within the same configured profile. The full adapter/host acceptance run [#50322294546](https://github.com/zharia/orun/actions/runs/50322294546) then passed all steps.
