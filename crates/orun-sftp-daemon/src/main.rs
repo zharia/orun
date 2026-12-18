@@ -8,6 +8,7 @@ use std::{
     process::ExitCode,
     time::Duration,
 };
+use std::os::fd::AsRawFd;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 
 use orun_sftp_core::{ProfileMount, ProfileName, RemoteRoot};
@@ -87,6 +88,17 @@ fn default_request_timeout() -> u64 {
     15
 }
 
+fn redirect_stderr_to_log() -> std::io::Result<()> {
+    let file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open("/home/root/orun-sftp-daemon.log")?;
+    if unsafe { libc::dup2(file.as_raw_fd(), 2) } < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
 fn diagnostic(message: &str) {
     eprintln!("{message}");
     // Redox Ion detaches background process console streams. Keep a fixed,
@@ -105,6 +117,12 @@ fn diagnostic(message: &str) {
 
 fn run() -> Result<(), Box<dyn Error>> {
     diagnostic("orun-sftp-daemon: process started");
+    if env::var_os("ORUN_SFTP_DEBUG").is_some() {
+        match redirect_stderr_to_log() {
+            Ok(()) => diagnostic("orun-sftp-daemon: stderr redirected for libssh2 diagnostics"),
+            Err(error) => diagnostic(&format!("orun-sftp-daemon: stderr redirection failed: {error}")),
+        }
+    }
     let config_path = env::args()
         .nth(1)
         .unwrap_or_else(|| "/etc/orun/sftp.toml".to_owned());
