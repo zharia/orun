@@ -676,25 +676,35 @@ impl RemoteFileSystem for Libssh2Backend {
         })
         .map_err(map_ssh_error)
     }
-    fn rename(&mut self, from: &str, to: &str) -> Result<(), BackendError> {
+    fn rename(
+        &mut self,
+        from: &str,
+        to: &str,
+        replace_existing: bool,
+    ) -> Result<(), BackendError> {
         let source = self.canonical_entry_path(from)?;
         let destination = self.canonical_new_path(to)?;
-        if self.path_exists(&destination)? {
+        if !replace_existing && self.path_exists(&destination)? {
             return Err(BackendError::AlreadyExists);
         }
+        let flags = if replace_existing {
+            RenameFlags::OVERWRITE
+        } else {
+            RenameFlags::empty()
+        };
         eprintln!(
-            "orun-sftp-libssh2: RENAME request source={source:?} destination={destination:?}"
+            "orun-sftp-libssh2: RENAME request source={source:?} destination={destination:?} replace_existing={replace_existing}"
         );
         retry_ssh(self.request_timeout, || {
             self.sftp.rename(
                 Path::new(&source),
                 Path::new(&destination),
-                Some(RenameFlags::empty()),
+                Some(flags),
             )
         })
         .map_err(|error| {
             eprintln!(
-                "orun-sftp-libssh2: RENAME failed source={source:?} destination={destination:?} code={:?} message={}",
+                "orun-sftp-libssh2: RENAME failed source={source:?} destination={destination:?} replace_existing={replace_existing} code={:?} message={}",
                 error.code(),
                 error.message()
             );
