@@ -48,11 +48,6 @@ diff --git a/config/base.toml b/config/base.toml
 diff --git a/recipes/libs/libssh2/recipe.toml b/recipes/libs/libssh2/recipe.toml
 --- a/recipes/libs/libssh2/recipe.toml
 +++ b/recipes/libs/libssh2/recipe.toml
-@@ -12,6 +12,7 @@
- template = "custom"
- dependencies = ["openssl3"]
- script = """
+@@ -15,1 +15,2 @@
  DYNAMIC_INIT
 +export CFLAGS="${CFLAGS:-} -DHAVE_DISABLED_NONBLOCKING"
- cookbook_configure
- """
