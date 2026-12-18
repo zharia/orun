@@ -384,3 +384,8 @@ The guest run [50330690121](https://github.com/zharia/orun/actions/runs/50330690
 
 
 The expected-status correction for the guest verifier passed Basic Testing [#50331961482](https://github.com/zharia/orun/actions/runs/50331961482), Integration Testing [#50331762483](https://github.com/zharia/orun/actions/runs/50331762483), and Engineering Acceptance [#50331961441](https://github.com/zharia/orun/actions/runs/50331961441). The adapter/host protocol, Redox target and daemon checks remain green in [#50330187133](https://github.com/zharia/orun/actions/runs/50330187133). One final consolidated live guest acceptance is authorised.
+
+
+## TCP probe expected status — run 50332233955
+
+Guest run [50332233955](https://github.com/zharia/orun/actions/runs/50332233955) passed package installation and wrong-host-key rejection and confirmed TCP establishment to the host's SFTP port. The verifier then treated curl's expected status 56 (HTTP receive failure against an SFTP endpoint) as a test failure. It now expects 56 for this probe and still asserts the explicit TCP-established marker. No live SFTP daemon was started. The complete host CI batch must pass before another guest acceptance.
