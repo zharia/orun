@@ -704,7 +704,10 @@ impl SchemeSync for SftpScheme {
 
         match kind {
             Frenameat => {
-                if ids.len() != 2 || metadata.arg2 != 0 {
+                let arg1 = metadata.arg1;
+                let arg2 = metadata.arg2;
+                eprintln!("orun-sftp-redox: STD_FS Frenameat ids={} arg1={arg1} arg2={arg2} payload={payload:?}", ids.len());
+                if ids.len() != 2 || arg2 != 0 {
                     return Err(Error::new(EINVAL));
                 }
                 let separator = payload
@@ -718,7 +721,7 @@ impl SchemeSync for SftpScheme {
                 }
                 let old_path = std::str::from_utf8(old_path).map_err(|_| Error::new(EINVAL))?;
                 let new_path = std::str::from_utf8(new_path).map_err(|_| Error::new(EINVAL))?;
-                let flags = u32::try_from(metadata.arg1).map_err(|_| Error::new(EINVAL))?;
+                let flags = u32::try_from(arg1).map_err(|_| Error::new(EINVAL))?;
                 self.frenameat(ids[0], old_path, ids[1], new_path, flags, ctx)
             }
             Flinkat => Err(Error::new(EOPNOTSUPP)),
