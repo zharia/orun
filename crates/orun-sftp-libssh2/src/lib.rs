@@ -41,7 +41,6 @@ fn set_socket_nonblocking(fd: RawFd, nonblocking: bool) -> std::io::Result<()> {
     Ok(())
 }
 
-
 /// Drive the SSH handshake through the Redox nonblocking TCP readiness path.
 fn handshake_nonblocking(
     session: &mut Session,
