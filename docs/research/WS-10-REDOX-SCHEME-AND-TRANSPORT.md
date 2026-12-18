@@ -416,36 +416,31 @@ The Build Redox workflow now runs automatically for relevant WS-10 changes. It b
 A separate guest-network integration harness is now staged under `tests/redox/`. Once the image containing the user-scheme allowlist change has built successfully, its workflow will boot that image with QEMU user networking, run a chrooted OpenSSH server on the host, launch the daemon in the guest, and exercise remote listing, read, write, rename, unlink, mkdir and rmdir through `/scheme/sftp/archive`. It also verifies the resulting file on the host side. This harness has not yet been run; it is deliberately gated on a successful image build.
 
 
-## 21. Cookbook Cargo recipe contract
+## 21. Cookbook Cargo recipe contract — resolved
 
-A review of the pinned cookbook helper exposed a package-path variable mismatch in the first custom recipe draft. The helper `cookbook_cargo` invokes `redoxer install --path "${COOKBOOK_SOURCE}/${PACKAGE_PATH}"`; it does not read `COOKBOOK_CARGO_PATH`. The daemon recipe must set:
+The initial custom recipe draft used an ineffective package-path variable. The pinned Cookbook helper consumes the active `COOKBOOK_SOURCE` directory, so the current recipe selects the standalone daemon package by extending that source directory to `crates/orun-sftp-daemon` before invoking `cookbook_cargo`.
 
-```sh
-PACKAGE_PATH=crates/orun-sftp-daemon
-cookbook_cargo
-```
+The active guard in `scripts/redox/check-patches.sh` requires this source-directory selection, rejects the obsolete `PACKAGE_PATH` override, verifies packaged libssh2/OpenSSL linkage, and applies the ordered patch set to the pinned Redox source. This issue is resolved in the current recipe; patch-application and package-build workflows remain the authoritative checks.
 
-The patch-validation script has a static guard requiring this exact package path and rejecting the obsolete `COOKBOOK_CARGO_PATH` variable. The current patch was found to have regressed to that obsolete variable; the recipe and both static guards are being corrected together. This is important because the ordinary Rust target-check workflow does not execute the cookbook packaging script; the Redox image build remains the authoritative package-installation check.
+## 22. Current implementation status and acceptance gate — 2026-12-18
 
-## 22. Current implementation status and next gate
+The production implementation is the libssh2 line, not the historical Russh prototype:
 
-The initial transport decision is now accepted in ADR-0002 for the client-only implementation:
-
-- Redox provider: synchronous redox-scheme 0.12.0 / redox_syscall 0.9.5 adapter.
-- SSH/SFTP transport: exact-pinned Russh 0.66.1 and russh-sftp 4.0.0, Tokio current-thread runtime and ring crypto backend.
-- Trust: explicit pinned OpenSSH public-key line; unknown keys and host certificates are rejected.
-- Authentication: password read from a private runtime secret file; no password environment variable, command-line secret or embedded credential.
+- Redox provider: synchronous `redox-scheme 0.12.0` / `redox_syscall 0.9.5` adapter.
+- SSH/SFTP transport: libssh2 through the Rust `ssh2` bindings, linked to the Cookbook-packaged libssh2 and OpenSSL.
+- Trust: exact pinned OpenSSH public-key material; changed/unknown keys and host certificates are rejected.
+- Authentication: password loaded from a protected runtime secret file; no password environment variable, command-line secret or embedded credential.
 - Scope: outbound SFTP client only; no listener, server or local filesystem export.
 
-Validation established on the current libssh2 implementation line:
-- Native scheme-adapter tests pass, including Redox open-flag, metadata-only handle and creation-mode regressions.
-- The complete chrooted OpenSSH host contract passes file/directory operations, mode propagation, root confinement, wrong-host-key rejection, invalid-password rejection, append and rename.
-- The Redox scheme adapter cross-compiles for x86_64-unknown-redox.
-- Daemon configuration and secret-file tests pass on the host.
-- The guest workflow built and installed the native package in an unmodified Redox guest; the first write exposed a creation-mode flag omission now corrected in source. One consolidated guest acceptance remains.
+Host acceptance has established:
+- adapter tests pass, including open flags, creation modes, handle metadata, confined dirfd-relative rename, ordinary replacement, `RENAME_NOREPLACE`, and the Redox two-descriptor `Frenameat` standard-call translation;
+- the chrooted OpenSSH contract passes file/directory operations, creation modes, root confinement, dangling-symlink metadata, wrong-host-key and invalid-password rejection, append, no-replace rename and POSIX replacement;
+- nonblocking libssh2 extension I/O preserves partial progress across `WouldBlock` and `Interrupted`;
+- the adapter cross-compiles for `x86_64-unknown-redox`;
+- daemon configuration and secret-file tests pass.
 
-The cookbook recipe now pins source commit 5dcd17f8e5e7c6489b8604a3bebf5cf5ae0085d7, which was verified to contain password_file configuration and no password_env reference. The subsequent patch commit updates only the recipe's pinned source revision. This avoids building an image with stale daemon code.
+The latest completed guest run [#50333754759](https://github.com/zharia/orun/actions/runs/50333754759) passed package installation, wrong-host-key rejection, TCP reachability, authentication, SFTP initialisation, scheme registration, listing, confinement, dangling-link handling, host read and guest write/read-back. It failed at remote rename with `EINVAL`; truncate, append, unlink, mkdir and rmdir were not reached.
 
-The current image-build queue contains earlier and newer WS-10 builds because the initial build takes several hours. The build workflow's path filters and cache key have been narrowed to actual guest-image inputs; launcher, test-harness and documentation-only changes no longer invalidate the image build. The latest successful image build must still complete before the live guest workflow can run.
+The source-level cause is confirmed: relibc sends `Frenameat` as a two-descriptor `StdFsCall`, but redox-scheme 0.12.0's default translator handles multi-descriptor `Relpathat` only and rejects `Frenameat` with `EINVAL` before invoking the scheme handler. The adapter now overrides `translate_std_fs_call`, validates and decodes the two-ID NUL-separated path payload, and delegates to the existing confined rename handler. A regression test covers the exact ABI call with an open directory handle and relative names. Hard-link `Flinkat` requests are explicitly unsupported with `EOPNOTSUPP`.
 
-The next acceptance gate is a booted guest connecting to the controlled chrooted OpenSSH server over QEMU user-mode networking, then performing list/read/write/stat/rename/remove/mkdir/rmdir through /scheme/sftp/archive. The guest workflow can be manually dispatched against the latest successful Build Redox run or triggered only by the dated acceptance sentinel `tests/redox/acceptance-trigger-20261218`. No guest-level SFTP success is claimed until that workflow produces its evidence artifact.
+The correction is committed on main. The consolidated host CI batch is the current gate; after it passes, execute one final guest acceptance covering the complete remaining filesystem contract. The guest workflow remains bounded to 30 minutes and does not run on ordinary code pushes. No guest acceptance is claimed until the final evidence artifact confirms every operation.
