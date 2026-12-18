@@ -347,3 +347,18 @@ EOF as a transport failure. ssh2-rs consumes a handle on any non-EAGAIN
 close result; this specific post-EOF result is now treated as completed
 directory cleanup. The adapter also filters `.` and `..`, matching the
 ssh2-rs convenience API and the existing backend contract.
+
+
+## WS-10 guest creation-mode diagnosis — run 50317077183
+
+The corrected evidence collector captured the daemon log after the filesystem failure. Run [50317077183](https://github.com/zharia/orun/actions/runs/50317077183) reached package installation, wrong-host-key rejection, password authentication, SFTP initialisation, scheme registration, directory listing, symlink confinement, dangling-link handling and host-file reads. It failed at the first guest-created file with:
+
+```text
+orun-sftp-redox: profile openat rejected flags=0x70201a4, fcntl_flags=0x0
+```
+
+The flag word contains `O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC` plus mode `0644` in its low twelve bits. The adapter's allow-list omitted the creation-mode field, so it returned `EOPNOTSUPP` before backend OPEN/WRITE. This supersedes the earlier inconclusive diagnosis based on a stale readiness-loop log snapshot; it was not a libssh2 write failure.
+
+The correction carries the low twelve permission bits through `OpenOptions` to SFTP file creation and through the directory-creation path. Host regressions cover file and directory mode propagation, profile-root mutation guards and explicit rejection of unsupported nonblocking flags. The guest verifier now refreshes the daemon log after the failing operation and treats a returned Ion prompt without the completion sentinel as a command failure rather than waiting for timeout.
+
+Full adapter/host acceptance [50321175240](https://github.com/zharia/orun/actions/runs/50321175240) passed adapter tests, Cookbook patch validation, the complete OpenSSH contract, Redox cross-compilation and daemon configuration/secret tests. Fast acceptance [50321175285](https://github.com/zharia/orun/actions/runs/50321175285) passed the SFTP build and unit tests plus acceptance-framework tests, but caught one rustfmt discrepancy in the new directory-mode call. That formatting issue was corrected in commit `25d2a526`. The next consolidated host CI batch must be green before the single manual guest acceptance is dispatched. The guest workflow is intentionally manual-only and retains its 30-minute timeout.
