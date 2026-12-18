@@ -368,7 +368,10 @@ impl RemoteFileSystem for Libssh2Backend {
         if options.exclusive {
             flags |= OpenFlags::EXCLUSIVE;
         }
-        if options.truncate {
+        // TRUNCATE has no effect for a newly created file. Avoid sending
+        // CREATE|TRUNCATE together to SFTP servers that reject that redundant
+        // combination; existing files still receive the requested truncate.
+        if options.truncate && exists {
             flags |= OpenFlags::TRUNCATE;
         }
         if options.append {
@@ -378,10 +381,24 @@ impl RemoteFileSystem for Libssh2Backend {
             flags |= OpenFlags::APPEND;
         }
 
-        let file = self
+        let file = match self
             .sftp
             .open_mode(Path::new(&canonical), flags, 0o644, OpenType::File)
-            .map_err(map_ssh_error)?;
+        {
+            Ok(file) => file,
+            Err(error) => {
+                eprintln!(
+                    "orun-sftp-libssh2: SFTP OPEN failed path={canonical:?} flags={flags:?} create={} exclusive={} truncate={} append={} code={:?} message={}",
+                    options.create,
+                    options.exclusive,
+                    options.truncate,
+                    options.append,
+                    error.code(),
+                    error.message()
+                );
+                return Err(map_ssh_error(error));
+            }
+        };
         self.insert_handle(file, access, options.append)
     }
 

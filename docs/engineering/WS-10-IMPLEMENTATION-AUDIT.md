@@ -309,3 +309,11 @@ rejection while supporting Redox path-only descriptors.
   the send macro retains `MSG_NOSIGNAL`.
 - [ ] Validate the corrected evidence capture and full guest contract in the
   current consolidated guest run.
+- [x] Confirm the corrected O_PATH/CLOEXEC handling advances the guest beyond
+  directory listing and through the symlink, host-file-read, and authentication
+  checks.
+- [x] Identify the next guest failure as remote file creation during Ion
+  stdout redirection; open-flag validation itself does not reject the request.
+- [x] Avoid the redundant SFTP TRUNCATE flag when creating a new file; retain
+  truncation for existing files.
+- [ ] Confirm new-file creation and subsequent write/readback in the guest.

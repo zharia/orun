@@ -268,3 +268,11 @@ cannot consume the time reserved for the actual guest contract. The libssh2
 evidence step now captures the exact Cookbook source header used by the
 compiler and asserts that receive flags are zero while send-side
 `MSG_NOSIGNAL` remains intact.
+The guest progressed through SSH key pinning, authentication, scheme
+registration, directory listing, symlink confinement, dangling-link handling,
+and host-file reads. It then failed when Ion redirected output to a new remote
+file, returning `EOPNOTSUPP`. The scheme accepted the open flags, so the
+failure is downstream in the SFTP OPEN path. New files are now created without
+the redundant SFTP `TRUNCATE` flag (which has no semantic effect on a newly
+created file); existing files still receive TRUNCATE. The backend also records
+the exact SFTP OPEN status code/message for this path if the server rejects it.
