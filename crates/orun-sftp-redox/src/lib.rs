@@ -1414,6 +1414,77 @@ mod tests {
     }
 
     #[test]
+    fn frenameat_without_noreplace_replaces_existing_destination() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let directory = opened_id(
+            scheme
+                .openat(0, "archive/sub", O_RDONLY | O_DIRECTORY, 0, &ctx)
+                .unwrap(),
+        );
+        let profile = ProfileName::parse("archive").unwrap();
+        let backend = scheme.backends.get_mut(&profile).unwrap();
+        backend
+            .files
+            .insert("/srv/root/sub/renamed.txt".to_owned(), b"old".to_vec());
+
+        assert_eq!(
+            scheme
+                .frenameat(directory, "file.txt", directory, "renamed.txt", 0, &ctx)
+                .unwrap(),
+            0
+        );
+        let backend = scheme.backends.get_mut(&profile).unwrap();
+        assert_eq!(
+            backend.files.get("/srv/root/sub/renamed.txt").unwrap(),
+            b"hello"
+        );
+        assert!(!backend.files.contains_key("/srv/root/sub/file.txt"));
+    }
+
+    #[test]
+    fn frenameat_noreplace_rejects_existing_destination() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let directory = opened_id(
+            scheme
+                .openat(0, "archive/sub", O_RDONLY | O_DIRECTORY, 0, &ctx)
+                .unwrap(),
+        );
+        let profile = ProfileName::parse("archive").unwrap();
+        scheme
+            .backends
+            .get_mut(&profile)
+            .unwrap()
+            .files
+            .insert("/srv/root/sub/renamed.txt".to_owned(), b"old".to_vec());
+
+        assert_eq!(
+            scheme
+                .frenameat(
+                    directory,
+                    "file.txt",
+                    directory,
+                    "renamed.txt",
+                    RENAME_NOREPLACE,
+                    &ctx,
+                )
+                .unwrap_err()
+                .errno,
+            EEXIST
+        );
+        let backend = scheme.backends.get_mut(&profile).unwrap();
+        assert_eq!(
+            backend.files.get("/srv/root/sub/file.txt").unwrap(),
+            b"hello"
+        );
+        assert_eq!(
+            backend.files.get("/srv/root/sub/renamed.txt").unwrap(),
+            b"old"
+        );
+    }
+
+    #[test]
     fn append_uses_remote_eof_and_sync_reaches_backend() {
         let mut scheme = scheme();
         let ctx = context();
