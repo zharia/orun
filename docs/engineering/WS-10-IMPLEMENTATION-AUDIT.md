@@ -179,3 +179,12 @@ eliminated the protocol-level race.
   resulting hunk locally.
 - [ ] Confirm the complete patch stack applies in CI and the target recipe
   builds with receive flags disabled.
+## Packet evidence from run 50254938845
+- [x] Capture host loopback traffic for SSH port 2222.
+- [x] Confirm the server banner (43 bytes) and KEXINIT (1,072 bytes) are
+  transmitted and acknowledged by the QEMU host-side TCP proxy.
+- [x] Confirm the guest sends its client identification but no client KEXINIT
+  is observed by the server.
+- [ ] Confirm the QEMU proxy forwards the server payloads onto the guest NIC.
+- [ ] Confirm Redox netstack/relibc delivers the payload to libssh2 after the
+  receive-flags correction.

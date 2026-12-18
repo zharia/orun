@@ -169,3 +169,21 @@ the hunk context was too narrow, before the guest stage ran. The patch has
 been regenerated against the exact pinned recipe with its full surrounding
 context. The host-side Rust scheme tests themselves passed; this was a patch
 application failure, not a code/test regression.
+## WS-10 packet-capture result — run 6f3
+Guest run `50254938845` captured the host loopback TCP stream to the
+QEMU user-network proxy for port 2222. The capture contains:
+- TCP handshake between the proxy and the local SSHD.
+- The 43-byte OpenSSH server identification banner.
+- The guest's 24-byte `libssh2_1.10.0` identification.
+- The 1,072-byte server KEXINIT payload.
+- TCP acknowledgements for both server payloads from the QEMU proxy side.
+The SSHD log records no client KEXINIT before the client closes. This proves
+the server's response reached the QEMU host-side TCP proxy and was acknowledged
+there. It does not, by itself, prove the proxy forwarded the bytes onto the
+guest virtual NIC or that the guest socket delivered them to libssh2.
+The target receive-flags patch is now corrected and committed. The next
+guest run tests whether removing the send-only `MSG_NOSIGNAL` flag from
+libssh2's receive callback allows Redox relibc to use its ordinary raw-stream
+read path. If KEX still stalls, the next diagnostic is guest-side QEMU NIC
+capture or a direct guest raw-banner read; do not revert to blind socket-mode
+changes.
