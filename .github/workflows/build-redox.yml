@@ -43,6 +43,9 @@ jobs:
         with:
           path: |
             .cache/redox
+            # sccache is a mutable compiler cache and may still be writing
+            # after a timed-out build; exclude it so cache snapshots are atomic.
+            !.cache/redox/build/podman/.cache/sccache
             .cache/redox-base.oci.tar
             ~/.cargo/registry
             ~/.cargo/git
@@ -171,6 +174,9 @@ jobs:
         with:
           path: |
             .cache/redox
+            # sccache is a mutable compiler cache and may still be writing
+            # after a timed-out build; exclude it so cache snapshots are atomic.
+            !.cache/redox/build/podman/.cache/sccache
             .cache/redox-base.oci.tar
             ~/.cargo/registry
             ~/.cargo/git
