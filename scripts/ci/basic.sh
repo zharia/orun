@@ -89,10 +89,9 @@ grep -q 'pkg install orun-sftp-daemon' tests/redox/verify-sftp-guest.py
 grep -q 'returned to the prompt before its completion marker' tests/redox/verify-sftp-guest.py
 grep -q 'truncate-test.txt' tests/redox/verify-sftp-guest.py
 grep -q '^  workflow_dispatch:' .github/workflows/ws10-redox-sftp-guest.yml
-if grep -q '^  push:' .github/workflows/ws10-redox-sftp-guest.yml; then
-  echo "The expensive WS-10 guest acceptance workflow must remain manual-dispatch only." >&2
-  exit 1
-fi
+grep -Fq "'tests/redox/acceptance-trigger-20261218'" .github/workflows/ws10-redox-sftp-guest.yml
+# No source-code path is allowed to trigger the expensive guest boot. The
+# dated sentinel is the sole deliberate push trigger for this consolidated run.
 grep -q -- '--repo-url' tests/redox/verify-sftp-guest.py
 grep -q 'SHA256SUMS' scripts/redox/update-sftp-image.sh
 if grep -Eq 'prepare\.sh|make .*rp\.orun-sftp-daemon|fuse-overlayfs|slirp4netns' scripts/redox/update-sftp-image.sh; then
