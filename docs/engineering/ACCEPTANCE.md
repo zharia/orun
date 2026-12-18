@@ -376,3 +376,8 @@ The verifier now waits for the explicit completion marker or Ion's explicit `pip
 Guest run [50325386705](https://github.com/zharia/orun/actions/runs/50325386705) passed package installation, daemon startup, scheme registration, remote listing, host-to-guest read and guest-to-host create/write/read-back. The first rename failed with `Invalid input`.
 
 Redox relibc's `renameat2` resolves parent directories and calls `frenameat` with `RENAME_NOREPLACE`. The SFTP scheme had rejected all non-zero rename flags. The correction supports `RENAME_NOREPLACE`, preserves ordinary POSIX replacement semantics through libssh2's SFTP overwrite flag, and adds tests for directory-relative rename, overwrite, no-replace collision and unsupported flags. Backend mutation paths are now canonicalised under the profile root while preserving final symlink entries. Host CI must validate this complete change set before another guest acceptance.
+
+
+## Guest verifier expected-failure handling — run 50330690121
+
+The guest run [50330690121](https://github.com/zharia/orun/actions/runs/50330690121) passed package build/publication and host OpenSSH validation but stopped before package installation. The pre-install `ls /usr/bin/orun-sftp-daemon` is intentionally expected to fail with status 2 on the pristine base image; the verifier's new exit-status check treated that as unexpected. Two later confinement assertions also intentionally expect `cat` to return status 1. The verifier now accepts explicit expected statuses for those three assertions while retaining status 0 as the default for all normal commands. No SFTP operation was attempted. The complete host CI batch must pass before another consolidated guest acceptance.
