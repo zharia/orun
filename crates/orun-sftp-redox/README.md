@@ -22,7 +22,7 @@ The production daemon in `crates/orun-sftp-daemon` loads protected runtime crede
 - `fstat` and file `fsize` use handle-based metadata (SFTP FSTAT semantics), so an open file remains stat-able after rename; directory metadata remains path-based.
 - `fsync` delegates to the backend and never reports success by default.
 - Unsupported ownership, permission, mapping, and descriptor-passing operations are not emulated.
-- Redox relibc sends `Frenameat` as a two-descriptor `StdFsCall`; redox-scheme 0.12.0's default translator does not route that operation. The adapter overrides `translate_std_fs_call` to validate the two directory IDs and NUL-separated paths before invoking the confined rename handler. Hard-link (`Flinkat`) requests are explicitly unsupported because the current SFTP backend contract does not provide remote hard-link semantics.
+- The guest kernel must recognise `StdFsCallKind::Frenameat = 15` before the request can reach this scheme. The previous base image used a kernel revision without that kind; the pinned kernel is now updated to a revision that includes both `Frenameat = 15` and `Flinkat = 16`. The scheme's existing `frenameat` handler remains the implementation point. Hard-link (`Flinkat`) requests are explicitly unsupported because the current SFTP backend contract does not provide remote hard-link semantics.
 - The adapter has been cross-compiled for `x86_64-unknown-redox` in CI. Its `#[cfg(test)]` suite invokes the real `SchemeSync` handlers on the host with an in-memory `RemoteFileSystem`; these tests do not create a Redox scheme socket, boot a guest, or rebuild the Redox system. Live SFTP filesystem access remains unaccepted until the guest operations pass.
 
 ## Validation
