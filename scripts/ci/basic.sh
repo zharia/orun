@@ -30,6 +30,10 @@ PY
 grep -q 'qemu-system-x86_64' scripts/redox/verify-boot.py
 grep -q 'write_run_env(run_env, values)' scripts/redox/verify-boot.py
 grep -q 'Arrow keys and enter select mode' scripts/redox/verify-boot.py
+grep -q 'redox-build-evidence-' .github/workflows/redox-boot-verification.yml
+grep -q 'kernel_source_revision=' .github/workflows/redox-boot-verification.yml
+grep -q 'build_exit_status=' .github/workflows/redox-boot-verification.yml
+grep -q 'image.sha256' .github/workflows/redox-boot-verification.yml
 grep -Fq 'child.send("\r")' scripts/redox/verify-boot.py
 grep -q 'filesystem_failures' tests/redox/verify-sftp-guest.py
 grep -q 'remote_rename_relative' tests/redox/verify-sftp-guest.py
