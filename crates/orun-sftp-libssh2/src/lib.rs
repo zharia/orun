@@ -55,35 +55,58 @@ pub struct Libssh2Backend {
 
 impl Libssh2Backend {
     pub fn connect(config: ConnectionConfig) -> Result<Self, BackendError> {
+        Self::connect_with_diagnostic(config, |_| {})
+    }
+
+    /// Connect while forwarding stage-specific transport diagnostics to the caller.
+    pub fn connect_with_diagnostic(
+        config: ConnectionConfig,
+        mut diagnostic: impl FnMut(&str),
+    ) -> Result<Self, BackendError> {
         let (expected_type, expected_blob) = parse_openssh_host_key(&config.host_key_openssh)?;
 
         let timeout = config.connect_timeout;
         let address = format!("{}:{}", config.host, config.port);
         let mut last_error = None;
         let mut tcp = None;
-        for socket in address
-            .to_socket_addrs()
-            .map_err(|_| BackendError::Disconnected)?
-        {
+        let sockets = address.to_socket_addrs().map_err(|error| {
+            diagnostic(&format!("libssh2 address resolution failed for {address}: {error}"));
+            BackendError::Disconnected
+        })?;
+        for socket in sockets {
             match TcpStream::connect_timeout(&socket, timeout) {
                 Ok(stream) => {
                     tcp = Some(stream);
                     break;
                 }
-                Err(error) => last_error = Some(error),
+                Err(error) => {
+                    diagnostic(&format!("libssh2 TCP connect to {socket} failed: {error}"));
+                    last_error = Some(error);
+                }
             }
         }
         let tcp = tcp.ok_or_else(|| {
-            last_error
-                .map(map_io_error)
-                .unwrap_or(BackendError::Disconnected)
+            if let Some(error) = &last_error {
+                diagnostic(&format!("libssh2 could not establish TCP connection: {error}"));
+                map_io_error(error.kind().into())
+            } else {
+                diagnostic("libssh2 could not establish TCP connection: no resolved addresses");
+                BackendError::Disconnected
+            }
         })?;
         let _ = tcp.set_nodelay(true);
 
         let mut session = Session::new().map_err(map_ssh_error)?;
         session.set_timeout(duration_millis(timeout));
         session.set_tcp_stream(tcp);
-        session.handshake().map_err(map_ssh_error)?;
+        session.handshake().map_err(|error| {
+            diagnostic(&format!(
+                "libssh2 SSH handshake failed: code={:?}, message={}",
+                error.code(),
+                error.message()
+            ));
+            map_ssh_error(error)
+        })?;
 
         // Compare the complete SSH wire-format public-key blob. A fingerprint
         // comparison would introduce a second encoding and parsing boundary.
@@ -92,33 +115,41 @@ impl Libssh2Backend {
             || ssh_wire_key_type(presented_blob) != Some(expected_type.as_str())
             || expected_type.contains("-cert-v01@openssh.com")
         {
+            diagnostic("libssh2 host-key verification rejected the presented key");
             return Err(BackendError::Disconnected);
         }
 
         session
             .userauth_password(&config.username, &config.password)
-            .map_err(map_ssh_error)?;
+            .map_err(|error| {
+                diagnostic(&format!(
+                    "libssh2 password authentication failed: code={:?}, message={}",
+                    error.code(),
+                    error.message()
+                ));
+                map_ssh_error(error)
+            })?;
         if !session.authenticated() {
             return Err(BackendError::PermissionDenied);
         }
 
         session.set_timeout(duration_millis(config.request_timeout));
         let sftp = session.sftp().map_err(|error| {
-            eprintln!(
+            diagnostic(&format!(
                 "libssh2 SFTP subsystem initialization failed: code={:?}, message={}",
                 error.code(),
                 error.message()
-            );
+            ));
             map_ssh_error(error)
         })?;
         let remote_root = sftp
             .realpath(Path::new(&config.remote_root))
             .map_err(|error| {
-                eprintln!(
+                diagnostic(&format!(
                     "libssh2 remote-root REALPATH failed: code={:?}, message={}",
                     error.code(),
                     error.message()
-                );
+                ));
                 map_ssh_error(error)
             })?
             .to_str()
