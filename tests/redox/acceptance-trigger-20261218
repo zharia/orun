@@ -1,3 +1,3 @@
-One-shot trigger for the consolidated WS-10 Redox guest acceptance on 2026-12-18.
+Final consolidated WS-10 Redox guest acceptance trigger — 2026-12-18.
 
-This marker exists solely to dispatch the guest workflow after implementation, host integration, Redox cross-compilation, verifier, documentation and CI gates have been completed. Do not edit or replace it for iterative debugging.
+The implementation, Redox creation-mode handling, host OpenSSH contract, Redox target compilation, guest verifier and host CI gates have been reviewed and corrected as one batch. This run is the final live guest acceptance attempt for this workstream state. Do not edit this marker for iterative debugging; if it fails, diagnose the complete evidence bundle and resolve all outstanding issues before any further guest run.
