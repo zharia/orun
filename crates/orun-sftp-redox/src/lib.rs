@@ -344,7 +344,13 @@ impl SftpScheme {
         }
         let backend_handle = backend
             .open(&resolved.remote_path, access, options)
-            .map_err(map_backend_error)?;
+            .map_err(|error| {
+                eprintln!(
+                    "orun-sftp-redox: backend OPEN failed path={:?} access={access:?} options={options:?} error={error:?}",
+                    resolved.remote_path
+                );
+                map_backend_error(error)
+            })?;
         let handle = match self.handles.insert(OpenFileRecord {
             profile: profile.clone(),
             path: path.remote_path().clone(),
