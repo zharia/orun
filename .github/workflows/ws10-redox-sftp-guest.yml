@@ -1,8 +1,12 @@
 name: WS-10 Redox guest SFTP integration (main acceptance)
 run-name: WS-10 guest acceptance · ${{ github.event_name }} · ${{ github.sha }}
 on:
-  # Guest acceptance is deliberately manual: implementation and host-side
-  # verification must be completed as one batch before the expensive QEMU run.
+  # Ordinary code pushes never launch QEMU. The one-time acceptance sentinel
+  # is the only push trigger; workflow_dispatch remains available thereafter.
+  push:
+    branches: [main]
+    paths:
+      - 'tests/redox/acceptance-trigger-20261218'
   workflow_dispatch:
     inputs:
       base_run_id:
