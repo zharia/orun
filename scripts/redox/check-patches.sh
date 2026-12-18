@@ -50,4 +50,19 @@ for patch_file in "${patch_files[@]}"; do
   printf 'Applied %s\n' "$(basename "$patch_file")"
 done
 
+python3 - "$checkout/recipes/core/orun-sftp-daemon/recipe.toml" <<'PY'
+import sys
+import tomllib
+from pathlib import Path
+
+recipe = tomllib.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+build = set(recipe.get("build", {}).get("dependencies", []))
+runtime = set(recipe.get("package", {}).get("dependencies", []))
+assert {"libssh2", "openssl1"} <= build, build
+assert {"libssh2", "openssl1"} <= runtime, runtime
+script = recipe.get("build", {}).get("script", "")
+assert "LIBSSH2_SYS_USE_PKG_CONFIG=1" in script
+assert "OPENSSL_NO_VENDOR=1" in script
+PY
+
 printf 'All Redox patches apply to pinned revision %s\n' "$REDOX_REVISION"
