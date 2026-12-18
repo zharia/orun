@@ -35,8 +35,9 @@ jobs:
           path: |
             .cache/redox
             .cache/redox-base.oci.tar
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.sha }}
+          key: ws10-redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.sha }}
           restore-keys: |
+            ws10-redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
             redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
 
       - name: Install CI build and guest-test prerequisites
@@ -299,7 +300,7 @@ jobs:
           path: |
             .cache/redox
             .cache/redox-base.oci.tar
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.sha }}
+          key: ws10-redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.sha }}
 
       - name: Report reusable cache footprint
         if: always()
@@ -674,7 +675,7 @@ jobs:
           path: |
             .cache/redox
             .cache/redox-base.oci.tar
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.sha }}
+          key: ws10-redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.sha }}
 
       - name: Report reusable cache footprint
         if: always()
