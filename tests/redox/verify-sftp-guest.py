@@ -42,7 +42,7 @@ def ion_quote(value: str) -> str:
 
 
 def run_command(child: pexpect.spawn, command: str, timeout: int = 30, answer_yes: bool = False) -> str:
-    """Run one Ion command and wait for a sentinel emitted by that same line."""
+    """Wait for the command sentinel or Ion's explicit pipeline-redirection error."""
     marker = "__ORUN_COMMAND_COMPLETE__"
     if answer_yes:
         # pkg install may request confirmation. Queue the response and sentinel
@@ -58,15 +58,15 @@ def run_command(child: pexpect.spawn, command: str, timeout: int = 30, answer_ye
         matched = child.expect(
             [
                 re.compile(r"(?m)^" + re.escape(marker) + r"\r*\n"),
-                PROMPT,
+                re.compile(r"ion: pipeline execution error:", re.IGNORECASE),
             ],
             timeout=timeout,
         )
         output = child.before
         if matched == 1:
             raise RuntimeError(
-                f"Ion command returned to the prompt before its completion marker: "
-                f"{command!r}; captured output: {output[-4000:]!r}"
+                f"Ion reported a pipeline/redirection error for {command!r}; "
+                f"captured output: {output[-4000:]!r}"
             )
         child.expect(PROMPT, timeout=15)
         return output
@@ -188,8 +188,8 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
         child.logfile_read = log
         try:
             child.expect_exact(LOGIN)
-            # Disable terminal input echo so prompt matching cannot consume the
-            # prompt echoed before a command has actually finished executing.
+            # Keep input echo disabled. Command completion is synchronised by
+            # the explicit sentinel, never by prompt redraws from Ion's editor.
             child.setecho(False)
             child.sendline("root")
             child.expect(re.compile(r"(?i)password:"))
