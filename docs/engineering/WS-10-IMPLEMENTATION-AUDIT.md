@@ -51,8 +51,8 @@ Redox guest mounting the SFTP scheme and exercising its filesystem contract.
 - [ ] Complete KEX and prove the incorrect host-key pin is rejected.
 - [ ] Demonstrate successful host-key verification, authentication, and SFTP
   subsystem initialization on the real guest.
-- [ ] Deliberately handle or document the unsupported TCP_NODELAY option; do
-  not treat it as the cause without evidence.
+- [x] Document the unsupported TCP_NODELAY option as a non-fatal optimisation
+  limitation; it is not treated as the cause without evidence.
 ## 3. Daemon and scheme lifecycle audit
 - [x] Profiles are fully connected and validated before `serve()` registers
   the SFTP scheme.
@@ -72,8 +72,9 @@ Redox guest mounting the SFTP scheme and exercising its filesystem contract.
 - [x] Review declared backend field order: file handles drop before SFTP,
   and SFTP drops before the SSH session.
 - [ ] Verify drop ordering under real guest transport failure and shutdown.
-- [ ] Review connect, handshake, authentication, and per-request timeout
-  semantics against a stalled or half-closed peer.
+- [x] Review timeout design: TCP connect and handshake use the connect timeout;
+  authentication inherits the libssh2 session timeout; SFTP requests use the
+  request timeout. The guest must still verify these paths against stalled peers.
 - [x] Review diagnostics: profile names and transport errors only; password
   contents and private key material are not logged. Detailed libssh2 trace is
   opt-in via `ORUN_SFTP_DEBUG`.
@@ -98,7 +99,9 @@ Redox guest mounting the SFTP scheme and exercising its filesystem contract.
 - [x] Verify append semantics across close/reopen in host OpenSSH integration.
 - [ ] Verify append semantics under concurrent writers.
 - [x] Review host integration for rename and existing-target policy.
-- [ ] Verify cross-profile/cross-root rejection and concurrent rename races.
+- [x] Review scheme adapter's cross-profile rename rejection (`EXDEV`) and
+  root-path mutation rejection.
+- [ ] Verify concurrent rename races and cross-profile rejection on guest.
 - [x] Review host integration for dangling symlink metadata and unlink.
 - [ ] Verify dangling symlink metadata and unlink semantics on guest.
 - [x] Review TOCTOU exposure: SFTP v3 path operations cannot atomically bind
