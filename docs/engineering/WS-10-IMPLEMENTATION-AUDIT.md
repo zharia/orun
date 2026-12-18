@@ -36,7 +36,7 @@ The scheme's accepted mask omitted the low twelve POSIX creation-mode bits. Redo
 - The OpenSSH backend contract asserts that file and directory creation modes survive the SFTP round-trip.
 - The guest verifier now captures the daemon log after the failing operation, rather than retaining a stale readiness snapshot.
 - The verifier detects an Ion prompt returning without its completion marker, reporting the command failure promptly rather than waiting for the full command timeout.
-- The guest acceptance workflow is now manual-dispatch only. Code commits and host-side checks cannot accidentally trigger another expensive guest boot.
+- The guest acceptance workflow is now manual-dispatch plus one explicit dated acceptance-sentinel push; ordinary code pushes do not trigger the guest. Code commits and host-side checks cannot accidentally trigger another expensive guest boot.
 
 ## 3. CI evidence
 
@@ -45,7 +45,7 @@ The scheme's accepted mask omitted the low twelve POSIX creation-mode bits. Redo
 - Fast acceptance [#50321175285](https://github.com/zharia/orun/actions/runs/50321175285) passed the SFTP test build, SFTP unit tests and acceptance-framework tests, but failed the libssh2 rustfmt check. The formatting discrepancy was corrected in commit `25d2a526`.
 - Consolidated host acceptance [#50322294546](https://github.com/zharia/orun/actions/runs/50322294546) passed after the mode, unsupported-flag and profile-root regression changes: adapter tests, Cookbook patch validation, full OpenSSH backend contract, Redox cross-compilation, daemon configuration/secret tests and lockfile publication all passed. Basic Testing [#50322375959](https://github.com/zharia/orun/actions/runs/50322375959) and Integration Testing [#50322375870](https://github.com/zharia/orun/actions/runs/50322375870) also passed after the manual-only workflow guard and verifier checks.
 
-The guest workflow remains capped at 30 minutes, is manual-dispatch only, and reuses the fingerprinted Redox build cache. Do not invoke the separate long-running base-image build as part of this workstream.
+The guest workflow remains capped at 30 minutes, is manual-dispatch plus one explicit dated acceptance-sentinel push; ordinary code pushes do not trigger the guest, and reuses the fingerprinted Redox build cache. Do not invoke the separate long-running base-image build as part of this workstream.
 
 ## 4. Current implementation contract
 
