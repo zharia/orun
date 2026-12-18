@@ -1,7 +1,7 @@
 # WS-10 Redox SFTP implementation audit
 **Status:** OPEN — guest transport acceptance blocked
 **Last reviewed:** 2026-12-18
-**Current code baseline:** `a31f158af24e278775d1a7114900711f7a075fd3`
+**Current code baseline:** `25dfa1d8d76cb9cfd2c2cdcb7fdb3e2d0738e2f6`
 **Latest guest evidence:** [Run 95 — 50247798669](https://github.com/zharia/orun/actions/runs/50247798669)
 This is the implementation and acceptance checklist for WS-10. Host
 acceptance, target compilation, package publication, and a successful TCP
@@ -200,3 +200,7 @@ eliminated the protocol-level race.
   socket I/O, while `recvfrom()` leaves it set and selects `recvmsg()`.
   This explains successful client-banner transmission alongside the inbound
   handshake stall.
+- [x] Confirm the idempotent recipe helper and full Redox patch validation
+  pass host CI on `25dfa1d8`.
+- [ ] Confirm the target libssh2 package build applies the receive-flags
+  adjustment and the real guest completes SSH key exchange.

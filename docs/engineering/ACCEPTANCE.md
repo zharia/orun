@@ -70,7 +70,7 @@ The active transport is libssh2. Its host OpenSSH filesystem contract now passes
 ## WS-10 current acceptance status — 2026-12-18
 **Status: OPEN — real Redox guest SSH handshake is not yet accepted.**
 Current implementation baseline:
-`a31f158af24e278775d1a7114900711f7a075fd3`.
+`25dfa1d8d76cb9cfd2c2cdcb7fdb3e2d0738e2f6`.
 ### Confirmed from the latest guest run
 Guest acceptance run 95
 ([50247798669](https://github.com/zharia/orun/actions/runs/50247798669))
@@ -204,3 +204,6 @@ not. Thus the guest can send its client banner successfully while the same
 send-only flag on libssh2's receive callback selects `recvmsg()`. The target
 recipe adjustment makes the receive callback use flags zero and leaves the
 send-side suppression intact.
+The receive-flags recipe helper and patch-stack validation passed host CI on
+`25dfa1d8`. The real Redox guest acceptance run for that commit is in
+progress; no guest filesystem acceptance is claimed yet.
