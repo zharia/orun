@@ -1,8 +1,13 @@
 name: WS-10 Redox guest SFTP integration (main acceptance)
 run-name: WS-10 guest acceptance · ${{ github.event_name }} · ${{ github.sha }}
 on:
-  # Ordinary code pushes never launch QEMU. The one-time acceptance sentinel
-  # is the only push trigger; workflow_dispatch remains available thereafter.
+  # Ordinary code pushes never launch QEMU. A successful main-branch image
+  # build triggers exactly one consolidated guest acceptance run; the dated
+  # sentinel and workflow_dispatch remain available for explicit reruns.
+  workflow_run:
+    workflows: ["Build Redox"]
+    types: [completed]
+    branches: [main]
   push:
     branches: [main]
     paths:
@@ -21,6 +26,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   guest-sftp:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.conclusion == 'success' }}
     name: Publish package repository and install it in an unmodified Redox guest
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -94,7 +100,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REQUESTED_RUN_ID: ${{ inputs.base_run_id }}
+          REQUESTED_RUN_ID: ${{ github.event.workflow_run.id || inputs.base_run_id || '' }}
         run: |
           set -euo pipefail
           api="https://api.github.com/repos/${GITHUB_REPOSITORY}"
