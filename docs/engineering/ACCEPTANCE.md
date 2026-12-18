@@ -309,3 +309,21 @@ configuration/secret tests, and lockfile publication. Guest workflow
 `50268306602` is running the corrected target-specific package build and
 live guest acceptance. No live guest file-write/readback acceptance is yet
 claimed.
+## Redox nonblocking SFTP state machine — pending guest revalidation
+Guest workflow `50268306602` proved the physical-blocking transition was
+incorrect: after authentication and the SFTP subsystem request, the guest
+closed the channel before completing SFTP initialisation. The earlier
+nonblocking-descriptor run `50265546752` did initialise SFTP and complete
+directory/read operations, but stalled on the first remote file creation.
+The backend now keeps the descriptor and libssh2 session nonblocking on Redox
+and retries each native libssh2 operation on `LIBSSH2_ERROR_EAGAIN` with a
+bounded request deadline. This bypasses libssh2's internal readiness wait,
+which is not reliably woken by the Redox socket scheme. The retry path covers
+authentication, SFTP initialisation, root resolution, open/read/write,
+metadata, directory iteration, mutation, fsync, and explicit handle/session
+shutdown. File and directory handles are explicitly closed before drop so
+ssh2-rs cannot silently switch the session to blocking mode during cleanup.
+Host builds retain the established blocking-mode behaviour. The host
+acceptance run `50268306553` passed before this change; the new native
+retry-loop unit tests and a fresh host/guest acceptance run are required
+before claiming this design is validated.

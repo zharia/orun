@@ -360,3 +360,22 @@ after the real guest completes the write/readback path.
 - [ ] Confirm guest file creation, write/readback, rename, truncate, and
   deletion in guest workflow run `50268306602`.
 - [ ] Complete remaining guest lifecycle and filesystem acceptance.
+## Nonblocking SFTP operation driver — current implementation work
+- [x] Establish that forcing the physical Redox socket into blocking mode
+  regresses SFTP initialisation: run `50268306602` authenticated, received
+  subsystem acceptance, then closed before the SFTP channel was established.
+- [x] Preserve the nonblocking descriptor state that allowed the previous
+  guest run `50265546752` to complete SFTP initialisation, directory listing,
+  and remote reads.
+- [x] Replace reliance on libssh2's internal readiness wait with bounded
+  explicit `EAGAIN` retries for authentication, SFTP initialisation, and
+  every SFTP request/data operation.
+- [x] Replace the ssh2-rs convenience directory loop with an explicit
+  retry-aware OPENDIR/READDIR/CLOSE sequence.
+- [x] Explicitly retry file CLOSE and SFTP SHUTDOWN so ssh2-rs Drop handlers
+  do not switch Redox back to blocking mode as an unbounded cleanup path.
+- [x] Add unit coverage for EAGAIN retry and timeout behaviour.
+- [ ] Re-run host acceptance and Redox cross-compilation on the new operation
+  driver.
+- [ ] Re-run the full Redox guest filesystem contract, including create,
+  write/readback, append, rename, truncate, symlink, and delete.

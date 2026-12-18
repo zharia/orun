@@ -1,18 +1,17 @@
-//! Blocking libssh2 implementation of Ọ̀run's transport-neutral SFTP contract.
+//! Synchronous libssh2 implementation of Ọ̀run's transport-neutral SFTP contract.
 //!
-//! This backend deliberately uses the synchronous ssh2 API. No Tokio runtime,
-//! async executor, or Russh session driver is involved.
-
+//! Redox keeps the SSH socket nonblocking and drives libssh2's native EAGAIN
+//! state machines with bounded retries. No Tokio runtime, async executor, or
+//! Russh session driver is involved.
 use std::{
     collections::HashMap,
-    io::{Read, Seek, SeekFrom, Write},
+    io::{self, Read, Seek, SeekFrom, Write},
     net::{TcpStream, ToSocketAddrs},
     os::fd::RawFd,
     path::Path,
     thread,
     time::{Duration, Instant},
 };
-
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use orun_sftp_core::{
     AccessMode, BackendError, BackendHandle, OpenOptions, RemoteDirectoryEntry, RemoteFileSystem,
@@ -22,9 +21,11 @@ use ssh2::{
     Error as SshError, ErrorCode, File as SftpFile, FileStat, FileType, OpenFlags, OpenType,
     RenameFlags, Session, Sftp, TraceFlags,
 };
-
 const MAX_READ_PACKET: usize = 32 * 1024;
 const MAX_WRITE_PACKET: usize = 32 * 1024;
+const LIBSSH2_ERROR_EAGAIN: i32 = -37;
+const LIBSSH2_ERROR_TIMEOUT: i32 = -30;
+const LIBSSH2_ERROR_FILE: i32 = -31;
 fn set_socket_nonblocking(fd: RawFd, nonblocking: bool) -> std::io::Result<()> {
     let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
     if flags < 0 {
@@ -40,7 +41,55 @@ fn set_socket_nonblocking(fd: RawFd, nonblocking: bool) -> std::io::Result<()> {
     }
     Ok(())
 }
-
+/// Retry one libssh2 operation without entering libssh2's internal readiness wait.
+/// Redox's socket scheme can wake blocked syscalls, but libssh2's select/poll wait
+/// does not reliably observe that readiness. Repeating the same native operation
+/// after a short yield advances libssh2's nonblocking state machine.
+fn retry_ssh<T>(
+    timeout: Duration,
+    mut operation: impl FnMut() -> Result<T, SshError>,
+) -> Result<T, SshError> {
+    let started = Instant::now();
+    loop {
+        match operation() {
+            Err(error) if error.code() == ErrorCode::Session(LIBSSH2_ERROR_EAGAIN) => {
+                if started.elapsed() >= timeout {
+                    return Err(SshError::new(
+                        ErrorCode::Session(LIBSSH2_ERROR_TIMEOUT),
+                        "SFTP request timed out",
+                    ));
+                }
+                thread::sleep(Duration::from_millis(2));
+            }
+            result => return result,
+        }
+    }
+}
+fn retry_io<T>(
+    timeout: Duration,
+    mut operation: impl FnMut() -> io::Result<T>,
+) -> io::Result<T> {
+    let started = Instant::now();
+    loop {
+        match operation() {
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                ) =>
+            {
+                if started.elapsed() >= timeout {
+                    return Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        "SFTP request timed out",
+                    ));
+                }
+                thread::sleep(Duration::from_millis(2));
+            }
+            result => return result,
+        }
+    }
+}
 /// Drive the SSH handshake through the Redox nonblocking TCP readiness path.
 fn handshake_nonblocking(
     session: &mut Session,
@@ -110,7 +159,6 @@ fn handshake_nonblocking(
         }
     }
 }
-
 pub struct ConnectionConfig {
     pub host: String,
     pub port: u16,
@@ -123,13 +171,11 @@ pub struct ConnectionConfig {
     pub connect_timeout: Duration,
     pub request_timeout: Duration,
 }
-
 struct OpenHandle {
     file: SftpFile,
     access: AccessMode,
     append: bool,
 }
-
 /// Field order is intentional: open file handles are dropped before SFTP,
 /// and SFTP is dropped before the SSH session.
 pub struct Libssh2Backend {
@@ -138,20 +184,18 @@ pub struct Libssh2Backend {
     _session: Session,
     remote_root: String,
     next_handle: Option<u64>,
+    request_timeout: Duration,
 }
-
 impl Libssh2Backend {
     pub fn connect(config: ConnectionConfig) -> Result<Self, BackendError> {
         Self::connect_with_diagnostic(config, |_| {})
     }
-
     /// Connect while forwarding stage-specific transport diagnostics to the caller.
     pub fn connect_with_diagnostic(
         config: ConnectionConfig,
         mut diagnostic: impl FnMut(&str),
     ) -> Result<Self, BackendError> {
         let (expected_type, expected_blob) = parse_openssh_host_key(&config.host_key_openssh)?;
-
         let timeout = config.connect_timeout;
         let address = format!("{}:{}", config.host, config.port);
         let mut last_error = None;
@@ -194,48 +238,24 @@ impl Libssh2Backend {
             session.trace(
                 TraceFlags::CONN
                     | TraceFlags::ERROR
+                    | TraceFlags::AUTH
                     | TraceFlags::KEX
+                    | TraceFlags::SFTP
                     | TraceFlags::SOCKET
                     | TraceFlags::TRANS,
             );
-            diagnostic("libssh2 detailed connection, socket, transport and KEX trace enabled");
+            diagnostic("libssh2 detailed connection, authentication, SFTP, socket, transport and KEX trace enabled");
         }
         session.set_timeout(duration_millis(timeout));
         session.set_tcp_stream(tcp);
         handshake_nonblocking(&mut session, tcp_fd, timeout, &mut diagnostic)?;
-
-        // libssh2_session_set_blocking changes libssh2's API mode, not the
-        // descriptor's O_NONBLOCK bit. Redox's socket scheme does not reliably
-        // satisfy libssh2's internal readiness wait for subsequent SFTP writes,
-        // so restore the physical descriptor to blocking mode on Redox only.
-        // Keep the established host behavior unchanged: host libssh2 correctly
-        // drives readiness while the physical socket remains nonblocking.
+        // Redox must remain nonblocking after the handshake. libssh2's internal
+        // readiness wait does not reliably observe Redox socket-scheme wakeups;
+        // all later calls are therefore driven through retry_ssh/retry_io.
         #[cfg(target_os = "redox")]
-        {
-            set_socket_nonblocking(tcp_fd, false).map_err(|error| {
-                diagnostic(&format!(
-                    "could not restore blocking mode after SSH handshake: {error}"
-                ));
-                map_io_error(error)
-            })?;
-            let socket_flags = unsafe { libc::fcntl(tcp_fd, libc::F_GETFL) };
-            if socket_flags < 0 {
-                let error = std::io::Error::last_os_error();
-                diagnostic(&format!("could not verify blocking socket mode: {error}"));
-                return Err(map_io_error(error));
-            }
-            if socket_flags & libc::O_NONBLOCK != 0 {
-                diagnostic(&format!(
-                    "libssh2 socket remained nonblocking after handshake: flags=0x{socket_flags:x}"
-                ));
-                return Err(BackendError::Disconnected);
-            }
-            diagnostic(&format!(
-                "Redox libssh2 socket restored to blocking mode after handshake: fd={tcp_fd}, flags=0x{socket_flags:x}"
-            ));
-        }
+        diagnostic("Redox libssh2 session remains nonblocking; SFTP operations use bounded EAGAIN retries");
+        #[cfg(not(target_os = "redox"))]
         session.set_blocking(true);
-
         // Compare the complete SSH wire-format public-key blob. A fingerprint
         // comparison would introduce a second encoding and parsing boundary.
         let (presented_blob, _) = session.host_key().ok_or(BackendError::Disconnected)?;
@@ -246,23 +266,24 @@ impl Libssh2Backend {
             diagnostic("libssh2 host-key verification rejected the presented key");
             return Err(BackendError::Disconnected);
         }
-
-        session
-            .userauth_password(&config.username, &config.password)
-            .map_err(|error| {
-                diagnostic(&format!(
-                    "libssh2 password authentication failed: code={:?}, message={}",
-                    error.code(),
-                    error.message()
-                ));
-                map_ssh_error(error)
-            })?;
+        session.set_timeout(duration_millis(config.request_timeout));
+        retry_ssh(config.request_timeout, || {
+            session.userauth_password(&config.username, &config.password)
+        })
+        .map_err(|error| {
+            diagnostic(&format!(
+                "libssh2 password authentication failed: code={:?}, message={}",
+                error.code(),
+                error.message()
+            ));
+            map_ssh_error(error)
+        })?;
         if !session.authenticated() {
             return Err(BackendError::PermissionDenied);
         }
-
-        session.set_timeout(duration_millis(config.request_timeout));
-        let sftp = session.sftp().map_err(|error| {
+        diagnostic("libssh2 password authentication completed");
+        diagnostic("entering libssh2 SFTP subsystem initialization");
+        let sftp = retry_ssh(config.request_timeout, || session.sftp()).map_err(|error| {
             diagnostic(&format!(
                 "libssh2 SFTP subsystem initialization failed: code={:?}, message={}",
                 error.code(),
@@ -270,50 +291,49 @@ impl Libssh2Backend {
             ));
             map_ssh_error(error)
         })?;
-        let remote_root = sftp
-            .realpath(Path::new(&config.remote_root))
-            .map_err(|error| {
-                diagnostic(&format!(
-                    "libssh2 remote-root REALPATH failed: code={:?}, message={}",
-                    error.code(),
-                    error.message()
-                ));
-                map_ssh_error(error)
-            })?
+        diagnostic("libssh2 SFTP subsystem initialized");
+        let remote_root = retry_ssh(config.request_timeout, || {
+            sftp.realpath(Path::new(&config.remote_root))
+        })
+        .map_err(|error| {
+            diagnostic(&format!(
+                "libssh2 remote-root REALPATH failed: code={:?}, message={}",
+                error.code(),
+                error.message()
+            ));
+            map_ssh_error(error)
+        })?
             .to_str()
             .filter(|path| path.starts_with('/'))
             .ok_or(BackendError::InvalidInput)?
             .to_owned();
-
         Ok(Self {
             handles: HashMap::new(),
             sftp,
             _session: session,
             remote_root,
             next_handle: Some(1),
+            request_timeout: config.request_timeout,
         })
     }
-
     fn canonical_path(&self, path: &str) -> Result<String, BackendError> {
-        let canonical = self
-            .sftp
-            .realpath(Path::new(path))
-            .map_err(map_ssh_error)?
+        let canonical = retry_ssh(self.request_timeout, || {
+            self.sftp.realpath(Path::new(path))
+        })
+        .map_err(map_ssh_error)?
             .to_str()
             .ok_or(BackendError::InvalidInput)?
             .to_owned();
         ensure_within_root(&self.remote_root, &canonical)?;
         Ok(canonical)
     }
-
     fn path_exists(&self, path: &str) -> Result<bool, BackendError> {
-        match self.sftp.lstat(Path::new(path)) {
+        match retry_ssh(self.request_timeout, || self.sftp.lstat(Path::new(path))) {
             Ok(_) => Ok(true),
             Err(error) if is_status(&error, 2) || is_status(&error, 10) => Ok(false),
             Err(error) => Err(map_ssh_error(error)),
         }
     }
-
     fn canonical_new_path(&self, path: &str) -> Result<String, BackendError> {
         let (parent, name) = path.rsplit_once('/').ok_or(BackendError::InvalidInput)?;
         if name.is_empty() || name == "." || name == ".." || name.contains('/') {
@@ -329,7 +349,6 @@ impl Libssh2Backend {
         ensure_within_root(&self.remote_root, &candidate)?;
         Ok(candidate)
     }
-
     fn validate_existing_path(&self, path: &str) -> Result<String, BackendError> {
         match self.canonical_path(path) {
             Ok(canonical) => Ok(canonical),
@@ -339,7 +358,6 @@ impl Libssh2Backend {
             Err(error) => Err(error),
         }
     }
-
     fn insert_handle(
         &mut self,
         file: SftpFile,
@@ -358,14 +376,12 @@ impl Libssh2Backend {
         );
         Ok(BackendHandle(id))
     }
-
     fn handle_mut(&mut self, handle: BackendHandle) -> Result<&mut OpenHandle, BackendError> {
         self.handles
             .get_mut(&handle.0)
             .ok_or(BackendError::InvalidHandle)
     }
 }
-
 impl RemoteFileSystem for Libssh2Backend {
     fn open(
         &mut self,
@@ -385,7 +401,6 @@ impl RemoteFileSystem for Libssh2Backend {
         } else {
             self.canonical_new_path(path)?
         };
-
         let mut flags = match access {
             AccessMode::ReadOnly => OpenFlags::READ,
             AccessMode::WriteOnly => OpenFlags::WRITE,
@@ -409,35 +424,37 @@ impl RemoteFileSystem for Libssh2Backend {
             }
             flags |= OpenFlags::APPEND;
         }
-
-        let file = match self
-            .sftp
-            .open_mode(Path::new(&canonical), flags, 0o644, OpenType::File)
-        {
-            Ok(file) => file,
-            Err(error) => {
-                eprintln!(
-                    "orun-sftp-libssh2: SFTP OPEN failed path={canonical:?} flags={flags:?} create={} exclusive={} truncate={} append={} code={:?} message={}",
-                    options.create,
-                    options.exclusive,
-                    options.truncate,
-                    options.append,
-                    error.code(),
-                    error.message()
-                );
-                return Err(map_ssh_error(error));
-            }
-        };
+        let file = retry_ssh(self.request_timeout, || {
+            self.sftp
+                .open_mode(Path::new(&canonical), flags, 0o644, OpenType::File)
+        })
+        .map_err(|error| {
+            eprintln!(
+                "orun-sftp-libssh2: SFTP OPEN failed path={canonical:?} flags={flags:?} create={} exclusive={} truncate={} append={} code={:?} message={}",
+                options.create,
+                options.exclusive,
+                options.truncate,
+                options.append,
+                error.code(),
+                error.message()
+            );
+            map_ssh_error(error)
+        })?;
         self.insert_handle(file, access, options.append)
     }
-
     fn close(&mut self, handle: BackendHandle) -> Result<(), BackendError> {
-        self.handles
+        let mut open = self
+            .handles
             .remove(&handle.0)
-            .map(|_| ())
-            .ok_or(BackendError::InvalidHandle)
+            .ok_or(BackendError::InvalidHandle)?;
+        let result = retry_ssh(self.request_timeout, || open.file.close());
+        if result.is_err() {
+            // File::drop performs one final native close. Keep that fallback
+            // bounded if the explicit nonblocking close exhausted its deadline.
+            self._session.set_timeout(100);
+        }
+        result.map_err(map_ssh_error)
     }
-
     fn read(
         &mut self,
         handle: BackendHandle,
@@ -451,13 +468,14 @@ impl RemoteFileSystem for Libssh2Backend {
         if !open.access.can_read() {
             return Err(BackendError::PermissionDenied);
         }
-        open.file
-            .seek(SeekFrom::Start(offset))
-            .map_err(map_io_error)?;
+        retry_io(self.request_timeout, || {
+            open.file.seek(SeekFrom::Start(offset))
+        })
+        .map_err(map_io_error)?;
         let count = buffer.len().min(MAX_READ_PACKET);
-        open.file.read(&mut buffer[..count]).map_err(map_io_error)
+        retry_io(self.request_timeout, || open.file.read(&mut buffer[..count]))
+            .map_err(map_io_error)
     }
-
     fn write(
         &mut self,
         handle: BackendHandle,
@@ -474,24 +492,26 @@ impl RemoteFileSystem for Libssh2Backend {
         // With SFTP APPEND set, the server selects EOF regardless of the
         // client offset. Otherwise use the caller's explicit byte offset.
         if !open.append {
-            open.file
-                .seek(SeekFrom::Start(offset))
-                .map_err(map_io_error)?;
+            retry_io(self.request_timeout, || {
+                open.file.seek(SeekFrom::Start(offset))
+            })
+            .map_err(map_io_error)?;
         }
-        open.file
-            .write(&buffer[..buffer.len().min(MAX_WRITE_PACKET)])
-            .map_err(map_io_error)
+        retry_io(self.request_timeout, || {
+            open.file
+                .write(&buffer[..buffer.len().min(MAX_WRITE_PACKET)])
+        })
+        .map_err(map_io_error)
     }
-
     fn metadata(&mut self, path: &str) -> Result<RemoteMetadata, BackendError> {
         // Preserve the profile-root confinement check even though lstat does
         // not follow the final component. This is the established public
         // metadata contract for paths supplied by the scheme.
         self.validate_existing_path(path)?;
-        let attrs = self.sftp.lstat(Path::new(path)).map_err(map_ssh_error)?;
+        let attrs = retry_ssh(self.request_timeout, || self.sftp.lstat(Path::new(path)))
+            .map_err(map_ssh_error)?;
         Ok(convert_metadata(attrs))
     }
-
     fn metadata_nofollow(&mut self, path: &str) -> Result<RemoteMetadata, BackendError> {
         // O_PATH | O_NOFOLLOW must describe the link itself without following
         // its final target. Canonicalise the parent to keep intermediate
@@ -501,92 +521,110 @@ impl RemoteFileSystem for Libssh2Backend {
         } else {
             self.canonical_new_path(path)?
         };
-        let attrs = self
-            .sftp
-            .lstat(Path::new(&canonical))
-            .map_err(map_ssh_error)?;
+        let attrs = retry_ssh(self.request_timeout, || {
+            self.sftp.lstat(Path::new(&canonical))
+        })
+        .map_err(map_ssh_error)?;
         Ok(convert_metadata(attrs))
     }
-
     fn metadata_follow(&mut self, path: &str) -> Result<RemoteMetadata, BackendError> {
         let canonical = self.canonical_path(path)?;
-        let attrs = self
-            .sftp
-            .stat(Path::new(&canonical))
-            .map_err(map_ssh_error)?;
+        let attrs = retry_ssh(self.request_timeout, || {
+            self.sftp.stat(Path::new(&canonical))
+        })
+        .map_err(map_ssh_error)?;
         Ok(convert_metadata(attrs))
     }
-
     fn metadata_handle(&mut self, handle: BackendHandle) -> Result<RemoteMetadata, BackendError> {
         let open = self.handle_mut(handle)?;
-        let attrs = open.file.stat().map_err(map_ssh_error)?;
+        let attrs = retry_ssh(self.request_timeout, || open.file.stat())
+            .map_err(map_ssh_error)?;
         Ok(convert_metadata(attrs))
     }
-
     fn read_directory(&mut self, path: &str) -> Result<Vec<RemoteDirectoryEntry>, BackendError> {
         let canonical = self.canonical_path(path)?;
-        let entries = self
-            .sftp
-            .readdir(Path::new(&canonical))
-            .map_err(map_ssh_error)?;
-        entries
-            .into_iter()
-            .map(|(path, attrs)| {
-                let name = path
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .ok_or(BackendError::InvalidInput)?
-                    .to_owned();
-                Ok(RemoteDirectoryEntry {
-                    name,
-                    metadata: convert_metadata(attrs),
-                })
-            })
-            .collect()
+        let mut directory = retry_ssh(self.request_timeout, || {
+            self.sftp.opendir(Path::new(&canonical))
+        })
+        .map_err(map_ssh_error)?;
+        let mut entries = Vec::new();
+        loop {
+            match retry_ssh(self.request_timeout, || directory.readdir()) {
+                Ok((path, attrs)) => {
+                    let name = match path.file_name().and_then(|name| name.to_str()) {
+                        Some(name) => name.to_owned(),
+                        None => {
+                            let result =
+                                retry_ssh(self.request_timeout, || directory.close());
+                            if result.is_err() {
+                                self._session.set_timeout(100);
+                            }
+                            return Err(BackendError::InvalidInput);
+                        }
+                    };
+                    entries.push(RemoteDirectoryEntry {
+                        name,
+                        metadata: convert_metadata(attrs),
+                    });
+                }
+                Err(error) if error.code() == ErrorCode::Session(LIBSSH2_ERROR_FILE) => break,
+                Err(error) => {
+                    let result = retry_ssh(self.request_timeout, || directory.close());
+                    if result.is_err() {
+                        self._session.set_timeout(100);
+                    }
+                    return Err(map_ssh_error(error));
+                }
+            }
+        }
+        retry_ssh(self.request_timeout, || directory.close()).map_err(|error| {
+            self._session.set_timeout(100);
+            map_ssh_error(error)
+        })?;
+        Ok(entries)
     }
-
     fn remove_file(&mut self, path: &str) -> Result<(), BackendError> {
         self.validate_existing_path(path)?;
-        self.sftp.unlink(Path::new(path)).map_err(map_ssh_error)
+        retry_ssh(self.request_timeout, || self.sftp.unlink(Path::new(path)))
+            .map_err(map_ssh_error)
     }
-
     fn create_directory(&mut self, path: &str) -> Result<(), BackendError> {
         if self.path_exists(path)? {
             return Err(BackendError::AlreadyExists);
         }
         let canonical = self.canonical_new_path(path)?;
-        self.sftp
-            .mkdir(Path::new(&canonical), 0o755)
-            .map_err(map_ssh_error)
+        retry_ssh(self.request_timeout, || {
+            self.sftp.mkdir(Path::new(&canonical), 0o755)
+        })
+        .map_err(map_ssh_error)
     }
-
     fn remove_directory(&mut self, path: &str) -> Result<(), BackendError> {
         let canonical = self.validate_existing_path(path)?;
         if canonical == self.remote_root {
             return Err(BackendError::PermissionDenied);
         }
-        self.sftp.rmdir(Path::new(path)).map_err(map_ssh_error)
+        retry_ssh(self.request_timeout, || self.sftp.rmdir(Path::new(path)))
+            .map_err(map_ssh_error)
     }
-
     fn rename(&mut self, from: &str, to: &str) -> Result<(), BackendError> {
         self.validate_existing_path(from)?;
         if self.path_exists(to)? {
             return Err(BackendError::AlreadyExists);
         }
         let destination = self.canonical_new_path(to)?;
-        self.sftp
-            .rename(
+        retry_ssh(self.request_timeout, || {
+            self.sftp.rename(
                 Path::new(from),
                 Path::new(&destination),
                 Some(RenameFlags::empty()),
             )
-            .map_err(map_ssh_error)
+        })
+        .map_err(map_ssh_error)
     }
-
     fn set_len(&mut self, handle: BackendHandle, len: u64) -> Result<(), BackendError> {
         let open = self.handle_mut(handle)?;
-        open.file
-            .setstat(FileStat {
+        retry_ssh(self.request_timeout, || {
+            open.file.setstat(FileStat {
                 size: Some(len),
                 uid: None,
                 gid: None,
@@ -594,15 +632,31 @@ impl RemoteFileSystem for Libssh2Backend {
                 atime: None,
                 mtime: None,
             })
-            .map_err(map_ssh_error)
+        })
+        .map_err(map_ssh_error)
     }
-
     fn sync(&mut self, handle: BackendHandle) -> Result<(), BackendError> {
         let open = self.handle_mut(handle)?;
-        open.file.fsync().map_err(map_ssh_error)
+        retry_ssh(self.request_timeout, || open.file.fsync()).map_err(map_ssh_error)
     }
 }
-
+impl Drop for Libssh2Backend {
+    fn drop(&mut self) {
+        let mut cleanup_timeout = self.request_timeout;
+        for open in self.handles.values_mut() {
+            if retry_ssh(self.request_timeout, || open.file.close()).is_err() {
+                cleanup_timeout = Duration::from_millis(100);
+            }
+        }
+        if cleanup_timeout != self.request_timeout {
+            self._session.set_timeout(100);
+        }
+        self.handles.clear();
+        if retry_ssh(cleanup_timeout, || self.sftp.shutdown()).is_err() {
+            self._session.set_timeout(100);
+        }
+    }
+}
 fn parse_openssh_host_key(line: &str) -> Result<(String, Vec<u8>), BackendError> {
     let mut fields = line.split_whitespace();
     let key_type = fields.next().ok_or(BackendError::InvalidInput)?;
@@ -618,13 +672,11 @@ fn parse_openssh_host_key(line: &str) -> Result<(String, Vec<u8>), BackendError>
     }
     Ok((key_type.to_owned(), blob))
 }
-
 fn ssh_wire_key_type(blob: &[u8]) -> Option<&str> {
     let length = u32::from_be_bytes(blob.get(..4)?.try_into().ok()?) as usize;
     let end = 4usize.checked_add(length)?;
     std::str::from_utf8(blob.get(4..end)?).ok()
 }
-
 fn convert_metadata(attrs: FileStat) -> RemoteMetadata {
     let kind = match attrs.file_type() {
         FileType::Directory => RemoteObjectKind::Directory,
@@ -638,7 +690,6 @@ fn convert_metadata(attrs: FileStat) -> RemoteMetadata {
         mode: attrs.perm.unwrap_or(0),
     }
 }
-
 fn ensure_within_root(root: &str, candidate: &str) -> Result<(), BackendError> {
     let inside = if root == "/" {
         candidate.starts_with('/')
@@ -654,15 +705,12 @@ fn ensure_within_root(root: &str, candidate: &str) -> Result<(), BackendError> {
         Err(BackendError::PermissionDenied)
     }
 }
-
 fn duration_millis(duration: Duration) -> u32 {
     duration.as_millis().clamp(1, u32::MAX as u128) as u32
 }
-
 fn is_status(error: &SshError, status: i32) -> bool {
     matches!(error.code(), ErrorCode::SFTP(code) if code == status)
 }
-
 fn map_ssh_error(error: SshError) -> BackendError {
     match error.code() {
         ErrorCode::SFTP(2) | ErrorCode::SFTP(10) => BackendError::NotFound,
@@ -686,7 +734,6 @@ fn map_ssh_error(error: SshError) -> BackendError {
         ErrorCode::Session(_) => BackendError::Disconnected,
     }
 }
-
 fn map_io_error(error: std::io::Error) -> BackendError {
     match error.kind() {
         std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock => BackendError::TimedOut,
@@ -696,11 +743,51 @@ fn map_io_error(error: std::io::Error) -> BackendError {
         _ => BackendError::Disconnected,
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
+    #[test]
+    fn nonblocking_ssh_retry_repeats_eagain_until_success() {
+        let mut attempts = 0;
+        let result = retry_ssh(Duration::from_secs(1), || {
+            attempts += 1;
+            if attempts < 3 {
+                Err(SshError::new(
+                    ErrorCode::Session(LIBSSH2_ERROR_EAGAIN),
+                    "operation would block",
+                ))
+            } else {
+                Ok(42)
+            }
+        });
+        assert_eq!(result.unwrap(), 42);
+        assert_eq!(attempts, 3);
+    }
+    #[test]
+    fn nonblocking_ssh_retry_has_a_bounded_timeout() {
+        let error = retry_ssh(Duration::from_millis(5), || {
+            Err::<(), _>(SshError::new(
+                ErrorCode::Session(LIBSSH2_ERROR_EAGAIN),
+                "operation would block",
+            ))
+        })
+        .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::Session(LIBSSH2_ERROR_TIMEOUT));
+    }
+    #[test]
+    fn nonblocking_io_retry_repeats_would_block_until_success() {
+        let mut attempts = 0;
+        let result = retry_io(Duration::from_secs(1), || {
+            attempts += 1;
+            if attempts < 3 {
+                Err(io::Error::from(io::ErrorKind::WouldBlock))
+            } else {
+                Ok(7)
+            }
+        });
+        assert_eq!(result.unwrap(), 7);
+        assert_eq!(attempts, 3);
+    }
     #[test]
     fn root_check_uses_component_boundaries() {
         assert!(ensure_within_root("/srv/root", "/srv/root").is_ok());
@@ -715,7 +802,6 @@ mod tests {
         );
         assert!(ensure_within_root("/", "/etc/passwd").is_ok());
     }
-
     #[test]
     fn host_key_pin_preserves_the_complete_openssh_wire_blob() {
         let algorithm = b"ssh-ed25519";
@@ -725,12 +811,10 @@ mod tests {
         blob.extend_from_slice(&32u32.to_be_bytes());
         blob.extend_from_slice(&[0x5a; 32]);
         let key = format!("ssh-ed25519 {} fixture-comment", STANDARD.encode(&blob));
-
         let (key_type, parsed_blob) = parse_openssh_host_key(&key).unwrap();
         assert_eq!(key_type, "ssh-ed25519");
         assert_eq!(parsed_blob, blob);
     }
-
     #[test]
     fn rejects_certificate_pins() {
         assert!(parse_openssh_host_key("ssh-ed25519-cert-v01@openssh.com AAAA comment").is_err());
