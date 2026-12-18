@@ -1,8 +1,8 @@
 # WS-10 Redox SFTP implementation audit
 
-**Status:** OPEN — guest transport acceptance blocked  
-**Last reviewed:** 2026-12-18  
-**Current baseline:** `a31f158af24e278775d1a7114900711f7a075fd3`  
+**Status:** OPEN — guest transport acceptance blocked
+**Last reviewed:** 2026-12-18
+**Current baseline:** `a31f158af24e278775d1a7114900711f7a075fd3`
 **Latest guest evidence:** [Run 95 — 50247798669](https://github.com/zharia/orun/actions/runs/50247798669)
 
 This is the implementation and acceptance checklist for WS-10. Host
