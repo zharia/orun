@@ -34,6 +34,11 @@ grep -q 'redox-build-evidence-' .github/workflows/redox-boot-verification.yml
 grep -q 'kernel_source_revision=' .github/workflows/redox-boot-verification.yml
 grep -q 'build_exit_status=' .github/workflows/redox-boot-verification.yml
 grep -q 'image.sha256' .github/workflows/redox-boot-verification.yml
+grep -q 'Resolve and validate a kernel-compatible image build' .github/workflows/redox-boot-verification.yml
+grep -q 'No successful, unexpired Redox image matches the current source configuration and pinned kernel revision' .github/workflows/redox-boot-verification.yml
+grep -q 'actual_kernel.*expected_kernel' .github/workflows/redox-boot-verification.yml
+grep -q 'Skipping incompatible build' .github/workflows/redox-boot-verification.yml
+grep -q 'artifact_name=redox-x86_64-desktop-' .github/workflows/redox-boot-verification.yml
 grep -Fq 'child.send("\r")' scripts/redox/verify-boot.py
 grep -q 'filesystem_failures' tests/redox/verify-sftp-guest.py
 grep -q 'remote_rename_relative' tests/redox/verify-sftp-guest.py
