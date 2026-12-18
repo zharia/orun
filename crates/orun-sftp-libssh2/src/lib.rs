@@ -103,10 +103,24 @@ impl Libssh2Backend {
         }
 
         session.set_timeout(duration_millis(config.request_timeout));
-        let sftp = session.sftp().map_err(map_ssh_error)?;
+        let sftp = session.sftp().map_err(|error| {
+            eprintln!(
+                "libssh2 SFTP subsystem initialization failed: code={:?}, message={}",
+                error.code(),
+                error.message()
+            );
+            map_ssh_error(error)
+        })?;
         let remote_root = sftp
             .realpath(Path::new(&config.remote_root))
-            .map_err(map_ssh_error)?
+            .map_err(|error| {
+                eprintln!(
+                    "libssh2 remote-root REALPATH failed: code={:?}, message={}",
+                    error.code(),
+                    error.message()
+                );
+                map_ssh_error(error)
+            })?
             .to_str()
             .filter(|path| path.starts_with('/'))
             .ok_or(BackendError::InvalidInput)?
