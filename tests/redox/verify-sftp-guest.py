@@ -356,62 +356,201 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                     f"serial diagnostics: {serial_log[-4000:]!r}"
                 )
 
-            output = run_command(
-                child,
+            filesystem_checks: dict[str, dict[str, str]] = {}
+            filesystem_failures: list[str] = []
+
+            def record_command(
+                check_id: str,
+                command: str,
+                *,
+                timeout: int = 30,
+                expected_status: int = 0,
+                expected_output: str | None = None,
+                forbidden_output: str | None = None,
+            ) -> str | None:
+                try:
+                    output = run_command(
+                        child,
+                        command,
+                        timeout=timeout,
+                        expected_status=expected_status,
+                    )
+                    if expected_output is not None and expected_output not in output:
+                        raise RuntimeError(
+                            f"expected output {expected_output!r} was absent: {output[-2500:]!r}"
+                        )
+                    if forbidden_output is not None and forbidden_output in output:
+                        raise RuntimeError(
+                            f"forbidden output {forbidden_output!r} was present: {output[-2500:]!r}"
+                        )
+                    filesystem_checks[check_id] = {
+                        "status": "passed",
+                        "command": command,
+                        "output": output[-2500:],
+                    }
+                    return output
+                except Exception as error:
+                    filesystem_checks[check_id] = {
+                        "status": "failed",
+                        "command": command,
+                        "error": str(error),
+                    }
+                    filesystem_failures.append(f"{check_id}: {error}")
+                    return None
+
+            record_command(
+                "remote_root_symlink_escape",
                 "cat /scheme/sftp/archive/outside-link",
-                timeout=30,
                 expected_status=1,
+                expected_output="Permission denied",
             )
-            if "Permission denied" not in output:
-                raise RuntimeError("remote-root symlink escape was not denied")
-
-            output = run_command(
-                child,
+            record_command(
+                "dangling_symlink",
                 "cat /scheme/sftp/archive/dangling-link",
-                timeout=30,
                 expected_status=1,
+                expected_output="No such file or directory",
             )
-            if "No such file or directory" not in output:
-                raise RuntimeError("dangling symlink did not return ENOENT")
+            record_command(
+                "host_file_read",
+                "cat /scheme/sftp/archive/from-host.txt",
+                expected_output="ORUN_FROM_HOST",
+            )
+            record_command(
+                "guest_file_write",
+                "echo ORUN_FROM_REDOX > /scheme/sftp/archive/from-redox.txt",
+            )
+            record_command(
+                "guest_file_readback",
+                "cat /scheme/sftp/archive/from-redox.txt",
+                expected_output="ORUN_FROM_REDOX",
+            )
 
-            output = run_command(child, "cat /scheme/sftp/archive/from-host.txt", timeout=30)
-            if "ORUN_FROM_HOST" not in output:
-                raise RuntimeError("guest could not read the host-created remote file")
+            # Distinguish a global Redox renameat ABI/path-resolution failure
+            # from a scheme-specific absolute-path failure. Keep running the
+            # remaining filesystem contract even if one rename form fails.
+            record_command(
+                "local_rename_create",
+                "echo ORUN_LOCAL_RENAME > /home/root/orun-local-rename-source.txt",
+            )
+            record_command(
+                "local_rename",
+                "mv /home/root/orun-local-rename-source.txt /home/root/orun-local-rename-target.txt",
+            )
+            record_command(
+                "local_rename_readback",
+                "cat /home/root/orun-local-rename-target.txt",
+                expected_output="ORUN_LOCAL_RENAME",
+            )
 
-            run_command(child, "echo ORUN_FROM_REDOX > /scheme/sftp/archive/from-redox.txt")
-            output = run_command(child, "cat /scheme/sftp/archive/from-redox.txt")
-            if "ORUN_FROM_REDOX" not in output:
-                raise RuntimeError("guest-written remote file could not be read back")
-
-            run_command(
-                child,
+            absolute_rename = record_command(
+                "remote_rename_absolute",
                 "mv /scheme/sftp/archive/from-redox.txt "
                 "/scheme/sftp/archive/renamed-from-redox.txt",
             )
-            output = run_command(child, "cat /scheme/sftp/archive/renamed-from-redox.txt")
-            if "ORUN_FROM_REDOX" not in output:
-                raise RuntimeError("remote rename did not preserve file contents")
+            if absolute_rename is None:
+                record_command(
+                    "remote_rename_relative",
+                    "cd /scheme/sftp/archive && mv from-redox.txt renamed-from-redox.txt",
+                )
+            record_command(
+                "remote_rename_readback",
+                "cat /scheme/sftp/archive/renamed-from-redox.txt",
+                expected_output="ORUN_FROM_REDOX",
+            )
 
-            run_command(child, "echo TRUNCATE_BEFORE > /scheme/sftp/archive/truncate-test.txt")
-            run_command(child, "echo TRUNCATE_AFTER > /scheme/sftp/archive/truncate-test.txt")
-            output = run_command(child, "cat /scheme/sftp/archive/truncate-test.txt")
-            if "TRUNCATE_AFTER" not in output or "TRUNCATE_BEFORE" in output:
-                raise RuntimeError("opening an existing remote file with O_TRUNC did not truncate it")
-            run_command(child, "rm /scheme/sftp/archive/truncate-test.txt")
+            record_command(
+                "truncate_create",
+                "echo TRUNCATE_BEFORE > /scheme/sftp/archive/truncate-test.txt",
+            )
+            record_command(
+                "truncate_existing",
+                "echo TRUNCATE_AFTER > /scheme/sftp/archive/truncate-test.txt",
+            )
+            truncate_output = record_command(
+                "truncate_readback",
+                "cat /scheme/sftp/archive/truncate-test.txt",
+                expected_output="TRUNCATE_AFTER",
+                forbidden_output="TRUNCATE_BEFORE",
+            )
+            record_command(
+                "truncate_cleanup",
+                "rm -f /scheme/sftp/archive/truncate-test.txt",
+            )
 
-            run_command(child, "echo ORUN_APPEND_FIRST > /scheme/sftp/archive/append-test.txt")
-            run_command(child, "echo ORUN_APPEND_SECOND >> /scheme/sftp/archive/append-test.txt")
-            output = run_command(child, "cat /scheme/sftp/archive/append-test.txt")
-            if "ORUN_APPEND_FIRST" not in output or "ORUN_APPEND_SECOND" not in output:
-                raise RuntimeError("SFTP append did not preserve both writes")
-            if output.index("ORUN_APPEND_FIRST") > output.index("ORUN_APPEND_SECOND"):
-                raise RuntimeError("SFTP append changed write order")
-            run_command(child, "rm /scheme/sftp/archive/append-test.txt")
+            record_command(
+                "append_create",
+                "echo ORUN_APPEND_FIRST > /scheme/sftp/archive/append-test.txt",
+            )
+            record_command(
+                "append_write",
+                "echo ORUN_APPEND_SECOND >> /scheme/sftp/archive/append-test.txt",
+            )
+            append_output = record_command(
+                "append_readback",
+                "cat /scheme/sftp/archive/append-test.txt",
+                expected_output="ORUN_APPEND_SECOND",
+            )
+            if append_output is not None and (
+                "ORUN_APPEND_FIRST" not in append_output
+                or append_output.index("ORUN_APPEND_FIRST") > append_output.index("ORUN_APPEND_SECOND")
+            ):
+                filesystem_checks["append_order"] = {
+                    "status": "failed",
+                    "command": "cat /scheme/sftp/archive/append-test.txt",
+                    "error": "append did not preserve the expected write order",
+                }
+                filesystem_failures.append("append_order: append did not preserve the expected write order")
+            elif append_output is not None:
+                filesystem_checks["append_order"] = {
+                    "status": "passed",
+                    "command": "cat /scheme/sftp/archive/append-test.txt",
+                    "output": append_output[-2500:],
+                }
+            record_command(
+                "append_cleanup",
+                "rm -f /scheme/sftp/archive/append-test.txt",
+            )
 
-            run_command(child, "echo DELETE_ME > /scheme/sftp/archive/delete-me.txt")
-            run_command(child, "rm /scheme/sftp/archive/delete-me.txt")
-            run_command(child, "mkdir /scheme/sftp/archive/guest-dir")
-            run_command(child, "rmdir /scheme/sftp/archive/guest-dir")
+            record_command(
+                "unlink_create",
+                "echo DELETE_ME > /scheme/sftp/archive/delete-me.txt",
+            )
+            record_command(
+                "remote_unlink",
+                "rm /scheme/sftp/archive/delete-me.txt",
+            )
+            record_command(
+                "remote_unlink_verify",
+                "test ! -e /scheme/sftp/archive/delete-me.txt",
+            )
+            record_command(
+                "remote_mkdir",
+                "mkdir /scheme/sftp/archive/guest-dir",
+            )
+            record_command(
+                "remote_rmdir",
+                "rmdir /scheme/sftp/archive/guest-dir",
+            )
+            record_command(
+                "remote_rmdir_verify",
+                "test ! -d /scheme/sftp/archive/guest-dir",
+            )
+
+            (log_path.parent / "sftp-guest-checks.json").write_text(
+                json.dumps(
+                    {
+                        "checks": filesystem_checks,
+                        "failures": filesystem_failures,
+                    },
+                    indent=2,
+                ) + "\n",
+                encoding="utf-8",
+            )
+            if filesystem_failures:
+                raise RuntimeError(
+                    "guest filesystem acceptance failures (all checks continued): "
+                    + " | ".join(filesystem_failures)
+                )
 
             daemon_log = run_command(
                 child, "cat /home/root/orun-sftp-daemon.log", timeout=15
@@ -472,6 +611,12 @@ def main() -> int:
     try:
         run_guest(checkout, image, args.repo_url, evidence / "sftp-guest.console.log", args.timeout)
     except Exception as error:
+        check_path = evidence / "sftp-guest-checks.json"
+        filesystem_evidence = (
+            json.loads(check_path.read_text(encoding="utf-8"))
+            if check_path.is_file()
+            else None
+        )
         (evidence / "sftp-guest-results.json").write_text(
             json.dumps({
                 "schema_version": 1,
@@ -481,6 +626,7 @@ def main() -> int:
                 "started_epoch": started,
                 "finished_epoch": time.time(),
                 "failure": str(error),
+                "filesystem_evidence": filesystem_evidence,
             }, indent=2) + "\n",
             encoding="utf-8",
         )
