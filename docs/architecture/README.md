@@ -36,3 +36,13 @@ The first runtime target is a usable Redox OS instance running under QEMU on x86
 
 ## Views to develop
 Lifecycle state machine; threat model and trust boundaries; state taxonomy and snapshot consistency; host compatibility and admission; control-plane/data-plane separation; seat attachment; migration transaction and recovery sequence.
+
+
+## Decision and assurance records
+
+- [Architecture Decision Records](../decisions/README.md) — accepted and proposed architectural decisions.
+- [ADR-0001: Redox OS and QEMU initial platform](../decisions/0001-redox-qemu-initial-platform.md).
+- [ADR-0002: Machine identity and host separation](../decisions/0002-machine-identity-and-host-separation.md).
+- [Initial security threat model](../specifications/security/THREAT_MODEL.md) — assets, adversaries, trust boundaries, threat register, required controls and open decisions.
+
+The threat model remains a draft pending owner/security review and explicit residual-risk acceptance. Its inclusion here is an index, not an approval claim.
