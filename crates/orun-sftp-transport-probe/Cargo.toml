@@ -10,4 +10,4 @@ publish = false
 getrandom = "=0.4.4"
 orun-sftp-russh = { path = "../orun-sftp-russh" }
 russh = { version = "=0.66.1", default-features = false, features = ["ring"] }
-tokio = { version = "1", default-features = false, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+tokio = { version = "1", default-features = false, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
