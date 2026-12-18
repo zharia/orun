@@ -4,7 +4,7 @@ diff --git a/recipes/core/kernel/recipe.toml b/recipes/core/kernel/recipe.toml
 @@ -4,5 +4,6 @@
  [source]
  git = "https://gitlab.redox-os.org/redox-os/kernel.git"
-+rev = "260f55f076d2fe62c03ec30c1378ca7546336c73"
++rev = "24b4775f12f23b2fe3b86c31085fa1cc8edec52a"
  
  [build]
  template = "custom"
