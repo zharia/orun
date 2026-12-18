@@ -12,9 +12,9 @@ Record completed outcomes with commit/issue/test links; incomplete work and reas
 ## Initial sequence
 | Sprint | Focus | Intended outcome | Status |
 |---|---|---|---|
-| S00 | Repository inception | Charter, policies, ontology, planning and Nix scaffold | In progress |
-| S01 | Architecture baseline | Machine/host/runtime model, lifecycle and state boundaries, threat model | Planned |
-| S02 | Running Redox OS golden path | Reproducibly obtain/build, boot and operate Redox under QEMU; capture provenance and evidence | Active — pinned image built; QEMU userspace and restart-persistence verification pending |
+| S00 | Repository inception | Charter, policies, ontology, planning and initial development scaffold | Complete — repository structure, policies, planning and initial platform baseline are established |
+| S01 | Architecture baseline | Machine/host/runtime model, lifecycle and state boundaries, threat model | Active — ADR-0001/0002 accepted; threat model and baseline specifications drafted; owner/security review and licence approval remain open |
+| S02 | Running Redox OS golden path | Reproducibly obtain/build, boot and operate Redox under QEMU; capture provenance and evidence | Active — pinned image build #50349038770 is running under the 210-minute timeout; automated boot resolver now filters by kernel provenance; CI userspace and restart-persistence acceptance pending |
 | S03 | Ọ̀run machine foundation | Define machine identity, lifecycle and authoritative state boundaries on top of the running guest | Planned |
 | S04 | Persistence and recovery | Demonstrate controlled stop/restart and recovery of authoritative machine state | Planned |
 
