@@ -36,7 +36,7 @@ jobs:
   guest-sftp:
     name: Publish package repository and install it in an unmodified Redox guest
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    timeout-minutes: 30
     steps:
       - name: Check out WS-10
         uses: actions/checkout@v4
