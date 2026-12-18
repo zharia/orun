@@ -969,16 +969,15 @@ mod tests {
     }
 
     #[test]
-    fn openat_rejects_unimplemented_symlink_and_descriptor_flags() {
+    fn openat_accepts_nofollow_for_regular_files_and_rejects_unsupported_descriptor_flags() {
         let mut scheme = scheme();
         let ctx = context();
-        assert_eq!(
+        let file = opened_id(
             scheme
                 .openat(0, "archive/sub/file.txt", O_RDONLY | O_NOFOLLOW, 0, &ctx)
-                .unwrap_err()
-                .errno,
-            EOPNOTSUPP
+                .unwrap(),
         );
+        scheme.on_close(file);
         assert_eq!(
             scheme
                 .openat(0, "archive/sub/file.txt", O_RDONLY, O_NONBLOCK as u32, &ctx)
