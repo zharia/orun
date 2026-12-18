@@ -21,3 +21,14 @@ WS-10 is tracked in [issue #5](https://github.com/zharia/orun/issues/5) and inte
 
 
 The separate M1 boot verifier had the same stale-image selection class of defect: run [#50352677228](https://github.com/zharia/orun/actions/runs/50352677228) selected the historical image with matching source configuration but no kernel provenance, then failed the provenance check before QEMU. The boot workflow now filters candidate builds by source configuration, exact pinned kernel revision, successful build status and unexpired artifacts before downloading the image. Basic and Integration Testing guard this contract. Corrected image build [#50349038770](https://github.com/zharia/orun/actions/runs/50349038770) remains in progress; neither M1 nor WS-10 is accepted yet.
+
+
+
+## Cross-workstream status snapshot — 2026-12-18
+
+- **M0 — architecture and governance:** ADR-0001 and ADR-0002 are accepted; duplicate SFTP ADR numbering has been resolved as ADR-0006; the architecture index and initial threat model are complete as review documents. M0 remains open for explicit owner approval of the proposed Apache-2.0/DCO model and owner/security review of the threat model's residual risks.
+- **M1 — reproducible Redox/QEMU golden path:** the UEFI selector handling and independent boot verifier are implemented. Before QEMU starts, the verifier now checks the image SHA-256 and exact kernel revision recorded in build evidence. Image build #50344650215 hit its original 30-minute limit before producing an image; the base container export succeeded but cache save failed on mutable sccache files. Extended cold build #50349038770 is active under the 210-minute timeout. A successful build automatically starts the boot/persistence workflow.
+- **WS-10 — outbound SFTP client scheme:** host/adapter, OpenSSH interoperability, Redox-target and daemon gates are green. The old image kernel's missing Frenameat/Flinkat ABI was corrected in the source pin; the complete guest filesystem matrix is ready. A successful image build automatically starts the consolidated guest acceptance workflow against that exact build. Ordinary source pushes do not boot QEMU.
+- **CI and publication:** Basic Testing, Integration Testing and the website deployment passed after the latest substantive workflow corrections. Redox image build, boot verification and guest acceptance remain the only technical execution gates. The mutable sccache directory is excluded from future cache snapshots.
+
+This status is intentionally evidence-based: neither M1 nor WS-10 is marked complete until the automated guest evidence artifacts show every required assertion passing.
