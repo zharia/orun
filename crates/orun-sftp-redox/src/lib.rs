@@ -17,7 +17,7 @@ use orun_sftp_core::{
 };
 use redox_scheme::{CallerCtx, OpenResult, RequestKind, Response, SignalBehavior, Socket};
 use redox_scheme::scheme::{register_sync_scheme, SchemeState, SchemeSync};
-use syscall::data::{Stat, StatVfs};
+use syscall::data::Stat;
 use syscall::dirent::{DirentBuf, DirentKind, DirEntry};
 use syscall::error::{
     Error, Result, EACCES, EBADF, ECONNRESET, EEXIST, EINVAL, EIO, EISDIR, ELOOP, ENOENT,
@@ -27,7 +27,7 @@ use syscall::flag::{
     AT_REMOVEDIR, O_ACCMODE, O_APPEND, O_CREAT, O_DIRECTORY, O_EXCL, O_NOFOLLOW, O_RDONLY,
     O_RDWR, O_STAT, O_TRUNC, O_WRONLY, StdFsCallKind,
 };
-use syscall::{StdFsCallMeta, TimeSpec};
+use syscall::{StatVfs, StdFsCallMeta, TimeSpec};
 use syscall::schemev2::NewFdFlags;
 
 /// Redox protocol O_CLOEXEC is not part of syscall::flag::O_FCNTL_MASK.
@@ -1755,7 +1755,7 @@ mod tests {
                 .openat(0, "archive/sub", O_RDONLY | O_DIRECTORY, 0, &ctx)
                 .unwrap(),
         );
-        let mut payload = b"file.txt\\0renamed.txt".to_vec();
+        let mut payload = b"file.txt\0renamed.txt".to_vec();
 
         assert_eq!(
             scheme
