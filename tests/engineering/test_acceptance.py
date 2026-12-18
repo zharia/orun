@@ -82,7 +82,7 @@ class AcceptanceFrameworkTests(unittest.TestCase):
     def test_changed_paths_select_only_relevant_checks_and_always_checks(self) -> None:
         checks = [
             {"id": "core", "stage": "fast", "paths": ["crates/orun-sftp-core/**"]},
-            {"id": "transport", "stage": "fast", "paths": ["crates/orun-sftp-russh/**"]},
+            {"id": "transport", "stage": "fast", "paths": ["crates/orun-sftp-libssh2/**"]},
             {"id": "framework", "stage": "fast", "always": True},
         ]
         selected = select_checks(checks, "fast", ["crates/orun-sftp-core/src/lib.rs"])
