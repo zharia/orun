@@ -295,6 +295,9 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
 
             # Verify that Redox can establish a raw TCP connection to the
             # same host endpoint before exercising the libssh2 transport.
+            # Port 2222 speaks SFTP, not HTTP. curl's expected receive
+            # failure (56) occurs after TCP establishment; the marker below
+            # is the actual assertion that the guest reached the host socket.
             tcp_probe = run_command(
                 child,
                 "curl -sv --connect-timeout 5 --max-time 5 http://10.0.2.2:2222/",
