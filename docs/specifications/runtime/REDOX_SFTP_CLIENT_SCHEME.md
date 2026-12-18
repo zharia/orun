@@ -90,3 +90,7 @@ Consolidated adapter/host acceptance [#50322294546](https://github.com/zharia/or
 - [Pinned Redox build configuration](../../../config/redox.env)
 
 The latest guest run [#50325386705](https://github.com/zharia/orun/actions/runs/50325386705) proved guest file creation, write and read-back, then failed at rename. Redox relibc passes `RENAME_NOREPLACE` through `renameat2` to `frenameat`; the adapter previously rejected all non-zero rename flags. The adapter now supports no-replace and ordinary replacement semantics, and the backend canonicalises mutation paths while preserving final symlink entries. New host regressions cover dirfd-relative rename, overwrite and no-replace. The change set is awaiting host CI; no further guest run is authorised until that batch is green.
+
+### Guest verifier expected exit statuses
+
+The live guest verifier checks each command's exit status. The pristine image preflight intentionally expects `ls /usr/bin/orun-sftp-daemon` to return status 2 before package installation; the two symlink-confinement probes intentionally expect `cat` to return status 1. These expected non-zero statuses are explicit at their call sites. All other commands default to requiring status 0. This distinction prevents both hidden runtime failures and false failures in negative security tests.
