@@ -66,15 +66,389 @@ jobs:
           if [[ -d .cache/redox/.git ]]; then
             cached_fingerprint="$(cat .cache/redox/.orun-cache-fingerprint 2>/dev/null || true)"
             if [[ "$cached_fingerprint" != "$REDOX_CACHE_FINGERPRINT" ]]; then
-              # Build-cache compatibility is determined by Redox source and
-              # build configuration, not application Rust sources. Cargo's
-              # own fingerprinting incrementally rebuilds changed SFTP crates.
-              legacy_base="df5bae80571bf4e9fab9f79c15e7dde5384c5593"
-              git fetch --no-tags origin "$legacy_base"
-              if git diff --quiet "$legacy_base" HEAD -- config/redox.env scripts/redox recipes patches/redox; then
-                echo "Redox build inputs unchanged; retaining compiled outputs for Cargo incremental rebuild."
+              # Compare build inputs with the commit that actually produced
+              # this cache. The marker is written only after package-build
+              # succeeds; older WS-10 caches fall back to the pinned recipe rev.
+              cached_source_revision="$(cat .cache/redox/.orun-cache-source-revision 2>/dev/null || true)"
+              if [[ ! "$cached_source_revision" =~ ^[0-9a-f]{40}$ ]]; then
+                cached_source_revision="$(python3 - .cache/redox/recipes/core/orun-sftp-daemon/recipe.toml <<'PY'
+          import pathlib, re, sys
+          content = pathlib.Path(sys.argv[1]).read_text()
+          match = re.search(r'(?ms)^\[source\]\s*(.*?)(?=^\[|\Z)', content)
+          revision = re.search(r'(?m)^rev\s*=\s*"([0-9a-f]{40})"\s*
+            fi
+          fi
+          if [[ -s .cache/redox-base.oci.tar ]]; then
+            podman load --input .cache/redox-base.oci.tar
+          fi
+
+      - name: Resolve latest successful compatible Redox base image
+        id: base
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUESTED_RUN_ID: ${{ inputs.base_run_id }}
+        run: |
+          set -euo pipefail
+          api="https://api.github.com/repos/${GITHUB_REPOSITORY}"
+          auth=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
+          if [[ -n "$REQUESTED_RUN_ID" ]]; then
+            candidates="$REQUESTED_RUN_ID"
+          else
+            runs="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/workflows/build-redox.yml/runs?branch=main&status=completed&per_page=100")"
+            candidates="$(jq -r '[.workflow_runs[] | select(.name == "Build Redox" and .conclusion == "success" and .head_branch == "main")] | sort_by(.run_number) | reverse | .[].id' <<<"$runs")"
+          fi
+          selected=""
+          while IFS= read -r run_id; do
+            [[ -n "$run_id" ]] || continue
+            run="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/runs/$run_id")" || continue
+            [[ "$(jq -r '.conclusion' <<<"$run")" == success ]] || continue
+            sha="$(jq -r '.head_sha' <<<"$run")"
+            config_json="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/contents/config/redox.env?ref=$sha")" || continue
+            jq -r '.content' <<<"$config_json" | base64 --decode > /tmp/redox-base-config.env
+            cmp -s config/redox.env /tmp/redox-base-config.env || continue
+            artifacts="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/runs/$run_id/artifacts")" || continue
+            artifact_name="redox-x86_64-desktop-$run_id"
+            artifact_id="$(jq -r --arg name "$artifact_name" '[.artifacts[] | select(.name == $name and .expired == false) | .id][0] // empty' <<<"$artifacts")"
+            evidence_name="redox-build-evidence-$run_id"
+            evidence_id="$(jq -r --arg name "$evidence_name" '[.artifacts[] | select(.name == $name and .expired == false) | .id][0] // empty' <<<"$artifacts")"
+            [[ -n "$artifact_id" && -n "$evidence_id" ]] || continue
+            selected="$run_id"
+            break
+          done <<<"$candidates"
+          [[ -n "$selected" ]] || {
+            echo "No unexpired successful Redox image matches config/redox.env." >&2
+            exit 1
+          }
+          echo "run_id=$selected" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=redox-x86_64-desktop-$selected" >> "$GITHUB_OUTPUT"
+          echo "evidence_name=redox-build-evidence-$selected" >> "$GITHUB_OUTPUT"
+          echo "Using compatible, unmodified Redox base image from run $selected."
+
+      - name: Download the existing Redox base disk image
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.base.outputs.artifact_name }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.base.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: .cache/redox-runtime/build/x86_64/desktop
+
+      - name: Download and verify base image checksum evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.base.outputs.evidence_name }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.base.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: .cache/redox-base-evidence
+
+      - name: Verify the downloaded base image
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=.cache/redox-runtime/build/x86_64/desktop/harddrive.img
+          checksum="$(find .cache/redox-base-evidence -type f -name image.sha256 -print -quit)"
+          [[ -s "$image" && -n "$checksum" ]]
+          expected="$(awk 'NR==1 {print $1}' "$checksum")"
+          actual="$(sha256sum "$image" | awk '{print $1}')"
+          [[ "$expected" =~ ^[0-9a-f]{64}$ && "$actual" == "$expected" ]] || {
+            echo "Downloaded Redox image does not match its build checksum." >&2
+            exit 1
+          }
+          printf 'Verified pristine base image SHA-256: %s\n' "$actual"
+
+      - name: Prepare the pinned Redox checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/redox/prepare.sh
+          # The cookbook recipe clones Ọ̀run as a separate Git source. Pin it
+          # to this workflow's checkout, not the historical revision embedded
+          # in the Redox patch; otherwise the guest silently tests stale code.
+          python3 - "$GITHUB_WORKSPACE/.cache/redox/recipes/core/orun-sftp-daemon/recipe.toml" "$GITHUB_SHA" <<'PY'
+          import pathlib, re, sys
+          revision = sys.argv[2]
+          pattern = r'(?ms)(\[source\]\s*.*?^rev\s*=\s*)"[0-9a-f]{40}"'
+          for raw_path in sys.argv[1:2]:
+              path = pathlib.Path(raw_path)
+              text = path.read_text()
+              updated, count = re.subn(pattern, lambda m: m.group(1) + '"' + revision + '"', text, count=1)
+              if count != 1:
+                  raise SystemExit(f"could not identify one pinned Ọ̀run source revision in {path}")
+              path.write_text(updated)
+              check = re.search(pattern, path.read_text())
+              if not check or f'"{revision}"' not in check.group(0):
+                  raise SystemExit(f"Ọ̀run package source revision did not match workflow checkout: {path}")
+              print(f"Pinned {path.parent.name} package source to workflow commit {revision}")
+          PY
+          source config/redox.env
+          actual="$(git -C .cache/redox rev-parse HEAD)"
+          [[ "$actual" == "$REDOX_REVISION" ]] || {
+            echo "Redox checkout revision mismatch: $actual != $REDOX_REVISION" >&2
+            exit 1
+          }
+          bash engineering/cache/validate-redox.sh .cache/redox
+
+      - name: Build and publish the SFTP package and recursive dependencies
+        id: package-build
+        shell: bash
+        run: |
+          set -euo pipefail
+          source config/redox.env
+          cd .cache/redox
+          # Redox mounts this directory as /root inside its build container.
+          # It carries Cargo registry, Git checkouts and compiler/tool caches.
+          mkdir -p build/podman
+          rm -rf repo
+          # The restored OCI image is valid, but this fresh runner has no
+          # build/container.tag. Register the cached image with Redox's build
+          # system before invoking a package target; otherwise its prerequisite
+          # deletes the restored image and rebuilds from Docker Hub.
+          if podman image exists redox-base; then
+            mkdir -p build
+            make container_touch \
+              "ARCH=$REDOX_ARCH" \
+              "CONFIG_NAME=$REDOX_CONFIG" \
+              PODMAN_BUILD=1 \
+              "PREFIX_BINARY=$REDOX_PREFIX_BINARY" \
+              "PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER" \
+              "REPO_BINARY=$REDOX_REPO_BINARY" \
+              "USE_SELINUX=$REDOX_USE_SELINUX"
+            cd "$GITHUB_WORKSPACE"
+            bash scripts/redox/ensure-container-toolchain.sh .cache/redox
+            cd .cache/redox
+          else
+            echo "No restored redox-base image; package build will need to bootstrap it." >&2
+          fi
+          make "r.orun-sftp-daemon,--with-package-deps" \
+            "ARCH=$REDOX_ARCH" \
+            "CONFIG_NAME=$REDOX_CONFIG" \
+            PODMAN_BUILD=1 \
+            "PREFIX_BINARY=$REDOX_PREFIX_BINARY" \
+            "PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER" \
+            "REPO_BINARY=$REDOX_REPO_BINARY" \
+            "USE_SELINUX=$REDOX_USE_SELINUX"
+          install -D -m 0644 build/id_ed25519.pub.toml repo/id_ed25519.pub.toml
+          test -s "repo/$REDOX_ARCH-unknown-redox/repo.toml"
+          python3 - "repo/$REDOX_ARCH-unknown-redox" <<'PY'
+          import pathlib, sys, tomllib
+          root = pathlib.Path(sys.argv[1])
+          index = tomllib.loads((root / "repo.toml").read_text())
+          packages = index.get("packages", {})
+          if not packages:
+              raise SystemExit("repository index contains no packages")
+          missing = [
+              str(root / f"{name}{suffix}")
+              for name in packages
+              for suffix in (".toml", ".pkgar")
+              if not (root / f"{name}{suffix}").is_file()
+              or (root / f"{name}{suffix}").stat().st_size == 0
+          ]
+          if missing:
+              raise SystemExit("incomplete package repository:\n" + "\n".join(missing))
+          required = {"orun-sftp-daemon"}
+          if not required.issubset(packages):
+              raise SystemExit("SFTP daemon absent from generated package index")
+          print(f"Validated {len(packages)} packages, including orun-sftp-daemon")
+          PY
+          (cd repo && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          rm -rf "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
+          cp -a repo "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
+
+      - name: Export Redox base container image for reusable cache
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .cache
+          if command -v podman >/dev/null 2>&1 && podman image exists redox-base; then
+            if [[ ! -s .cache/redox-base.oci.tar ]]; then
+              podman save --format oci-archive --output .cache/redox-base.oci.tar redox-base || echo "Warning: could not export redox-base OCI cache." >&2
+            else
+              echo "Reusing the restored OCI archive; no redundant image export is needed."
+            fi
+          else
+            echo "No redox-base image is available to export."
+          fi
+
+      - name: Record Redox build fingerprint for resumable cache
+        if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
+        shell: bash
+        env:
+          REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**') }}
+        run: |
+          printf '%s\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
+          printf '%s\n' "$GITHUB_SHA" > .cache/redox/.orun-cache-source-revision
+
+      - name: Save reusable Redox build cache
+        if: always() && steps.package-build.outcome == 'success' && hashFiles('.cache/redox/.git/HEAD') != '' && steps.redox-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .cache/redox
+            .cache/redox-base.oci.tar
+          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.sha }}
+
+      - name: Report reusable cache footprint
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          du -sh .cache/redox .cache/redox-base.oci.tar 2>/dev/null || true
+
+      - name: Upload signed Redox package repository
+        uses: actions/upload-artifact@v4
+        with:
+          name: orun-sftp-package-repo-${{ github.run_id }}
+          path: .cache/orun-sftp-package-repo/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - name: Prepare the chrooted OpenSSH SFTP server
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /var/lib/orun-sftp-root/home/runner /var/lib/orun-sftp-root/outside /run/sshd
+          sudo chown root:root /var/lib/orun-sftp-root /var/lib/orun-sftp-root/home /var/lib/orun-sftp-root/outside
+          sudo chmod 755 /var/lib/orun-sftp-root /var/lib/orun-sftp-root/home /var/lib/orun-sftp-root/outside
+          sudo chown runner:runner /var/lib/orun-sftp-root/home/runner
+          sudo chmod 755 /var/lib/orun-sftp-root/home/runner
+          printf 'ORUN_FROM_HOST\n' | sudo tee /var/lib/orun-sftp-root/home/runner/from-host.txt >/dev/null
+          sudo chown runner:runner /var/lib/orun-sftp-root/home/runner/from-host.txt
+          sudo chmod 644 /var/lib/orun-sftp-root/home/runner/from-host.txt
+          printf 'OUTSIDE_REMOTE_ROOT\n' | sudo tee /var/lib/orun-sftp-root/outside/secret.txt >/dev/null
+          sudo chmod 644 /var/lib/orun-sftp-root/outside/secret.txt
+          sudo ln -s /outside/secret.txt /var/lib/orun-sftp-root/home/runner/outside-link
+          sudo ln -s /home/runner/does-not-exist /var/lib/orun-sftp-root/home/runner/dangling-link
+          sudo ssh-keygen -q -t ed25519 -N "" -f /tmp/orun-ws10-host-key
+          sudo ssh-keygen -q -t ed25519 -N "" -f /tmp/orun-ws10-wrong-host-key
+          echo "runner:ws10-integration-password" | sudo chpasswd
+          cat > /tmp/orun-ws10-sshd_config <<'EOF'
+          Port 2222
+          LogLevel DEBUG3
+          HostKey /tmp/orun-ws10-host-key
+          PidFile /run/sshd-orun-ws10.pid
+          PasswordAuthentication yes
+          PubkeyAuthentication no
+          KbdInteractiveAuthentication no
+          UsePAM no
+          PermitRootLogin no
+          AllowUsers runner
+          StrictModes yes
+          Subsystem sftp internal-sftp
+          Match User runner
+              ChrootDirectory /var/lib/orun-sftp-root
+              ForceCommand internal-sftp
+              AllowTcpForwarding no
+              X11Forwarding no
+              PermitTunnel no
+              AllowAgentForwarding no
+          EOF
+          sudo /usr/sbin/sshd -t -f /tmp/orun-ws10-sshd_config
+          sudo /usr/sbin/sshd -f /tmp/orun-ws10-sshd_config -E /tmp/orun-ws10-sshd.log
+          for attempt in $(seq 1 30); do
+            if timeout 1 bash -c '</dev/tcp/127.0.0.1/2222' 2>/dev/null; then break; fi
+            sleep 1
+          done
+          timeout 1 bash -c '</dev/tcp/127.0.0.1/2222'
+          {
+            echo "ORUN_SFTP_TEST_HOST_KEY=$(sudo cat /tmp/orun-ws10-host-key.pub)"
+            echo "ORUN_SFTP_TEST_WRONG_HOST_KEY=$(sudo cat /tmp/orun-ws10-wrong-host-key.pub)"
+            echo "ORUN_SFTP_TEST_PASSWORD=ws10-integration-password"
+          } >> "$GITHUB_ENV"
+
+      - name: Exercise host OpenSSH transport contract
+        shell: bash
+        env:
+          ORUN_SFTP_TEST_HOST: 127.0.0.1
+          ORUN_SFTP_TEST_PORT: "2222"
+          ORUN_SFTP_TEST_USERNAME: runner
+        run: |
+          set -euo pipefail
+          python3 engineering/acceptance/run.py --stage host-integration --evidence .orun/evidence/host-integration
+
+      - name: Serve the published package repository to the guest
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s .cache/orun-sftp-package-repo/id_ed25519.pub.toml
+          python3 -m http.server 8765 --bind 0.0.0.0 \
+            --directory .cache/orun-sftp-package-repo \
+            > /tmp/orun-sftp-repo-http.log 2>&1 &
+          echo $! > /tmp/orun-sftp-repo-http.pid
+          for attempt in $(seq 1 30); do
+            curl --fail --silent http://127.0.0.1:8765/id_ed25519.pub.toml >/dev/null && break
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:8765/id_ed25519.pub.toml >/dev/null
+
+      - name: Exercise package installation and /scheme/sftp in Redox guest
+        shell: bash
+        run: |
+          set -euo pipefail
+          source config/redox.env
+          export REDOX_REVISION
+          python3 tests/redox/verify-sftp-guest.py \
+            --checkout .cache/redox \
+            --image "$GITHUB_WORKSPACE/.cache/redox-runtime/build/x86_64/desktop/harddrive.img" \
+            --repo-url http://10.0.2.2:8765 \
+            --evidence .orun/evidence/ws10-guest
+
+      - name: Preserve integration diagnostics
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p .orun/evidence/ws10-guest
+          for file in /tmp/orun-ws10-sshd.log /tmp/orun-sftp-repo-http.log; do
+            if [[ -f "$file" ]]; then
+              sudo cp "$file" .orun/evidence/ws10-guest/
+              sudo chown "$(id -u):$(id -g)" ".orun/evidence/ws10-guest/$(basename "$file")"
+            fi
+          done
+          if [[ -s /tmp/orun-sftp-repo-http.pid ]]; then kill "$(cat /tmp/orun-sftp-repo-http.pid)" 2>/dev/null || true; fi
+          if [[ -s .orun/evidence/ws10-guest/sftp-daemon.log ]]; then
+            python3 engineering/diagnostics/normalise_sftp.py \
+              .orun/evidence/ws10-guest/sftp-daemon.log \
+              --output .orun/evidence/diagnostics/guest-sftp-events.jsonl
+          fi
+          if [[ -s .orun/evidence/host-integration/openssh-protocol.log ]]; then
+            python3 engineering/diagnostics/normalise_sftp.py \
+              .orun/evidence/host-integration/openssh-protocol.log \
+              --output .orun/evidence/diagnostics/host-sftp-events.jsonl
+          fi
+          python3 engineering/diagnostics/collect.py \
+            --output .orun/evidence/diagnostics \
+            --input guest=.orun/evidence/ws10-guest \
+            --input host-integration=.orun/evidence/host-integration \
+            --input sshd=.orun/evidence/ws10-guest/orun-ws10-sshd.log \
+            --input repository-http=/tmp/orun-sftp-repo-http.log
+
+      - name: Upload guest integration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws10-redox-sftp-guest-evidence-${{ github.run_id }}
+          path: .orun/evidence/
+          if-no-files-found: warn
+          retention-days: 14
+, match.group(1)) if match else None
+          print(revision.group(1) if revision else "")
+          PY
+                )"
+              fi
+              if [[ "$cached_source_revision" =~ ^[0-9a-f]{40}$ ]]; then
+                git fetch --no-tags origin "$cached_source_revision"
+                if git diff --quiet "$cached_source_revision" HEAD -- config/redox.env scripts/redox recipes patches/redox; then
+                  echo "Redox build inputs unchanged since cache creation; retaining compiled outputs."
+                else
+                  echo "Redox build inputs changed since cache creation; discarding compiled outputs."
+                  rm -rf .cache/redox/build
+                fi
               else
-                echo "Redox build inputs changed; discarding incompatible compiled outputs."
+                echo "Cache provenance unavailable; discarding compiled outputs conservatively."
                 rm -rf .cache/redox/build
               fi
             fi
