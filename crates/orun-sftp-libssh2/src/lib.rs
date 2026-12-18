@@ -472,13 +472,19 @@ impl RemoteFileSystem for Libssh2Backend {
         } else {
             self.canonical_new_path(path)?
         };
-        let attrs = self.sftp.lstat(Path::new(&canonical)).map_err(map_ssh_error)?;
+        let attrs = self
+            .sftp
+            .lstat(Path::new(&canonical))
+            .map_err(map_ssh_error)?;
         Ok(convert_metadata(attrs))
     }
 
     fn metadata_follow(&mut self, path: &str) -> Result<RemoteMetadata, BackendError> {
         let canonical = self.canonical_path(path)?;
-        let attrs = self.sftp.stat(Path::new(&canonical)).map_err(map_ssh_error)?;
+        let attrs = self
+            .sftp
+            .stat(Path::new(&canonical))
+            .map_err(map_ssh_error)?;
         Ok(convert_metadata(attrs))
     }
 
