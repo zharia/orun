@@ -319,11 +319,34 @@ impl Libssh2Backend {
     }
     fn canonical_path(&self, path: &str) -> Result<String, BackendError> {
         let canonical = retry_ssh(self.request_timeout, || self.sftp.realpath(Path::new(path)))
-            .map_err(map_ssh_error)?
+            .map_err(|error| {
+                if std::env::var_os("ORUN_SFTP_DEBUG").is_some() {
+                    eprintln!(
+                        "orun-sftp-libssh2: REALPATH failed path={path:?} code={:?} message={}",
+                        error.code(),
+                        error.message()
+                    );
+                }
+                map_ssh_error(error)
+            })?
             .to_str()
             .ok_or(BackendError::InvalidInput)?
             .to_owned();
-        ensure_within_root(&self.remote_root, &canonical)?;
+        if std::env::var_os("ORUN_SFTP_DEBUG").is_some() {
+            eprintln!(
+                "orun-sftp-libssh2: REALPATH path={path:?} canonical={canonical:?} root={:?}",
+                self.remote_root
+            );
+        }
+        ensure_within_root(&self.remote_root, &canonical).map_err(|error| {
+            if std::env::var_os("ORUN_SFTP_DEBUG").is_some() {
+                eprintln!(
+                    "orun-sftp-libssh2: REALPATH rejected path={path:?} canonical={canonical:?} root={:?} error={error:?}",
+                    self.remote_root
+                );
+            }
+            error
+        })?;
         Ok(canonical)
     }
     fn path_exists(&self, path: &str) -> Result<bool, BackendError> {
