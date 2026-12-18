@@ -858,6 +858,7 @@ mod handle_tests {
                 exclusive: false,
                 truncate: false,
                 append: false,
+                mode: 0,
             }
         );
     }
