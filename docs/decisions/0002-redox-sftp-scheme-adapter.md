@@ -30,15 +30,15 @@ The base image build evidence records the resolved kernel dependency as `redox_s
 - RedoxFS reference implementation: [scheme adapter](https://github.com/redox-os/redoxfs/blob/581378a4d6f4e2750478c1d010a65cdaca24cf03/src/mount/redox/scheme.rs) and [registration/lifecycle](https://github.com/redox-os/redoxfs/blob/581378a4d6f4e2750478c1d010a65cdaca24cf03/src/mount/redox/mod.rs).
 - RedoxFS Cargo.lock resolves `redox-scheme 0.12.0`, `redox_syscall 0.9.5`, and `libredox 0.1.25`.
 - The base image build evidence (`redox-build-evidence-49675683886`) resolves the kernel dependency to `260f55f076d2fe62c03ec30c1378ca7546336c73` (`redox_syscall 0.9.4`); patch `0004-pin-kernel-source.patch` pins that exact revision in the cookbook recipe.
-- The Redox cookbook's `russh` recipe is WIP, shallow-cloned without a commit pin, and builds both SFTP client and server examples.
-- The inspected Russh client example accepts every server host key (`check_server_key` returns true); the example is not a safe trust implementation. Its Tokio networking/runtime compatibility with Redox is unproven, and `russh-sftp` is a dev-dependency in the inspected manifest rather than a normal library dependency.
+- The Redox Cookbook has a native `libssh2` package recipe at `recipes/libs/libssh2/recipe.toml`, pinned to libssh2 1.10.0 and depending on `openssl1`. This gives the daemon a system-provided SSH client library and avoids a second vendored copy.
+- The Rust `ssh2` crate provides the blocking SSH2/SFTP API required by the existing synchronous backend contract. Its `libssh2-sys` dependency must be directed to the packaged library with `LIBSSH2_SYS_USE_PKG_CONFIG=1`; the default vendored build must not be allowed to silently select a separate OpenSSL/libssh2 stack.
 
 ## Consequences
 
 - Scheme registration is namespace-based. The deliverable is a named scheme, not a Linux-style mount syscall or FUSE mount.
 - The adapter is testable independently of SSH through a fake `RemoteFileSystem` backend.
 - The selected synchronous adapter performs bounded network requests serially. A slow peer can stall other SFTP scheme operations while a request is in progress; this is an explicit initial limitation.
-- The Russh backend uses one authenticated SSH/SFTP session per profile. Private-key authentication, connection pooling and automatic reconnect are not implemented.
+- The libssh2 backend is intended to use one authenticated SSH/SFTP session per profile. Private-key authentication, connection pooling and automatic reconnect are not part of the initial migration.
 - Remote fsync is reported as unsupported unless the server advertises `fsync@openssh.com` v1.
 - Canonical remote-root checks are implemented, but SFTP path resolution followed by a separate mutation cannot eliminate server-side symlink/rename races. The remote account should be chrooted to the configured profile root.
 - The exact kernel commit used by the verified base image is recorded and pinned by patch `0004-pin-kernel-source.patch`. The scheme provider uses `redox-scheme 0.12.0` and user-space `redox_syscall 0.9.5`; target compilation and live guest runtime testing remain necessary for end-to-end compatibility.
@@ -48,8 +48,8 @@ The base image build evidence records the resolved kernel dependency as `redox_s
 
 Completed:
 - Implemented and host-tested the native SchemeSync adapter against pinned `redox-scheme 0.12.0` / `redox_syscall 0.9.5`.
-- Implemented the Russh SFTP backend and tested it against a chrooted OpenSSH server, including file/directory operations, root confinement, wrong-host-key rejection and invalid-password rejection.
-- Cross-compiled the adapter, Russh backend and daemon for `x86_64-unknown-redox`.
+- The previous Russh SFTP backend passed host OpenSSH tests for file/directory operations, root confinement, wrong-host-key rejection and invalid-password rejection. This is historical evidence only; it does not validate libssh2.
+- The native Redox Cookbook libssh2 package is available in the pinned cookbook recipe; target linkage through the Rust binding remains to be verified.
 - Recorded and pinned the exact kernel source commit from the base image build evidence.
 - Added a guest image package and a QEMU integration harness.
 
@@ -58,4 +58,4 @@ Outstanding:
 - Demonstrate ordinary Redox filesystem operations against a live remote SFTP server, including read/write/list/append/rename/remove and outside-root symlink rejection.
 - Preserve guest-level evidence for all acceptance assertions.
 
-The latest guest run on the WS-10 candidate (`50037345623`) completed TCP connection, SSH key exchange and pinned host-key verification but emitted no SSH user-authentication request. The current-thread runtime experiment did not resolve this. The main-branch implementation remains the two-worker runtime with explicit scheduler yields and requires its own guest verification. Host interoperability and target type-checking are not substitutes for these acceptance gates.
+The latest guest run on the Russh candidate (`50190417144`) completed TCP connection, SSH key exchange and pinned host-key verification but emitted no SSH user-authentication request. That failure is the reason for replacing Russh, not an invitation to continue debugging its session driver. Host interoperability and target compilation of the libssh2 replacement are not substitutes for these acceptance gates.
