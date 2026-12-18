@@ -1,6 +1,6 @@
 # Redox SFTP Client Scheme
 
-- Status: Implementation in progress; live guest SSH/SFTP interoperability pending
+- Status: Implemented; host and Redox-target gates pass; complete live guest filesystem acceptance pending
 - Workstream: WS-10
 - Scope: outbound SFTP client and local Redox scheme only
 
@@ -22,7 +22,7 @@ The intended scheme name is `sftp`. Applications access it through Redox's schem
 
 The scheme daemon owns the `sftp` name and dispatches the first path component as a configured profile. A profile identifies one remote endpoint, authentication source, host-key trust policy and remote root. Credentials MUST NOT appear in the path. The remote path is relative to that configured root.
 
-The current build inputs are recorded: the adapter uses `redox-scheme 0.12.0`, `redox_syscall 0.9.5` and `libredox 0.1.25`; the verified base image build resolved the kernel dependency to `redox_syscall 0.9.4` from kernel commit `260f55f076d2fe62c03ec30c1378ca7546336c73`. Patch `0004-pin-kernel-source.patch` pins that exact kernel commit in the cookbook recipe. The base image evidence bundle is `redox-build-evidence-49675683886`.
+The userspace adapter uses `redox-scheme 0.12.0`, `redox_syscall 0.9.5` and `libredox 0.1.25`. The previous guest image embedded kernel revision `260f55f076d2fe62c03ec30c1378ca7546336c73`, which lacked the standard filesystem calls `Frenameat = 15` and `Flinkat = 16`; the kernel rejected rename before scheme dispatch. The kernel recipe is now pinned to `24b4775f12f23b2fe3b86c31085fa1cc8edec52a`. Build evidence must record this exact revision, and the guest pipeline rejects legacy images without matching provenance. The corrected image build and follow-up are tracked in [#50344650215](https://github.com/zharia/orun/actions/runs/50344650215) and [#50349038770](https://github.com/zharia/orun/actions/runs/50349038770).
 
 Do not assume a conventional POSIX mountpoint or invent a URI alias such as `sftp:`. A user-visible directory alias is a separate namespace/path-routing feature and is not part of the initial scheme implementation. Do not modify the default filesystem scheme.
 
@@ -34,7 +34,7 @@ The daemon comprises:
 - SSH transport/client: encrypted transport, server authentication and SFTP subsystem channel.
 - Configuration/trust provider: endpoint profiles, credentials and known-host keys.
 
-Keep the scheme adapter independent of the SSH implementation. The provider API is pinned to `redox-scheme 0.12.0`, `redox_syscall 0.9.5` and `libredox 0.1.25`, with the kernel source pinned to the exact revision recorded in the verified base image build. The production transport is libssh2 through the Rust `ssh2` bindings. The target package builds against the Redox Cookbook's packaged libssh2 1.10.0; live guest filesystem acceptance remains pending.
+Keep the scheme adapter independent of the SSH implementation. The provider API is pinned to `redox-scheme 0.12.0`, `redox_syscall 0.9.5` and `libredox 0.1.25`; the kernel recipe pin is `24b4775f12f23b2fe3b86c31085fa1cc8edec52a`. The production transport is libssh2 through the Rust `ssh2` bindings. The target package links the Redox Cookbook's packaged libssh2 1.10.0 and OpenSSL 3; the complete live guest filesystem contract remains pending.
 
 ## 4. Filesystem contract
 
@@ -60,7 +60,7 @@ Each open file and directory receives an opaque scheme handle bound to its remot
 
 Do not assume that SFTP provides POSIX local-filesystem consistency, advisory locks, atomic cross-server transactions, or durable fsync semantics. Document the actual guarantees. Rename is atomic only to the extent guaranteed by the server and protocol implementation.
 
-The first implementation may use one authenticated SSH connection per profile with a bounded number of SFTP channels/requests, if supported by the chosen library. All queues, in-flight requests, open handles and directory buffers must be bounded. Avoid holding the scheme dispatch loop hostage on unbounded network waits; use the pinned Redox event/async facilities or a bounded worker design.
+The initial implementation uses one authenticated SSH/SFTP session per profile and synchronous serial request dispatch. It does not claim concurrent channel multiplexing or automatic reconnect. Connection, authentication and operation waits, packet sizes, open handles and directory buffers must remain bounded. A slow peer can delay other operations while a request is in flight; this is an explicit initial limitation, not an unimplemented concurrency guarantee.
 
 ## 6. Security
 
@@ -118,7 +118,16 @@ The daemon is optional and must not be part of the minimum Redox boot dependency
 - Replacing Redox's local filesystem.
 - Claiming POSIX filesystem semantics where SFTP does not provide them.
 
-## 11. Open implementation gates
+## 11. Current validation and open acceptance gates
 
-- Verify the libssh2 handshake, password authentication, SFTP subsystem and complete filesystem contract in a booted guest.
-- Record guest-level evidence for ordinary Redox tools performing remote list/read/write/rename/remove and symlink confinement.
+Host-side OpenSSH interoperability, adapter filesystem tests, Cookbook patch validation, Redox-target compilation and daemon configuration/secret tests pass. The live guest has also demonstrated package installation, wrong-host-key rejection, TCP reachability, SSH authentication, SFTP initialisation, scheme registration, directory listing, symlink confinement, dangling-link handling, host-file reading and guest write/read-back. The first complete guest run failed at rename because the embedded kernel did not define Frenameat/Flinkat; this is an image/kernel ABI defect, not an adapter handler failure.
+
+The guest verifier now retains per-operation JSON and continues after failures. The next consolidated run against the provenance-verified kernel image must pass:
+- absolute and relative remote rename, followed by read-back;
+- truncate of an existing file;
+- append with preserved write order;
+- unlink with absence verification;
+- mkdir and rmdir with absence verification;
+- all previously passing installation, authentication, listing, read/write and confinement checks.
+
+The image build must succeed and its evidence must record kernel revision `24b4775f12f23b2fe3b86c31085fa1cc8edec52a` before the guest workflow may select it. WS-10 remains open until every assertion passes in one unmodified guest run.
