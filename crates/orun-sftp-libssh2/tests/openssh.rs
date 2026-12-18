@@ -32,6 +32,7 @@ fn openssh_sftp_file_and_directory_round_trip() {
                 exclusive: true,
                 truncate: false,
                 append: false,
+                mode: 0o644,
             },
         )
         .expect("create remote file exclusively");
