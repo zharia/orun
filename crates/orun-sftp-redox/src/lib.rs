@@ -31,6 +31,8 @@ use syscall::schemev2::NewFdFlags;
 
 /// Redox protocol O_CLOEXEC is not part of syscall::flag::O_FCNTL_MASK.
 const O_CLOEXEC: usize = 0x0100_0000;
+/// Redox carries the POSIX creation mode in the low twelve bits of open flags.
+const O_MODE_MASK: usize = 0o7777;
 
 /// One native scheme instance. Each profile has its own backend/session object.
 pub struct SftpScheme {
@@ -196,7 +198,7 @@ impl SftpScheme {
             if flags & (O_CREAT | O_EXCL | O_TRUNC | O_APPEND) != 0 {
                 return Err(Error::new(EISDIR));
             }
-            let supported = O_ACCMODE | O_DIRECTORY | O_STAT | O_NOFOLLOW | O_CLOEXEC;
+            let supported = O_ACCMODE | O_DIRECTORY | O_STAT | O_NOFOLLOW | O_CLOEXEC | O_MODE_MASK;
             if flags & !supported != 0
                 || fcntl_flags as usize & !O_CLOEXEC != 0
             {
@@ -213,7 +215,7 @@ impl SftpScheme {
 
         let supported_open_flags =
             O_ACCMODE | O_CREAT | O_EXCL | O_TRUNC | O_APPEND | O_DIRECTORY | O_STAT
-                | O_NOFOLLOW | O_CLOEXEC;
+                | O_NOFOLLOW | O_CLOEXEC | O_MODE_MASK;
         let supported_fcntl_flags = O_APPEND | O_CLOEXEC;
         if flags & !supported_open_flags != 0
             || fcntl_flags as usize & !supported_fcntl_flags != 0
@@ -281,6 +283,7 @@ impl SftpScheme {
             exclusive,
             truncate,
             append,
+            mode: (flags & O_MODE_MASK) as u32,
         };
 
         let metadata = if nofollow {
@@ -763,6 +766,7 @@ mod tests {
     #[derive(Default)]
     struct MemoryBackend {
         files: HashMap<String, Vec<u8>>,
+        file_modes: HashMap<String, u32>,
         directories: HashSet<String>,
         handles: HashMap<u64, String>,
         closed_handles: Arc<Mutex<Vec<u64>>>,
@@ -814,6 +818,7 @@ mod tests {
                     return Err(BackendError::NotFound);
                 }
                 self.files.insert(path.to_owned(), Vec::new());
+                self.file_modes.insert(path.to_owned(), options.mode);
             }
             if options.truncate {
                 self.files.get_mut(path).unwrap().clear();
@@ -877,7 +882,9 @@ mod tests {
                 return Ok(Self::entry("", RemoteObjectKind::Directory, 0).metadata);
             }
             if let Some(data) = self.files.get(path) {
-                return Ok(Self::entry("", RemoteObjectKind::File, data.len() as u64).metadata);
+                let mut metadata = Self::entry("", RemoteObjectKind::File, data.len() as u64).metadata;
+                metadata.mode = self.file_modes.get(path).copied().unwrap_or(0o644);
+                return Ok(metadata);
             }
             Err(BackendError::NotFound)
         }
@@ -1128,6 +1135,27 @@ mod tests {
                 .errno,
             EISDIR
         );
+    }
+
+    #[test]
+    fn openat_accepts_and_preserves_redox_creation_mode_bits() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let file = opened_id(
+            scheme
+                .openat(
+                    0,
+                    "archive/sub/new-mode.txt",
+                    O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | 0o640,
+                    0,
+                    &ctx,
+                )
+                .unwrap(),
+        );
+        let mut stat = Stat::default();
+        scheme.fstat(file, &mut stat, &ctx).unwrap();
+        assert_eq!(stat.st_mode & 0o7777, 0o640);
+        scheme.on_close(file);
     }
 
     #[test]
