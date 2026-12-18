@@ -450,6 +450,11 @@ fn map_ssh_error(error: SshError) -> BackendError {
         ErrorCode::Session(_) if error.message().to_ascii_lowercase().contains("timeout") => {
             BackendError::TimedOut
         }
+        ErrorCode::Session(_)
+            if error.message().to_ascii_lowercase().contains("authentication failed") =>
+        {
+            BackendError::PermissionDenied
+        }
         ErrorCode::SFTP(_) => BackendError::Other,
         ErrorCode::Session(_) => BackendError::Disconnected,
     }
