@@ -349,9 +349,18 @@ impl Libssh2Backend {
         Ok(candidate)
     }
     fn validate_existing_path(&self, path: &str) -> Result<String, BackendError> {
-        // Validate the parent with REALPATH but preserve the final directory
-        // entry. This is essential for lstat, unlink and rename: following the
-        // final symlink would operate on its target instead of the link itself.
+        match self.canonical_path(path) {
+            Ok(canonical) => Ok(canonical),
+            // REALPATH cannot resolve a dangling symlink. Its canonical parent
+            // still confines the directory entry for lstat and metadata.
+            Err(BackendError::NotFound) => self.canonical_new_path(path),
+            Err(error) => Err(error),
+        }
+    }
+    fn canonical_entry_path(&self, path: &str) -> Result<String, BackendError> {
+        // Mutation operations act on the directory entry itself. Canonicalise
+        // the parent, not the final component, so a symlink is renamed/unlinked
+        // as a link rather than following it to its target.
         if path == self.remote_root {
             return Ok(self.remote_root.clone());
         }
@@ -614,7 +623,7 @@ impl RemoteFileSystem for Libssh2Backend {
         Ok(entries)
     }
     fn remove_file(&mut self, path: &str) -> Result<(), BackendError> {
-        let canonical = self.validate_existing_path(path)?;
+        let canonical = self.canonical_entry_path(path)?;
         retry_ssh(self.request_timeout, || self.sftp.unlink(Path::new(&canonical)))
             .map_err(map_ssh_error)
     }
@@ -630,7 +639,7 @@ impl RemoteFileSystem for Libssh2Backend {
         .map_err(map_ssh_error)
     }
     fn remove_directory(&mut self, path: &str) -> Result<(), BackendError> {
-        let canonical = self.validate_existing_path(path)?;
+        let canonical = self.canonical_entry_path(path)?;
         if canonical == self.remote_root {
             return Err(BackendError::PermissionDenied);
         }
@@ -638,7 +647,7 @@ impl RemoteFileSystem for Libssh2Backend {
             .map_err(map_ssh_error)
     }
     fn rename(&mut self, from: &str, to: &str) -> Result<(), BackendError> {
-        let source = self.validate_existing_path(from)?;
+        let source = self.canonical_entry_path(from)?;
         let destination = self.canonical_new_path(to)?;
         if self.path_exists(&destination)? {
             return Err(BackendError::AlreadyExists);
