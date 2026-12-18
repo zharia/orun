@@ -521,7 +521,8 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             )
             record_command(
                 "remote_unlink_verify",
-                "test ! -e /scheme/sftp/archive/delete-me.txt",
+                "test -e /scheme/sftp/archive/delete-me.txt",
+                expected_status=1,
             )
             record_command(
                 "remote_mkdir",
@@ -533,7 +534,8 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             )
             record_command(
                 "remote_rmdir_verify",
-                "test ! -d /scheme/sftp/archive/guest-dir",
+                "test -d /scheme/sftp/archive/guest-dir",
+                expected_status=1,
             )
 
             (log_path.parent / "sftp-guest-checks.json").write_text(
