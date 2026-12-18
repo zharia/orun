@@ -389,3 +389,8 @@ The expected-status correction for the guest verifier passed Basic Testing [#503
 ## TCP probe expected status — run 50332233955
 
 Guest run [50332233955](https://github.com/zharia/orun/actions/runs/50332233955) passed package installation and wrong-host-key rejection and confirmed TCP establishment to the host's SFTP port. The verifier then treated curl's expected status 56 (HTTP receive failure against an SFTP endpoint) as a test failure. It now expects 56 for this probe and still asserts the explicit TCP-established marker. No live SFTP daemon was started. The complete host CI batch must pass before another guest acceptance.
+
+
+## Latest guest acceptance — run 50333754759
+
+The consolidated guest run passed package installation, wrong-host-key rejection, TCP reachability, authentication, SFTP setup, scheme registration, listing, confinement, dangling-link handling, host read and guest write/read-back. It failed at remote rename with `EINVAL`. The daemon logged successful opening of the profile root directory but no `frenameat` dispatch, so the unresolved layer is before or at standard-filesystem-call decoding, not the libssh2 rename backend. Host rename protocol and adapter unit tests pass. Raw SQE tracing is now enabled under `ORUN_SFTP_DEBUG`; no further guest run is authorised until the dispatch issue is resolved and the full host-side batch passes. Truncate, append, unlink and directory operations were not reached in this run.
