@@ -56,7 +56,6 @@ struct PollTrace<F> {
     pending: Arc<AtomicUsize>,
     completed: Arc<AtomicBool>,
     wakes: Arc<AtomicUsize>,
-    heartbeat: Arc<AtomicUsize>,
 }
 
 struct CountingWake {
