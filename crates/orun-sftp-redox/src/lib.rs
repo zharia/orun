@@ -25,9 +25,8 @@ use syscall::error::{
 };
 use syscall::flag::{
     AT_REMOVEDIR, O_ACCMODE, O_APPEND, O_CREAT, O_DIRECTORY, O_EXCL, O_NOFOLLOW, O_RDONLY,
-    O_RDWR, O_STAT, O_TRUNC, O_WRONLY, StdFsCallKind,
+    O_RDWR, O_STAT, O_TRUNC, O_WRONLY,
 };
-use syscall::{StatVfs, StdFsCallMeta, TimeSpec};
 use syscall::schemev2::NewFdFlags;
 
 /// Redox protocol O_CLOEXEC is not part of syscall::flag::O_FCNTL_MASK.
@@ -685,98 +684,6 @@ impl SchemeSync for SftpScheme {
             old_resolved.remote_path, new_resolved.remote_path
         );
         Ok(0)
-    }
-
-    // redox-scheme 0.12.0's default StdFsCall translator rejects every
-    // multi-descriptor operation except Relpathat. relibc's pinned
-    // renameat2 implementation sends Frenameat as a StdFsCall with two
-    // directory descriptors, so the default translator returns EINVAL
-    // before SchemeSync::frenameat can run. Decode that ABI here.
-    fn translate_std_fs_call(
-        &mut self,
-        ids: &[usize],
-        kind: StdFsCallKind,
-        payload: &mut [u8],
-        metadata: StdFsCallMeta,
-        ctx: &CallerCtx,
-    ) -> Result<usize> {
-        use StdFsCallKind::*;
-
-        match kind {
-            Frenameat => {
-                if ids.len() != 2 || metadata.arg2 != 0 {
-                    return Err(Error::new(EINVAL));
-                }
-                let separator = payload
-                    .iter()
-                    .position(|byte| *byte == 0)
-                    .ok_or(Error::new(EINVAL))?;
-                let (old_path, new_path_with_separator) = payload.split_at(separator);
-                let new_path = &new_path_with_separator[1..];
-                if old_path.is_empty() || new_path.is_empty() || new_path.contains(&0) {
-                    return Err(Error::new(EINVAL));
-                }
-                let old_path = std::str::from_utf8(old_path).map_err(|_| Error::new(EINVAL))?;
-                let new_path = std::str::from_utf8(new_path).map_err(|_| Error::new(EINVAL))?;
-                let flags = u32::try_from(metadata.arg1).map_err(|_| Error::new(EINVAL))?;
-                self.frenameat(ids[0], old_path, ids[1], new_path, flags, ctx)
-            }
-            Flinkat => Err(Error::new(EOPNOTSUPP)),
-            Relpathat => {
-                let (Some(target_id), Some(dir_id)) = (ids.first(), ids.get(1)) else {
-                    return Err(Error::new(EINVAL));
-                };
-                self.relpathat(*target_id, *dir_id, payload, ctx)
-            }
-            _ => {
-                if ids.len() != 1 {
-                    return Err(Error::new(EINVAL));
-                }
-                let id = ids[0];
-                match kind {
-                    Fchmod => self.fchmod(id, metadata.arg1 as u16, ctx).map(|_| 0),
-                    Fchown => self
-                        .std_fs_call(id, kind, payload, metadata, ctx)
-                        .map(|_| 0),
-                    Getdents => {
-                        let Some(buf) = DirentBuf::new(payload, metadata.arg2 as u16) else {
-                            return Err(Error::new(EINVAL));
-                        };
-                        self.getdents(id, buf, metadata.arg1)
-                            .map(|buf_res| buf_res.finalize())
-                    }
-                    Fstat => {
-                        if payload.len() != std::mem::size_of::<Stat>() {
-                            return Err(Error::new(EINVAL));
-                        }
-                        let stat = payload.as_mut_ptr() as *mut Stat;
-                        self.fstat(id, unsafe { &mut *stat }, ctx).map(|_| 0)
-                    }
-                    Fstatvfs => {
-                        if payload.len() != std::mem::size_of::<StatVfs>() {
-                            return Err(Error::new(EINVAL));
-                        }
-                        let stat = payload.as_mut_ptr() as *mut StatVfs;
-                        self.fstatvfs(id, unsafe { &mut *stat }, ctx).map(|_| 0)
-                    }
-                    Fsync => self.fsync(id, ctx).map(|_| 0),
-                    Ftruncate => self.ftruncate(id, metadata.arg1, ctx).map(|_| 0),
-                    Futimens => {
-                        if payload.len() != 2 * std::mem::size_of::<TimeSpec>() {
-                            return Err(Error::new(EINVAL));
-                        }
-                        let times = unsafe {
-                            std::slice::from_raw_parts(
-                                payload.as_ptr() as *const TimeSpec,
-                                payload.len() / std::mem::size_of::<TimeSpec>(),
-                            )
-                        };
-                        self.futimens(id, times, ctx).map(|_| 0)
-                    }
-                    _ => Err(Error::new(EOPNOTSUPP)),
-                }
-            }
-        }
     }
 
     fn ftruncate(&mut self, id: usize, len: u64, _ctx: &CallerCtx) -> Result<()> {
@@ -1744,43 +1651,6 @@ mod tests {
             scheme.getdents(file, buffer, 0).unwrap_err().errno,
             ENOTDIR
         );
-    }
-
-    #[test]
-    fn std_fs_frenameat_dispatches_two_descriptors_and_path_payload() {
-        let mut scheme = scheme();
-        let ctx = context();
-        let directory = opened_id(
-            scheme
-                .openat(0, "archive/sub", O_RDONLY | O_DIRECTORY, 0, &ctx)
-                .unwrap(),
-        );
-        let mut payload = b"file.txt\0renamed.txt".to_vec();
-
-        assert_eq!(
-            scheme
-                .translate_std_fs_call(
-                    &[directory, directory],
-                    StdFsCallKind::Frenameat,
-                    &mut payload,
-                    StdFsCallMeta::new(StdFsCallKind::Frenameat, 0, 0),
-                    &ctx,
-                )
-                .unwrap(),
-            0
-        );
-
-        let profile = ProfileName::parse("archive").unwrap();
-        let backend = scheme.backends.get_mut(&profile).unwrap();
-        assert_eq!(
-            backend.metadata("/srv/root/sub/renamed.txt").unwrap().size,
-            5
-        );
-        assert_eq!(
-            backend.metadata("/srv/root/sub/file.txt"),
-            Err(BackendError::NotFound)
-        );
-        scheme.on_close(directory);
     }
 
     #[test]
