@@ -349,12 +349,17 @@ impl Libssh2Backend {
         Ok(candidate)
     }
     fn validate_existing_path(&self, path: &str) -> Result<String, BackendError> {
-        match self.canonical_path(path) {
-            Ok(canonical) => Ok(canonical),
-            // REALPATH cannot resolve a dangling symlink. Its canonical parent
-            // still confines the directory entry for lstat/unlink/rename.
-            Err(BackendError::NotFound) => self.canonical_new_path(path),
-            Err(error) => Err(error),
+        // Validate the parent with REALPATH but preserve the final directory
+        // entry. This is essential for lstat, unlink and rename: following the
+        // final symlink would operate on its target instead of the link itself.
+        if path == self.remote_root {
+            return Ok(self.remote_root.clone());
+        }
+        let canonical = self.canonical_new_path(path)?;
+        if self.path_exists(&canonical)? {
+            Ok(canonical)
+        } else {
+            Err(BackendError::NotFound)
         }
     }
     fn insert_handle(
