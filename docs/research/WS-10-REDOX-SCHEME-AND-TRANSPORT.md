@@ -2,6 +2,8 @@
 
 Date: 2026-12-16
 
+> **Current implementation note (2026-12-18):** This file preserves the historical transport research, including the Russh candidate investigation. Russh is not the production transport. ADR-0002 selects libssh2 through the Rust `ssh2` bindings. Current code, CI evidence and the remaining guest acceptance gate are tracked in [the WS-10 implementation audit](../engineering/WS-10-IMPLEMENTATION-AUDIT.md).
+
 ## 1. Redox scheme integration
 
 The RedoxFS reference implementation at commit `581378a4d6f4e2750478c1d010a65cdaca24cf03` demonstrates the current userspace filesystem integration:
@@ -435,12 +437,12 @@ The initial transport decision is now accepted in ADR-0002 for the client-only i
 - Authentication: password read from a private runtime secret file; no password environment variable, command-line secret or embedded credential.
 - Scope: outbound SFTP client only; no listener, server or local filesystem export.
 
-Validation already completed on the current implementation line:
-- 10 native scheme-adapter tests pass.
-- Live chrooted OpenSSH host integration passes file and directory operations, remote-root/symlink checks, wrong-host-key rejection and invalid-password rejection.
-- Adapter and Russh dependency graph cross-compile for x86_64-unknown-redox.
-- Daemon secret-file tests pass on the host, including private mode, permissive mode, symlink and empty-file cases.
-- The daemon target type-check is the remaining step in the current WS-10 compatibility workflow.
+Validation established on the current libssh2 implementation line:
+- Native scheme-adapter tests pass, including Redox open-flag, metadata-only handle and creation-mode regressions.
+- The complete chrooted OpenSSH host contract passes file/directory operations, mode propagation, root confinement, wrong-host-key rejection, invalid-password rejection, append and rename.
+- The Redox scheme adapter cross-compiles for x86_64-unknown-redox.
+- Daemon configuration and secret-file tests pass on the host.
+- The guest workflow built and installed the native package in an unmodified Redox guest; the first write exposed a creation-mode flag omission now corrected in source. One consolidated guest acceptance remains.
 
 The cookbook recipe now pins source commit 5dcd17f8e5e7c6489b8604a3bebf5cf5ae0085d7, which was verified to contain password_file configuration and no password_env reference. The subsequent patch commit updates only the recipe's pinned source revision. This avoids building an image with stale daemon code.
 
