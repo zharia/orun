@@ -22,14 +22,14 @@ Profiles connect during daemon startup. A failed profile aborts startup rather t
 
 ## Security and operational limits
 
-- The backend resolves remote paths with SFTP REALPATH and checks canonical paths against the configured profile root. This is not a complete defence against a remote server changing symlinks between validation and mutation. Chroot the remote account to the profile root as an additional server-side boundary.
+- The blocking libssh2 backend resolves remote paths with SFTP REALPATH and checks canonical paths against the configured profile root. This is not a complete defence against a remote server changing symlinks between validation and mutation. Chroot the remote account to the profile root as an additional server-side boundary.
 - The synchronous scheme adapter dispatches requests serially. Network operations have bounded timeouts, but a slow or unresponsive server can stall other SFTP scheme requests during that operation.
-- Remote fsync is supported only when the server advertises `fsync@openssh.com` version 1. Otherwise fsync returns an unsupported error; the daemon does not claim durability it cannot provide.
+- Remote fsync is attempted through libssh2's SFTP fsync operation. If the server does not support `fsync@openssh.com`, the operation returns unsupported; the daemon does not claim durability it cannot provide.
 - Password authentication is implemented. Private-key authentication, an agent and automatic reconnection are not currently implemented.
 - A dropped/ambiguous transport failure must not cause a non-idempotent mutation to be replayed automatically.
 
-## Verification status
+## Transport implementation and verification
 
-The host OpenSSH contract suite passes, including host-key and invalid-password rejection, filesystem operations, remote-root/symlink confinement and append-mode round trips. The Redox adapter, transport backend and daemon have passed target cross-compilation/type-checking.
+The daemon uses the blocking libssh2 client through the Rust `ssh2` bindings. It links against Redox's packaged libssh2 1.10.0 and OpenSSL package; the build explicitly disables the binding's vendored-library fallback. There is no Tokio runtime or Russh dependency in the production daemon.
 
-The package-install guest workflow builds and installs the package successfully. The latest recorded guest experiment (`50037345623`, using the WS-10 current-thread runtime candidate) completed TCP connection, SSH key exchange and pinned host-key verification, but no SSH user-authentication request reached OpenSSH. The daemon therefore did not register the scheme and `/scheme/sftp/archive` returned `No such device`. The current main-branch runtime remains the two-worker implementation with explicit scheduler yields; it still requires its own guest verification. Do not treat host tests or target compilation as proof that the complete guest workflow works.
+The replacement host OpenSSH integration suite and Redox target build are being validated. The previous Russh guest failure is historical context only and does not establish anything about libssh2. Full acceptance still requires a successful unmodified Redox guest run exercising authentication, scheme registration, filesystem operations and symlink confinement.
