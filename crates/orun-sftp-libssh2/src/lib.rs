@@ -569,7 +569,7 @@ impl RemoteFileSystem for Libssh2Backend {
                         metadata: convert_metadata(attrs),
                     });
                 }
-                Err(error) if error.code() == ErrorCode::Session(LIBSSH2_ERROR_FILE) => break,
+                Err(error) if error.code() == ErrorCode::Sftp(1) => break,
                 Err(error) => {
                     let result = retry_ssh(self.request_timeout, || directory.close());
                     if matches!(
