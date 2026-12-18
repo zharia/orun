@@ -209,15 +209,15 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
     with log_path.open("w", encoding="utf-8") as log:
         child.logfile_read = log
         try:
-            try:
-                child.expect_exact(LOGIN, timeout=10)
-            except pexpect.TIMEOUT:
-                # Some UEFI firmware builds pause at the interactive display
-                # selector before starting the guest kernel. Select the default
-                # mode explicitly rather than misreporting this as a guest login
-                # or SFTP failure.
-                child.expect_exact("Arrow keys and enter select mode", timeout=60)
-                child.expect("640x480", timeout=30)
+            # Some UEFI firmware builds pause at the interactive display
+            # selector before starting the guest kernel. Wait for either the
+            # login prompt or that menu, rather than assuming a fixed boot time.
+            boot_state = child.expect(
+                [re.escape(LOGIN), re.escape("Arrow keys and enter select mode")],
+                timeout=timeout,
+            )
+            if boot_state == 1:
+                child.expect(re.escape("640x480"), timeout=30)
                 child.send("\r")
                 child.expect_exact(LOGIN, timeout=timeout)
             # Keep input echo disabled. Command completion is synchronised by
