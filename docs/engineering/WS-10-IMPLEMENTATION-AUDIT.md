@@ -35,7 +35,7 @@ The scheme's accepted mask omitted the low twelve POSIX creation-mode bits. Redo
 - Host adapter regressions cover file mode propagation, directory mode propagation, profile-root mutation rejection, and deliberate rejection of unsupported nonblocking flags.
 - The OpenSSH backend contract asserts that file and directory creation modes survive the SFTP round-trip.
 - The guest verifier now captures the daemon log after the failing operation, rather than retaining a stale readiness snapshot.
-- The verifier detects an Ion prompt returning without its completion marker, reporting the command failure promptly rather than waiting for the full command timeout.
+- The verifier waits for the explicit command-completion marker or Ion's explicit pipeline/redirection error. It does not use prompt redraws as a completion signal.
 - The guest acceptance workflow is now manual-dispatch plus one explicit dated acceptance-sentinel push; ordinary code pushes do not trigger the guest. Code commits and host-side checks cannot accidentally trigger another expensive guest boot.
 
 ## 3. CI evidence
@@ -86,3 +86,10 @@ Inspect the final evidence bundle, including the daemon log captured after the l
 ### Follow-up host regression correction
 
 Host run [#50322006302](https://github.com/zharia/orun/actions/runs/50322006302) caught an error in the newly-added profile-root rename test, not in the implementation: its destination `renamed-profile` selected a nonexistent profile and correctly returned `ENOENT`. The test was corrected to rename the profile root to `archive/renamed-profile`, keeping both paths within the same configured profile. The full adapter/host acceptance run [#50322294546](https://github.com/zharia/orun/actions/runs/50322294546) then passed all steps.
+
+
+### Final guest-run harness failure — run 50323343521
+
+The consolidated run restored the Redox cache, verified the base image, built and published the SFTP package, passed the host OpenSSH contract, and reached the guest. The guest step failed before package installation, at the preflight command `ls /usr/bin/orun-sftp-daemon`. The new verifier's fail-fast branch treated Ion's interactive prompt redraw—emitted while the line editor was echoing the command—as proof that the command had returned. The command had not executed. The daemon log is consequently empty apart from the failed log-refresh diagnostic; no SFTP daemon started and no guest filesystem operation was attempted. This run provides no evidence against the creation-mode correction.
+
+The verifier now waits only for the completion sentinel or the explicit `ion: pipeline execution error:` diagnostic. It no longer matches the prompt during command entry. Basic CI statically guards against reintroducing prompt matching. The guest workflow remains gated by the dated one-shot sentinel; do not modify that sentinel or dispatch another guest run until the new verifier and all host-side checks are green.
