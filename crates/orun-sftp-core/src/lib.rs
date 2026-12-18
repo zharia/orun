@@ -1255,11 +1255,19 @@ mod backend_contract_tests {
             Err(BackendError::Unsupported)
         }
 
-        fn rename(&mut self, from: &str, to: &str) -> Result<(), BackendError> {
-            if self.files.contains_key(to) {
+        fn rename(
+            &mut self,
+            from: &str,
+            to: &str,
+            replace_existing: bool,
+        ) -> Result<(), BackendError> {
+            if !replace_existing && self.files.contains_key(to) {
                 return Err(BackendError::AlreadyExists);
             }
             let contents = self.files.remove(from).ok_or(BackendError::NotFound)?;
+            if replace_existing {
+                self.files.remove(to);
+            }
             self.files.insert(to.to_owned(), contents);
             for (path, _) in self.handles.values_mut() {
                 if path == from {
