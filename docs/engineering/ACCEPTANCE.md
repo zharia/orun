@@ -198,3 +198,9 @@ prepared, rather than by a fragile patch hunk against an upstream recipe.
 Both local preparation and `check-patches.sh` call the same idempotent helper;
 the latter parses the resulting TOML and asserts that the build script contains
 the adjustment. This avoids dependence on upstream recipe line layout.
+The relibc source asymmetry is material: `sendto()` explicitly removes
+`MSG_NOSIGNAL` before selecting its socket I/O path, but `recvfrom()` does
+not. Thus the guest can send its client banner successfully while the same
+send-only flag on libssh2's receive callback selects `recvmsg()`. The target
+recipe adjustment makes the receive callback use flags zero and leaves the
+send-side suppression intact.

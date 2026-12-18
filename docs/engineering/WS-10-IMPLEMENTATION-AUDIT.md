@@ -196,3 +196,7 @@ eliminated the protocol-level race.
 - [x] Make `check-patches.sh` apply the same helper and assert the resulting
   TOML build script contains the receive-flags adjustment.
 - [ ] Confirm this helper and recipe modification pass the full CI patch gate.
+- [x] Confirm relibc asymmetry: `sendto()` masks `MSG_NOSIGNAL` before
+  socket I/O, while `recvfrom()` leaves it set and selects `recvmsg()`.
+  This explains successful client-banner transmission alongside the inbound
+  handshake stall.
