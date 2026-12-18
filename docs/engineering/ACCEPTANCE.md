@@ -184,3 +184,44 @@ existing host protocol contract and cross-compilation checks remain relevant,
 but they cannot by themselves prove the Redox kernel's blocking socket
 semantics. The patch is now part of the pinned Redox preparation path and will
 be exercised by subsequent package builds.
+
+
+## WS-10 latest guest result — 2026-12-18 (run 50239233766)
+
+The automatic guest acceptance run for `d74b5d0e126951cf352a509d98e1fd30e4b138ee`
+completed in approximately nine minutes and failed at the live SSH handshake.
+The package repository was built and published, the unmodified guest installed
+and launched the daemon, and the daemon reached the configured SSH endpoint.
+The server received the guest's SSH identification and sent KEXINIT; the
+libssh2 client then timed out waiting for inbound data. The daemon never
+registered `/scheme/sftp`, so no guest filesystem operation was exercised.
+See [run 50239233766](https://github.com/zharia/orun/actions/runs/50239233766).
+
+The guest log also reports Redox netstack's unsupported
+`setsockopt(... TCP_NODELAY ...)` operation. The current evidence does not
+establish that this warning causes the KEX failure; it must not be presented
+as the root cause. Nor does the presence of `HAVE_DISABLED_NONBLOCKING` in
+the Cookbook recipe prove that the target libssh2 binary was compiled with
+that macro or that the resulting socket I/O semantics are correct.
+
+**Correction to the preceding socket-readiness note:** the macro was a
+hypothesis-driven portability change, not a demonstrated fix. Run 82 shows
+that the KEX timeout persists with that change present. The earlier wording
+that described it as the targeted correction was premature and is superseded
+by this result. The server-side KEXINIT log proves that the server sent the
+packet; without guest-side packet capture or syscall-level receive evidence,
+we cannot yet say whether the packet was dropped in the virtual network,
+not surfaced by Redox netstack, or mishandled by the client socket/readiness
+path.
+
+The guest workflow timeout is capped at 30 minutes. Run 82 completed in under
+ten minutes, so the timeout cap is not the cause. Do not initiate another
+guest build until the implementation audit checklist is closed and a specific
+transport correction is ready for one consolidated acceptance run.
+
+WS-10 remains **not guest-accepted**. The next engineering action is to
+establish the exact target libssh2 build configuration and trace the inbound
+TCP path from the Redox socket receive operation through libssh2's handshake.
+The unsupported TCP_NODELAY option should be handled deliberately (or
+documented as an expected unsupported optimisation), but must not be conflated
+with the KEX failure without evidence.
