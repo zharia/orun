@@ -667,7 +667,11 @@ impl SchemeSync for SftpScheme {
         }
         let backend = self.backends.get_mut(&old_resolved.profile).ok_or(Error::new(ENOENT))?;
         backend
-            .rename(&old_resolved.remote_path, &new_resolved.remote_path)
+            .rename(
+                &old_resolved.remote_path,
+                &new_resolved.remote_path,
+                flags & RENAME_NOREPLACE == 0,
+            )
             .map_err(|error| {
                 eprintln!(
                     "orun-sftp-redox: backend RENAME failed from={:?} to={:?} error={error:?}",
@@ -981,15 +985,25 @@ mod tests {
             self.directories.remove(path).then_some(()).ok_or(BackendError::NotFound)
         }
 
-        fn rename(&mut self, from: &str, to: &str) -> std::result::Result<(), BackendError> {
+        fn rename(
+            &mut self,
+            from: &str,
+            to: &str,
+            replace_existing: bool,
+        ) -> std::result::Result<(), BackendError> {
             let data = self.files.remove(from).ok_or(BackendError::NotFound)?;
-            if self.files.contains_key(to) || self.directories.contains(to) {
+            if self.directories.contains(to) || (!replace_existing && self.files.contains_key(to)) {
                 self.files.insert(from.to_owned(), data);
                 return Err(BackendError::AlreadyExists);
             }
+            if replace_existing {
+                self.files.remove(to);
+            }
             self.files.insert(to.to_owned(), data);
             for path in self.handles.values_mut() {
-                if path == from { *path = to.to_owned(); }
+                if path == from {
+                    *path = to.to_owned();
+                }
             }
             Ok(())
         }
