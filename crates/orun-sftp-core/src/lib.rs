@@ -373,6 +373,9 @@ pub struct OpenOptions {
     pub exclusive: bool,
     pub truncate: bool,
     pub append: bool,
+    /// POSIX permission bits supplied with O_CREAT (Redox packs these into
+    /// the low twelve bits of the open flags).
+    pub mode: u32,
 }
 
 /// Stable identity returned by a remote backend for an opened file or directory.
