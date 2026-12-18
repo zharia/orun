@@ -120,6 +120,20 @@ jobs:
             evidence_name="redox-build-evidence-$run_id"
             evidence_id="$(jq -r --arg name "$evidence_name" '[.artifacts[] | select(.name == $name and .expired == false) | .id][0] // empty' <<<"$artifacts")"
             [[ -n "$artifact_id" && -n "$evidence_id" ]] || continue
+            # Do not select legacy successful images whose evidence predates
+            # kernel ABI provenance. Validate the embedded kernel source pin
+            # before downloading the 650+ MiB disk image.
+            evidence_zip="/tmp/redox-build-evidence-$run_id.zip"
+            curl --fail --location --silent --show-error --retry 3 \
+              "${auth[@]}" "$api/actions/artifacts/$evidence_id/zip" \
+              --output "$evidence_zip" || continue
+            kernel_revision="$(unzip -p "$evidence_zip" '*/run.env' 2>/dev/null \
+              | sed -n 's/^kernel_source_revision=//p' | head -n1)"
+            expected_kernel="$(grep -oE '[0-9a-f]{40}' patches/redox/0004-pin-kernel-source.patch | head -n1)"
+            [[ "$kernel_revision" =~ ^[0-9a-f]{40}$ && "$kernel_revision" == "$expected_kernel" ]] || {
+              echo "Skipping legacy/incompatible Redox image run $run_id (kernel=$kernel_revision expected=$expected_kernel)."
+              continue
+            }
             selected="$run_id"
             break
           done <<<"$candidates"
