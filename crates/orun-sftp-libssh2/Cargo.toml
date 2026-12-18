@@ -9,5 +9,6 @@ publish = false
 
 [dependencies]
 base64 = "0.22"
+libc = "0.2"
 orun-sftp-core = { path = "../orun-sftp-core" }
 ssh2 = { version = "=0.9.7", default-features = false }

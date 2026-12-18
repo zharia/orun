@@ -376,3 +376,16 @@ libssh2 unit tests, acceptance-framework tests, and documentation-link checks.
 Its only failure was a rustfmt layout difference in the new
 `TcpStream::set_nonblocking(true)` error diagnostic. The formatting has been
 corrected; no functional test failure was reported by this fast stage.
+
+
+## Direct Redox socket mode control
+
+The pinned Redox Rust standard library's generic Unix
+`TcpStream::set_nonblocking()` implementation uses `ioctl(FIONBIO)`. The
+Redox netstack socket scheme explicitly implements `fcntl(F_GETFL/F_SETFL)`
+and checks the descriptor's `O_NONBLOCK` flag in its TCP read/write paths.
+The backend therefore sets the original socket descriptor nonblocking with
+`fcntl` before passing it to libssh2. It leaves that descriptor nonblocking
+for the session lifetime; `Session::set_blocking(true)` selects libssh2's
+synchronous API behaviour and internal readiness waits. The direct `libc`
+dependency is recorded in both lockfiles.

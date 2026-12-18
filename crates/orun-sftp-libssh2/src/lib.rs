@@ -7,6 +7,7 @@ use std::{
     collections::HashMap,
     io::{Read, Seek, SeekFrom, Write},
     net::{TcpStream, ToSocketAddrs},
+    os::fd::RawFd,
     path::Path,
     thread,
     time::{Duration, Instant},
@@ -24,6 +25,22 @@ use ssh2::{
 
 const MAX_READ_PACKET: usize = 32 * 1024;
 const MAX_WRITE_PACKET: usize = 32 * 1024;
+fn set_socket_nonblocking(fd: RawFd, nonblocking: bool) -> std::io::Result<()> {
+    let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
+    if flags < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    let updated = if nonblocking {
+        flags | libc::O_NONBLOCK
+    } else {
+        flags & !libc::O_NONBLOCK
+    };
+    if unsafe { libc::fcntl(fd, libc::F_SETFL, updated) } < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
 
 /// Drive the SSH handshake through the Redox nonblocking TCP readiness path.
 fn handshake_nonblocking(
@@ -137,10 +154,10 @@ impl Libssh2Backend {
             }
         })?;
         let _ = tcp.set_nodelay(true);
-        // Set the physical descriptor nonblocking explicitly before libssh2
-        // starts. This avoids relying on libssh2's configure-time socket-mode
-        // probe being interpreted identically by the Redox libc/netstack pair.
-        tcp.set_nonblocking(true).map_err(|error| {
+        // Use the Redox netstack's supported F_GETFL/F_SETFL path directly.
+        // The pinned generic Rust Unix TcpStream wrapper uses ioctl(FIONBIO).
+        let tcp_fd = std::os::fd::AsRawFd::as_raw_fd(&tcp);
+        set_socket_nonblocking(tcp_fd, true).map_err(|error| {
             diagnostic(&format!("could not set TCP socket nonblocking: {error}"));
             map_io_error(error)
         })?;

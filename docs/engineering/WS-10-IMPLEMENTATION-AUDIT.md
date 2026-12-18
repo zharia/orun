@@ -141,3 +141,9 @@ step-by-step debugging loop.
   passing it to libssh2; do not rely solely on libssh2's internal mode probe.
 - [ ] Confirm guest trace reports progress beyond server KEXINIT and that
   libssh2's blocking API readiness wait works for subsequent SFTP operations.
+- [x] Use `fcntl(F_GETFL/F_SETFL)` on the original TCP descriptor to set
+  `O_NONBLOCK` before libssh2 negotiation.
+- [x] Keep the socket nonblocking for the session lifetime and use libssh2's
+  blocking API mode for readiness waits and request timeouts.
+- [ ] Confirm this exact mode reaches the guest libssh2 receive path and the
+  negative host-key check completes.
