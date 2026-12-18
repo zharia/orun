@@ -885,8 +885,8 @@ fn append_sftp_string(packet: &mut Vec<u8>, value: &[u8]) -> Result<(), BackendE
     packet.extend_from_slice(value);
     Ok(())
 }
-fn write_channel_all(
-    channel: &mut Channel,
+fn write_channel_all<W: Write>(
+    channel: &mut W,
     bytes: &[u8],
     timeout: Duration,
 ) -> Result<(), BackendError> {
@@ -912,8 +912,8 @@ fn write_channel_all(
     }
     Ok(())
 }
-fn read_channel_exact(
-    channel: &mut Channel,
+fn read_channel_exact<R: Read>(
+    channel: &mut R,
     bytes: &mut [u8],
     timeout: Duration,
 ) -> Result<(), BackendError> {
@@ -971,6 +971,61 @@ fn map_io_error(error: std::io::Error) -> BackendError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    struct WouldBlockWriter {
+        bytes: Vec<u8>,
+        block_once: bool,
+    }
+    impl Write for WouldBlockWriter {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if self.block_once {
+                self.block_once = false;
+                return Err(io::ErrorKind::WouldBlock.into());
+            }
+            let count = bytes.len().min(2);
+            self.bytes.extend_from_slice(&bytes[..count]);
+            Ok(count)
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    struct WouldBlockReader {
+        bytes: Vec<u8>,
+        offset: usize,
+        block_once: bool,
+    }
+    impl Read for WouldBlockReader {
+        fn read(&mut self, output: &mut [u8]) -> io::Result<usize> {
+            if self.block_once {
+                self.block_once = false;
+                return Err(io::ErrorKind::WouldBlock.into());
+            }
+            let count = output.len().min(2).min(self.bytes.len() - self.offset);
+            output[..count].copy_from_slice(&self.bytes[self.offset..self.offset + count]);
+            self.offset += count;
+            Ok(count)
+        }
+    }
+    #[test]
+    fn channel_write_retries_partial_would_block_without_duplicating_bytes() {
+        let mut writer = WouldBlockWriter {
+            bytes: Vec::new(),
+            block_once: true,
+        };
+        write_channel_all(&mut writer, b"posix-rename-packet", Duration::from_secs(1)).unwrap();
+        assert_eq!(writer.bytes, b"posix-rename-packet");
+    }
+    #[test]
+    fn channel_read_retries_partial_would_block_without_losing_bytes() {
+        let mut reader = WouldBlockReader {
+            bytes: b"posix-rename-response".to_vec(),
+            offset: 0,
+            block_once: true,
+        };
+        let mut output = [0u8; 22];
+        read_channel_exact(&mut reader, &mut output, Duration::from_secs(1)).unwrap();
+        assert_eq!(&output, b"posix-rename-response");
+    }
     #[test]
     fn nonblocking_ssh_retry_repeats_eagain_until_success() {
         let mut attempts = 0;
