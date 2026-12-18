@@ -1443,6 +1443,19 @@ mod tests {
     }
 
     #[test]
+    fn frenameat_rejects_unsupported_rename_flags() {
+        let mut scheme = scheme();
+        let ctx = context();
+        assert_eq!(
+            scheme
+                .frenameat(0, "archive/sub/file.txt", 0, "archive/sub/renamed.txt", 0x02, &ctx)
+                .unwrap_err()
+                .errno,
+            EOPNOTSUPP
+        );
+    }
+
+    #[test]
     fn frenameat_noreplace_rejects_existing_destination() {
         let mut scheme = scheme();
         let ctx = context();
