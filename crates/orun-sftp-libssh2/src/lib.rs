@@ -425,7 +425,12 @@ impl RemoteFileSystem for Libssh2Backend {
         }
         let file = retry_ssh(self.request_timeout, || {
             self.sftp
-                .open_mode(Path::new(&canonical), flags, 0o644, OpenType::File)
+                .open_mode(
+                    Path::new(&canonical),
+                    flags,
+                    options.mode & 0o7777,
+                    OpenType::File,
+                )
         })
         .map_err(|error| {
             eprintln!(
