@@ -11,13 +11,15 @@ use std::{
     time::Duration,
 };
 
-use base64::{engine::general_purpose::STANDARD, Engine as _};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use orun_sftp_core::{
     AccessMode, BackendError, BackendHandle, OpenOptions, RemoteDirectoryEntry, RemoteFileSystem,
     RemoteMetadata, RemoteObjectKind,
 };
-use ssh2::{Error as SshError, ErrorCode, File as SftpFile, FileStat, FileType, OpenFlags, OpenType,
-    RenameFlags, Session, Sftp};
+use ssh2::{
+    Error as SshError, ErrorCode, File as SftpFile, FileStat, FileType, OpenFlags, OpenType,
+    RenameFlags, Session, Sftp,
+};
 
 const MAX_READ_PACKET: usize = 32 * 1024;
 const MAX_WRITE_PACKET: usize = 32 * 1024;
@@ -53,8 +55,7 @@ pub struct Libssh2Backend {
 
 impl Libssh2Backend {
     pub fn connect(config: ConnectionConfig) -> Result<Self, BackendError> {
-        let (expected_type, expected_blob) =
-            parse_openssh_host_key(&config.host_key_openssh)?;
+        let (expected_type, expected_blob) = parse_openssh_host_key(&config.host_key_openssh)?;
 
         let timeout = config.connect_timeout;
         let address = format!("{}:{}", config.host, config.port);
@@ -174,7 +175,14 @@ impl Libssh2Backend {
     ) -> Result<BackendHandle, BackendError> {
         let id = self.next_handle.ok_or(BackendError::Other)?;
         self.next_handle = id.checked_add(1);
-        self.handles.insert(id, OpenHandle { file, access, append });
+        self.handles.insert(
+            id,
+            OpenHandle {
+                file,
+                access,
+                append,
+            },
+        );
         Ok(BackendHandle(id))
     }
 
@@ -257,9 +265,7 @@ impl RemoteFileSystem for Libssh2Backend {
             .seek(SeekFrom::Start(offset))
             .map_err(map_io_error)?;
         let count = buffer.len().min(MAX_READ_PACKET);
-        open.file
-            .read(&mut buffer[..count])
-            .map_err(map_io_error)
+        open.file.read(&mut buffer[..count]).map_err(map_io_error)
     }
 
     fn write(
@@ -451,7 +457,10 @@ fn map_ssh_error(error: SshError) -> BackendError {
             BackendError::TimedOut
         }
         ErrorCode::Session(_)
-            if error.message().to_ascii_lowercase().contains("authentication failed") =>
+            if error
+                .message()
+                .to_ascii_lowercase()
+                .contains("authentication failed") =>
         {
             BackendError::PermissionDenied
         }
@@ -506,9 +515,6 @@ mod tests {
 
     #[test]
     fn rejects_certificate_pins() {
-        assert!(parse_openssh_host_key(
-            "ssh-ed25519-cert-v01@openssh.com AAAA comment"
-        )
-        .is_err());
+        assert!(parse_openssh_host_key("ssh-ed25519-cert-v01@openssh.com AAAA comment").is_err());
     }
 }
