@@ -430,15 +430,15 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             # remaining filesystem contract even if one rename form fails.
             record_command(
                 "local_rename_create",
-                "echo ORUN_LOCAL_RENAME > /home/root/orun-local-rename-source.txt",
+                "echo ORUN_LOCAL_RENAME > /home/user/.orun-local-rename-source.txt",
             )
             record_command(
                 "local_rename",
-                "mv /home/root/orun-local-rename-source.txt /home/root/orun-local-rename-target.txt",
+                "mv /home/user/.orun-local-rename-source.txt /home/user/.orun-local-rename-target.txt",
             )
             record_command(
                 "local_rename_readback",
-                "cat /home/root/orun-local-rename-target.txt",
+                "cat /home/user/.orun-local-rename-target.txt",
                 expected_output="ORUN_LOCAL_RENAME",
             )
 
