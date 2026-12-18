@@ -77,7 +77,7 @@ jobs:
               fi
               if [[ "$cached_source_revision" =~ ^[0-9a-f]{40}$ ]]; then
                 git fetch --no-tags origin "$cached_source_revision"
-                if git diff --quiet "$cached_source_revision" HEAD -- config/redox.env scripts/redox recipes patches/redox; then
+                if git diff --quiet "$cached_source_revision" HEAD -- config/redox.env scripts/redox recipes patches/redox Cargo.lock crates; then
                   echo "Redox build inputs unchanged since cache creation; retaining compiled outputs."
                 else
                   echo "Redox build inputs changed since cache creation; discarding compiled outputs."
