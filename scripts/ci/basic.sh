@@ -88,7 +88,7 @@ grep -q 'pkg test' tests/redox/verify-sftp-guest.py
 grep -q 'pkg install orun-sftp-daemon' tests/redox/verify-sftp-guest.py
 grep -q 'ion: pipeline execution error:' tests/redox/verify-sftp-guest.py
 grep -q '__ORUN_EXIT_STATUS__' tests/redox/verify-sftp-guest.py
-grep -Fq 'r"(\\d+)"' tests/redox/verify-sftp-guest.py
+grep -Fq 'r"(\d+)"' tests/redox/verify-sftp-guest.py
 grep -q 'status != 0' tests/redox/verify-sftp-guest.py
 grep -q 'status_match = re.search' tests/redox/verify-sftp-guest.py
 ! grep -A8 'matched = child.expect' tests/redox/verify-sftp-guest.py | grep -q 'PROMPT'
