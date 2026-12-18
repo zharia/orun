@@ -321,19 +321,16 @@ impl Libssh2Backend {
         // SFTP v3 (the version OpenSSH negotiates) does not transmit the
         // RENAME_OVERWRITE flag in SSH_FXP_RENAME. Use OpenSSH's explicit
         // posix-rename extension for atomic replacement instead.
-        let mut channel = self
-            .session
-            .channel_session()
+        let mut channel = retry_ssh(self.request_timeout, || self.session.channel_session())
             .map_err(map_ssh_error)?;
         let result = (|| {
-            channel
-                .subsystem("sftp")
+            retry_ssh(self.request_timeout, || channel.subsystem("sftp"))
                 .map_err(map_ssh_error)?;
 
             let mut init = vec![1u8]; // SSH_FXP_INIT
             init.extend_from_slice(&3u32.to_be_bytes());
-            write_sftp_packet(&mut channel, &init)?;
-            let version = read_sftp_packet(&mut channel)?;
+            write_sftp_packet(self.request_timeout, &mut channel, &init)?;
+            let version = read_sftp_packet(self.request_timeout, &mut channel)?;
             if version.first() != Some(&2) || version.len() < 5 {
                 return Err(BackendError::Unsupported);
             }
@@ -343,9 +340,9 @@ impl Libssh2Backend {
             append_sftp_string(&mut request, b"posix-rename@openssh.com")?;
             append_sftp_string(&mut request, source.as_bytes())?;
             append_sftp_string(&mut request, destination.as_bytes())?;
-            write_sftp_packet(&mut channel, &request)?;
+            write_sftp_packet(self.request_timeout, &mut channel, &request)?;
 
-            let response = read_sftp_packet(&mut channel)?;
+            let response = read_sftp_packet(self.request_timeout, &mut channel)?;
             if response.len() < 9
                 || response[0] != 101 // SSH_FXP_STATUS
                 || u32::from_be_bytes(response[1..5].try_into().unwrap()) != 1
@@ -363,8 +360,8 @@ impl Libssh2Backend {
                 _ => Err(BackendError::Other),
             }
         })();
-        let _ = channel.close();
-        let _ = channel.wait_close();
+        let _ = retry_ssh(self.request_timeout, || channel.close());
+        let _ = retry_ssh(self.request_timeout, || channel.wait_close());
         result
     }
 
@@ -888,22 +885,78 @@ fn append_sftp_string(packet: &mut Vec<u8>, value: &[u8]) -> Result<(), BackendE
     packet.extend_from_slice(value);
     Ok(())
 }
-fn write_sftp_packet(channel: &mut Channel, payload: &[u8]) -> Result<(), BackendError> {
-    let length = u32::try_from(payload.len()).map_err(|_| BackendError::InvalidInput)?;
-    channel
-        .write_all(&length.to_be_bytes())
-        .and_then(|_| channel.write_all(payload))
-        .map_err(map_io_error)
+fn write_channel_all(
+    channel: &mut Channel,
+    bytes: &[u8],
+    timeout: Duration,
+) -> Result<(), BackendError> {
+    let started = Instant::now();
+    let mut offset = 0;
+    while offset < bytes.len() {
+        match channel.write(&bytes[offset..]) {
+            Ok(0) => return Err(BackendError::Disconnected),
+            Ok(written) => offset += written,
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                ) =>
+            {
+                if started.elapsed() >= timeout {
+                    return Err(BackendError::TimedOut);
+                }
+                thread::sleep(Duration::from_millis(2));
+            }
+            Err(error) => return Err(map_io_error(error)),
+        }
+    }
+    Ok(())
 }
-fn read_sftp_packet(channel: &mut Channel) -> Result<Vec<u8>, BackendError> {
+fn read_channel_exact(
+    channel: &mut Channel,
+    bytes: &mut [u8],
+    timeout: Duration,
+) -> Result<(), BackendError> {
+    let started = Instant::now();
+    let mut offset = 0;
+    while offset < bytes.len() {
+        match channel.read(&mut bytes[offset..]) {
+            Ok(0) => return Err(BackendError::Disconnected),
+            Ok(read) => offset += read,
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                ) =>
+            {
+                if started.elapsed() >= timeout {
+                    return Err(BackendError::TimedOut);
+                }
+                thread::sleep(Duration::from_millis(2));
+            }
+            Err(error) => return Err(map_io_error(error)),
+        }
+    }
+    Ok(())
+}
+fn write_sftp_packet(
+    timeout: Duration,
+    channel: &mut Channel,
+    payload: &[u8],
+) -> Result<(), BackendError> {
+    let length = u32::try_from(payload.len()).map_err(|_| BackendError::InvalidInput)?;
+    write_channel_all(channel, &length.to_be_bytes(), timeout)?;
+    write_channel_all(channel, payload, timeout)
+}
+fn read_sftp_packet(timeout: Duration, channel: &mut Channel) -> Result<Vec<u8>, BackendError> {
     let mut length = [0u8; 4];
-    channel.read_exact(&mut length).map_err(map_io_error)?;
+    read_channel_exact(channel, &mut length, timeout)?;
     let length = u32::from_be_bytes(length) as usize;
     if !(5..=64 * 1024).contains(&length) {
         return Err(BackendError::InvalidInput);
     }
     let mut payload = vec![0u8; length];
-    channel.read_exact(&mut payload).map_err(map_io_error)?;
+    read_channel_exact(channel, &mut payload, timeout)?;
     Ok(payload)
 }
 fn map_io_error(error: std::io::Error) -> BackendError {
