@@ -39,6 +39,8 @@ grep -q 'filesystem_failures' tests/redox/verify-sftp-guest.py
 grep -q 'remote_rename_relative' tests/redox/verify-sftp-guest.py
 grep -q 'local_rename' tests/redox/verify-sftp-guest.py
 grep -q 'sftp-guest-checks.json' tests/redox/verify-sftp-guest.py
+grep -q 'Arrow keys and enter select mode' tests/redox/verify-sftp-guest.py
+grep -Fq 'child.send("\\r")' tests/redox/verify-sftp-guest.py
 ! grep -q 'Boot the image and verify the SFTP daemon package' .github/workflows/build-redox.yml
 grep -Fq 'REDOX_CACHE_FINGERPRINT:' .github/workflows/build-redox.yml
 grep -Fq "patches/redox/*.patch', 'scripts/redox/build.sh'" .github/workflows/build-redox.yml
