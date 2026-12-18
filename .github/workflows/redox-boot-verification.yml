@@ -10,17 +10,15 @@ on:
       - main
       - 'workstream/**'
     paths:
-      - '.github/workflows/redox-boot-verification.yml'
       - 'scripts/redox/verify-boot.sh'
       - 'scripts/redox/verify-boot.py'
-      - 'config/redox.env'
   workflow_dispatch:
     inputs:
       build_run_id:
         description: Successful Build Redox workflow run containing the image artifact
-        required: true
+        required: false
         type: string
-        default: "49675683886"
+        default: ""
 
 permissions:
   actions: read
