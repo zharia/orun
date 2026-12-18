@@ -17,28 +17,28 @@ timeout_seconds = 180
 command = ["cargo", "test", "--manifest-path", "crates/orun-sftp-core/Cargo.toml"]
 
 [[checks]]
-id = "rust-format-russh"
+id = "rust-format-libssh2"
 stage = "fast"
-paths = ["crates/orun-sftp-russh/**"]
+paths = ["crates/orun-sftp-libssh2/**"]
 cwd = "."
 timeout_seconds = 120
-command = ["cargo", "fmt", "--manifest-path", "crates/orun-sftp-russh/Cargo.toml", "--", "--check"]
+command = ["cargo", "fmt", "--manifest-path", "crates/orun-sftp-libssh2/Cargo.toml", "--", "--check"]
 
 [[checks]]
-id = "sftp-russh-openssh-test-build"
+id = "sftp-libssh2-openssh-test-build"
 stage = "fast"
-paths = ["crates/orun-sftp-russh/**"]
+paths = ["crates/orun-sftp-libssh2/**"]
 cwd = "."
 timeout_seconds = 300
-command = ["cargo", "test", "--manifest-path", "crates/orun-sftp-russh/Cargo.toml", "--test", "openssh", "--no-run"]
+command = ["cargo", "test", "--manifest-path", "crates/orun-sftp-libssh2/Cargo.toml", "--test", "openssh", "--no-run"]
 
 [[checks]]
-id = "sftp-russh-tests"
+id = "sftp-libssh2-tests"
 stage = "fast"
-paths = ["crates/orun-sftp-russh/**"]
+paths = ["crates/orun-sftp-libssh2/**"]
 cwd = "."
 timeout_seconds = 300
-command = ["cargo", "test", "--manifest-path", "crates/orun-sftp-russh/Cargo.toml", "--lib"]
+command = ["cargo", "test", "--manifest-path", "crates/orun-sftp-libssh2/Cargo.toml", "--lib"]
 
 [[checks]]
 id = "python-syntax"
@@ -51,7 +51,7 @@ command = ["python3", "-m", "compileall", "-q", "tests/redox", "tests/engineerin
 [[checks]]
 id = "openssh-protocol"
 stage = "host-integration"
-paths = ["crates/orun-sftp-russh/**", "tests/sftp/**", "tests/engineering/**"]
+paths = ["crates/orun-sftp-libssh2/**", "tests/sftp/**", "tests/engineering/**"]
 cwd = "."
 timeout_seconds = 180
 required_env = ["ORUN_SFTP_TEST_HOST", "ORUN_SFTP_TEST_PORT", "ORUN_SFTP_TEST_USERNAME", "ORUN_SFTP_TEST_PASSWORD", "ORUN_SFTP_TEST_HOST_KEY", "ORUN_SFTP_TEST_WRONG_HOST_KEY"]
