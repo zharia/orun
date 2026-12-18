@@ -197,7 +197,12 @@ impl SftpScheme {
                 return Err(Error::new(EISDIR));
             }
             let supported = O_ACCMODE | O_DIRECTORY | O_STAT | O_NOFOLLOW | O_CLOEXEC;
-            if flags & !supported != 0 || fcntl_flags != 0 {
+            if flags & !supported != 0
+                || fcntl_flags as usize & !O_CLOEXEC != 0
+            {
+                eprintln!(
+                    "orun-sftp-redox: root openat rejected flags=0x{flags:x}, fcntl_flags=0x{fcntl_flags:x}"
+                );
                 return Err(Error::new(EOPNOTSUPP));
             }
             if flags & O_ACCMODE != 0 && flags & O_ACCMODE != O_RDONLY {
@@ -209,9 +214,13 @@ impl SftpScheme {
         let supported_open_flags =
             O_ACCMODE | O_CREAT | O_EXCL | O_TRUNC | O_APPEND | O_DIRECTORY | O_STAT
                 | O_NOFOLLOW | O_CLOEXEC;
+        let supported_fcntl_flags = O_APPEND | O_CLOEXEC;
         if flags & !supported_open_flags != 0
-            || fcntl_flags as usize & !O_APPEND != 0
+            || fcntl_flags as usize & !supported_fcntl_flags != 0
         {
+            eprintln!(
+                "orun-sftp-redox: profile openat rejected flags=0x{flags:x}, fcntl_flags=0x{fcntl_flags:x}, supported_fcntl=0x{supported_fcntl_flags:x}"
+            );
             return Err(Error::new(EOPNOTSUPP));
         }
 
@@ -221,7 +230,12 @@ impl SftpScheme {
         // O_STAT is Redox's O_PATH: it creates a metadata-only descriptor and
         // must not require read permission or allocate a remote SFTP file handle.
         if stat_only {
-            if flags & (O_CREAT | O_EXCL | O_TRUNC | O_APPEND) != 0 || fcntl_flags != 0 {
+            if flags & (O_CREAT | O_EXCL | O_TRUNC | O_APPEND) != 0
+                || fcntl_flags as usize & !O_CLOEXEC != 0
+            {
+                eprintln!(
+                    "orun-sftp-redox: stat open rejected flags=0x{flags:x}, fcntl_flags=0x{fcntl_flags:x}"
+                );
                 return Err(Error::new(EINVAL));
             }
             let metadata = if nofollow {
@@ -1049,6 +1063,24 @@ mod tests {
         )
         .unwrap();
         assert_eq!(scheme.getdents(directory, buffer, 0).unwrap_err().errno, ENOTDIR);
+    }
+
+    #[test]
+    fn openat_accepts_cloexec_in_descriptor_flags() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let directory = opened_id(
+            scheme
+                .openat(
+                    0,
+                    "archive",
+                    O_RDONLY | O_DIRECTORY,
+                    O_CLOEXEC as u32,
+                    &ctx,
+                )
+                .unwrap(),
+        );
+        assert_eq!(scheme.directory_snapshot(directory).unwrap().len(), 1);
     }
 
     #[test]

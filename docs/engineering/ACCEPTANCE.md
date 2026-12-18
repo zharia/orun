@@ -256,3 +256,8 @@ returns `EBADF` for read/write attempts on path-only descriptors. Normal
 files. This addresses the actual guest error reported by run
 `50259249857`; the next guest acceptance must verify directory lookup and
 the full SFTP filesystem contract.
+The scheme's `EOPNOTSUPP` was narrowed to the separate `fcntl_flags` mask:
+the adapter accepted `O_CLOEXEC` in ordinary open flags but rejected it when
+Redox supplied it in `fcntl_flags`. The adapter now accepts it in either
+location, keeps rejecting unsupported status flags such as `O_NONBLOCK`, and
+logs rejected flag words plus SFTP readdir failures.

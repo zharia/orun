@@ -295,3 +295,9 @@ profile-root escape check. The backend now keeps the original confined
 Redox `O_STAT | O_NOFOLLOW`, and uses `metadata_follow()` for ordinary
 stat/open resolution. This preserves the explicit outside-root symlink
 rejection while supporting Redox path-only descriptors.
+- [x] Accept `O_CLOEXEC` in both ordinary open flags and the separate
+  `fcntl_flags` word.
+- [x] Preserve rejection of unsupported status flags such as `O_NONBLOCK`.
+- [x] Add a regression test for `openat(..., fcntl_flags=O_CLOEXEC)`.
+- [x] Add narrow diagnostics for rejected open flags and SFTP readdir errors.
+- [ ] Verify guest directory open/enumeration and complete filesystem suite.
