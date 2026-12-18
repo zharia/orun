@@ -102,6 +102,8 @@ grep -q 'RENAME request old_dir=' crates/orun-sftp-redox/src/lib.rs
 grep -q 'posix-rename@openssh.com' crates/orun-sftp-libssh2/src/lib.rs
 grep -q 'fn posix_rename' crates/orun-sftp-libssh2/src/lib.rs
 grep -q 'fn read_sftp_packet' crates/orun-sftp-libssh2/src/lib.rs
+grep -q 'channel_write_retries_partial_would_block_without_duplicating_bytes' crates/orun-sftp-libssh2/src/lib.rs
+grep -q 'channel_read_retries_partial_would_block_without_losing_bytes' crates/orun-sftp-libssh2/src/lib.rs
 grep -q 'truncate-test.txt' tests/redox/verify-sftp-guest.py
 grep -q '^  workflow_dispatch:' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq "'tests/redox/acceptance-trigger-20261218'" .github/workflows/ws10-redox-sftp-guest.yml
