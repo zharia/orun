@@ -296,3 +296,15 @@ and then switches libssh2's API mode back to blocking. This is required for
 the synchronous SFTP read/write/stat operations which follow negotiation.
 The guest acceptance result must verify both KEX and subsequent filesystem
 operations; handshake success alone is insufficient.
+
+
+## Redox descriptor mode semantics
+
+The initial mode-restoration implementation used a duplicated `TcpStream`.
+Source inspection of Redox netstack's `fcntl(F_SETFL)` showed that
+`O_NONBLOCK` is stored on each scheme descriptor, not shared across dup'd
+handles. The duplicate therefore could not restore the descriptor owned by
+libssh2. The backend now captures the original raw descriptor before handing
+the stream to `Session`, changes that exact descriptor with `fcntl(F_GETFL /
+F_SETFL)` after KEX, and then restores libssh2's API blocking mode. The
+temporary duplicated-descriptor approach has been removed.
