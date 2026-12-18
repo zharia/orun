@@ -1,17 +1,13 @@
 # WS-10 Redox SFTP implementation audit
-
 **Status:** OPEN — guest transport acceptance blocked
 **Last reviewed:** 2026-12-18
-**Current baseline:** `a31f158af24e278775d1a7114900711f7a075fd3`
+**Current code baseline:** `a31f158af24e278775d1a7114900711f7a075fd3`
 **Latest guest evidence:** [Run 95 — 50247798669](https://github.com/zharia/orun/actions/runs/50247798669)
-
 This is the implementation and acceptance checklist for WS-10. Host
 acceptance, target compilation, package publication, and a successful TCP
 connection are necessary intermediate results; none substitutes for a real
 Redox guest mounting the SFTP scheme and exercising its filesystem contract.
-
 ## 1. Confirmed implementation and evidence
-
 - [x] Production daemon uses the synchronous `ssh2` / libssh2 backend.
 - [x] Redox daemon package and recursive dependencies build and publish.
 - [x] Unmodified guest installs the package and starts the daemon.
@@ -28,9 +24,7 @@ Redox guest mounting the SFTP scheme and exercising its filesystem contract.
 - [x] Guest workflow has a 30-minute hard timeout.
 - [x] Guest negative-key verifier waits beyond the configured ten-second
   handshake timeout before collecting diagnostics.
-
 ## 2. Blocking transport investigation
-
 - [x] Inspect libssh2 1.10.0 socket-mode implementation.
 - [x] Inspect pinned Redox netstack TCP `fcntl(F_GETFL/F_SETFL)` and
   `O_NONBLOCK` read semantics.
@@ -59,27 +53,33 @@ Redox guest mounting the SFTP scheme and exercising its filesystem contract.
   subsystem initialization on the real guest.
 - [ ] Deliberately handle or document the unsupported TCP_NODELAY option; do
   not treat it as the cause without evidence.
-
 ## 3. Daemon and scheme lifecycle audit
-
 - [x] Profiles are fully connected and validated before `serve()` registers
   the SFTP scheme.
 - [x] Scheme profile registration is separate from backend construction.
-- [ ] Verify multi-profile startup cleanup when a later profile fails after
-  earlier profiles have connected.
-- [ ] Verify startup failures never leave a partially usable scheme registered.
-- [ ] Verify request failures map to stable Redox errno values and do not
-  terminate the scheme service unexpectedly.
-- [ ] Verify backend and scheme handle cleanup on close, detach, failed open,
-  and daemon shutdown.
-- [ ] Verify descriptor/session/SFTP/file drop ordering under all error paths.
+- [x] Verify multi-profile startup cleanup: a later profile failure returns
+  before `serve()`, and the local scheme/backend map drops prior sessions by RAII.
+- [x] Verify startup failures cannot leave a partially usable scheme registered:
+  `register_sync_scheme` is called only inside `serve()`, after all profiles connect.
+- [x] Review the exhaustive `BackendError` to Redox errno mapping.
+- [ ] Verify request failures do not terminate the scheme service unexpectedly
+  under real guest load.
+- [x] Verify file close removes the scheme resource and closes the backend
+  handle; failed scheme-handle insertion closes the newly opened backend handle.
+- [x] Verify daemon shutdown drops the scheme, backend map, SFTP sessions, and
+  file objects through RAII.
+- [ ] Verify close/detach callbacks under real guest lifecycle and process exit.
+- [x] Review declared backend field order: file handles drop before SFTP,
+  and SFTP drops before the SSH session.
+- [ ] Verify drop ordering under real guest transport failure and shutdown.
 - [ ] Review connect, handshake, authentication, and per-request timeout
   semantics against a stalled or half-closed peer.
-- [ ] Verify diagnostics remain useful without exposing passwords, private
-  keys, or other credential material.
-
+- [x] Review diagnostics: profile names and transport errors only; password
+  contents and private key material are not logged. Detailed libssh2 trace is
+  opt-in via `ORUN_SFTP_DEBUG`.
+- [ ] Review any additional third-party libssh2 trace output in the next guest
+  evidence artifact for credential leakage.
 ## 4. SFTP filesystem contract
-
 - [x] Lexical path parser rejects NUL, dot, and dot-dot components.
 - [x] Profile root is validated as an absolute remote path.
 - [x] Backend canonicalises existing paths with remote REALPATH and enforces
@@ -88,21 +88,31 @@ Redox guest mounting the SFTP scheme and exercising its filesystem contract.
 - [x] Host integration covers file and directory metadata, read/write,
   truncate, append, close/reopen, rename, directory creation/removal, and
   symlink confinement.
+- [x] Verify host OpenSSH integration exercises metadata, file read/write,
+  truncate, append across close/reopen, rename, directory enumeration/create/
+  remove, and remote-root/symlink confinement.
 - [ ] Verify all file and directory operations on the real Redox guest.
+- [x] Review host scheme tests for serialized dirents, stable cookies, and
+  opaque-offset continuation.
 - [ ] Verify directory enumeration continuation and opaque offsets on guest.
-- [ ] Verify append semantics under concurrent writers and repeated reopen.
-- [ ] Verify rename replacement policy and cross-root rejection.
+- [x] Verify append semantics across close/reopen in host OpenSSH integration.
+- [ ] Verify append semantics under concurrent writers.
+- [x] Review host integration for rename and existing-target policy.
+- [ ] Verify cross-profile/cross-root rejection and concurrent rename races.
+- [x] Review host integration for dangling symlink metadata and unlink.
 - [ ] Verify dangling symlink metadata and unlink semantics on guest.
 - [ ] Review TOCTOU exposure between remote REALPATH validation and subsequent
   path-based SFTP operations; document the trust boundary and any server-side
   limitation.
-- [ ] Verify the profile mount root cannot be removed or escaped.
+- [x] Review scheme adapter root unlink/rename rejection and backend canonical
+  root guard.
+- [ ] Verify the profile mount root cannot be removed or escaped on guest.
+- [x] Review host scheme tests for invalid handles, unsupported flags, access
+  modes, and stable errno mappings.
 - [ ] Verify invalid handles, unsupported flags, access modes, and errno
   mappings on guest.
 - [ ] Run the complete contract against the real unmodified Redox guest.
-
 ## 5. Build, workflow, and evidence
-
 - [x] Commit and enforce Cargo lockfiles for the daemon and libssh2 crates.
 - [x] Pin the Cookbook package source to the exact workflow checkout SHA.
 - [x] Preserve Redox source/build cache provenance and validate base image SHA.
@@ -118,12 +128,9 @@ Redox guest mounting the SFTP scheme and exercising its filesystem contract.
 - [ ] Review all generated evidence from the next consolidated guest run.
 - [ ] Update this audit and `docs/engineering/ACCEPTANCE.md` from the final
   guest acceptance result.
-
 ## 6. Acceptance rule
-
 WS-10 may be marked complete only when one authoritative run against the
 current `main` commit demonstrates, in the real Redox guest:
-
 1. TCP connection and SSH key exchange complete.
 2. The configured host-key pin is enforced, including rejection of a wrong key.
 3. Password authentication and SFTP subsystem initialisation succeed.
@@ -132,7 +139,6 @@ current `main` commit demonstrates, in the real Redox guest:
 5. The complete filesystem contract passes, including file/directory
    operations, metadata, append, rename, and handle lifecycle.
 6. Remote-root confinement rejects traversal and symlink escapes.
-
 **Development policy:** complete source review and implementation before
 starting the next guest build. Do not use repeated full guest builds as a
 step-by-step debugging loop. The next guest run is the consolidated acceptance
