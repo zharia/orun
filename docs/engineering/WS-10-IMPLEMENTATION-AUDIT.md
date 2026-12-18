@@ -342,3 +342,7 @@ The previous `EOPNOTSUPP` console result did not identify the failing SFTP
 packet; do not describe it as a proven server-side OPEN rejection. The current
 correction is grounded in the source/API mismatch and must be accepted only
 after the real guest completes the write/readback path.
+- [x] Scope physical `O_NONBLOCK` clearing to Redox only after host acceptance
+  showed that applying it to Linux regressed the host readiness path.
+- [ ] Revalidate host OpenSSH and real Redox guest writes with the target-
+  specific socket-mode transition.

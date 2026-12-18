@@ -289,3 +289,9 @@ The corrected source and package build are passing in guest workflow run
 OpenSSH/backend acceptance run `50266883471` is also in progress. No live
 guest write/readback or full filesystem acceptance is claimed until that run
 finishes successfully.
+The physical-socket mode correction is Redox-specific. Applying it to the
+host backend caused the host OpenSSH contract to stall, because the host
+libssh2 readiness path already works with the physical descriptor
+nonblocking. The implementation therefore restores the descriptor to
+blocking mode only under `target_os = "redox"`; Linux retains the previously
+validated nonblocking descriptor plus libssh2 blocking API mode.
