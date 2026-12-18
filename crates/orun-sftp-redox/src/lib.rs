@@ -409,12 +409,6 @@ pub fn serve(mut scheme: SftpScheme) -> Result<()> {
 
         match request.kind() {
             RequestKind::Call(call) => {
-                // Raw SQE evidence is needed when the kernel rejects a
-                // multi-descriptor StdFsCall before it reaches SchemeSync.
-                // Keep this behind the existing guest debug switch.
-                if std::env::var_os("ORUN_SFTP_DEBUG").is_some() {
-                    eprintln!("orun-sftp-redox: raw CALL request: {call:?}");
-                }
                 let response = call.handle_sync(&mut scheme, &mut state);
                 if !socket.write_response(response, SignalBehavior::Restart)? {
                     break;
