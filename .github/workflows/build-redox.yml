@@ -10,6 +10,7 @@ on:
       - "scripts/redox/common.sh"
       - "scripts/redox/prepare.sh"
       - "scripts/redox/ensure-container-toolchain.sh"
+      - ".github/workflows/build-redox.yml"
   workflow_dispatch:
     inputs:
       upload_image:
@@ -29,7 +30,7 @@ jobs:
   build:
     name: Build pinned Redox x86_64 desktop image
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 210
     steps:
       - name: Check out Ọ̀run
         uses: actions/checkout@v4
