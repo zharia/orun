@@ -96,7 +96,7 @@ This is an architectural direction, not a declaration that these capabilities ar
 | `docs/decisions/` | Architecture decision records |
 | `docs/specifications/` | Technical specifications and protocols |
 | `docs/specifications/runtime/REDOX_QEMU_GOLDEN_PATH.md` | Operational definition and evidence requirements for the first golden path |
-| `docs/specifications/runtime/REDOX_SFTP_CLIENT_SCHEME.md` | WS-10 architecture, credential handling, SSH authentication, path confinement and live guest acceptance contract |
+| `docs/specifications/storage/REDOX_SFTP_CLIENT_SCHEME.md` | WS-10 architecture, credential handling, SSH authentication, path confinement and live guest acceptance contract |
 | `docs/architecture/` | Architecture models and system boundaries |
 | `docs/technical-debt/REGISTER.md` | Known gaps, risks and deferred work |
 | `policies/` | Engineering, security, documentation and release policies |
