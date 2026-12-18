@@ -9,6 +9,26 @@ while IFS= read -r -d '' file; do
 done < <(find scripts -type f -name '*.sh' -print0)
 
 python3 -m py_compile scripts/redox/verify-boot.py tests/redox/verify-sftp-guest.py
+python3 - <<'PY'
+import ast
+from pathlib import Path
+import re
+
+source = Path("scripts/redox/verify-boot.py").read_text(encoding="utf-8")
+tree = ast.parse(source)
+assignment = next(
+    node for node in ast.walk(tree)
+    if isinstance(node, ast.Assign)
+    and any(isinstance(target, ast.Name) and target.id == "PROMPT" for target in node.targets)
+)
+pattern = ast.literal_eval(assignment.value.args[0])
+prompt = re.compile(pattern)
+assert prompt.search("user: /# "), "plain Redox shell prompt is not recognised"
+assert prompt.search("\x1b[1;32muser: /home/user# \x1b[0m"), "ANSI-coloured Redox prompt is not recognised"
+assert not prompt.search(">>>"), "obsolete prompt must not be accepted"
+PY
+grep -q 'qemu-system-x86_64' scripts/redox/verify-boot.py
+grep -q 'write_run_env(run_env, values)' scripts/redox/verify-boot.py
 
 source config/redox.env
 [[ "$REDOX_REVISION" =~ ^[0-9a-f]{40}$ ]]
