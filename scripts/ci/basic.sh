@@ -44,6 +44,12 @@ grep -Fq "hashFiles('config/redox.env')" .github/workflows/build-redox.yml
 grep -q 'kernel_source_revision=' scripts/redox/build.sh
 grep -q 'unzip -p "\$evidence_zip" .*/run.env' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'Skipping legacy/incompatible Redox image' .github/workflows/ws10-redox-sftp-guest.yml
+grep -q '^# ADR-0002: Machine identity' docs/decisions/0002-machine-identity-and-host-separation.md
+grep -q '^# ADR-0006: Native Redox scheme adapter' docs/decisions/0006-redox-sftp-scheme-adapter.md
+! test -e docs/decisions/0002-redox-sftp-scheme-adapter.md
+grep -q 'Initial review prioritisation' docs/specifications/security/THREAT_MODEL.md
+grep -q 'M0 review record' docs/specifications/security/THREAT_MODEL.md
+grep -q 'actions: read' .github/workflows/pages.yml
 ! grep -Fq "      - 'config/redox.env'" .github/workflows/redox-boot-verification.yml
 
 source config/redox.env
