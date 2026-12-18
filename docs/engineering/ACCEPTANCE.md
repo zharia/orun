@@ -187,3 +187,8 @@ libssh2's receive callback allows Redox relibc to use its ordinary raw-stream
 read path. If KEX still stalls, the next diagnostic is guest-side QEMU NIC
 capture or a direct guest raw-banner read; do not revert to blind socket-mode
 changes.
+The corrected patch still failed CI because its generated `index` line carried
+the blob hash from the locally reconstructed recipe rather than the upstream
+pinned recipe. The hunk itself now matches the pinned recipe; removing the
+stale index metadata makes the patch content-based. This has been checked
+against the exact pinned recipe text.

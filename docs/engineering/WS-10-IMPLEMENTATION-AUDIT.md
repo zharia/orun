@@ -188,3 +188,6 @@ eliminated the protocol-level race.
 - [ ] Confirm the QEMU proxy forwards the server payloads onto the guest NIC.
 - [ ] Confirm Redox netstack/relibc delivers the payload to libssh2 after the
   receive-flags correction.
+- [x] Remove stale local blob-index metadata from the generated patch; retain
+  the context hunk that matches the exact pinned upstream recipe.
+- [ ] Confirm the complete patch stack now passes in CI.
