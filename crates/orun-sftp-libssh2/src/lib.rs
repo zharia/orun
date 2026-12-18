@@ -9,8 +9,8 @@ use orun_sftp_core::{
     RemoteMetadata, RemoteObjectKind,
 };
 use ssh2::{
-    Error as SshError, ErrorCode, File as SftpFile, FileStat, FileType, OpenFlags, OpenType,
-    RenameFlags, Session, Sftp, TraceFlags,
+    Channel, Error as SshError, ErrorCode, File as SftpFile, FileStat, FileType, OpenFlags,
+    OpenType, RenameFlags, Session, Sftp, TraceFlags,
 };
 use std::{
     collections::HashMap,
@@ -178,7 +178,7 @@ struct OpenHandle {
 pub struct Libssh2Backend {
     handles: HashMap<u64, OpenHandle>,
     sftp: Sftp,
-    _session: Session,
+    session: Session,
     remote_root: String,
     next_handle: Option<u64>,
     request_timeout: Duration,
@@ -311,12 +311,63 @@ impl Libssh2Backend {
         Ok(Self {
             handles: HashMap::new(),
             sftp,
-            _session: session,
+            session,
             remote_root,
             next_handle: Some(1),
             request_timeout: config.request_timeout,
         })
     }
+    fn posix_rename(&self, source: &str, destination: &str) -> Result<(), BackendError> {
+        // SFTP v3 (the version OpenSSH negotiates) does not transmit the
+        // RENAME_OVERWRITE flag in SSH_FXP_RENAME. Use OpenSSH's explicit
+        // posix-rename extension for atomic replacement instead.
+        let mut channel = self
+            .session
+            .channel_session()
+            .map_err(map_ssh_error)?;
+        let result = (|| {
+            channel
+                .request_subsystem("sftp")
+                .map_err(map_ssh_error)?;
+
+            let mut init = vec![1u8]; // SSH_FXP_INIT
+            init.extend_from_slice(&3u32.to_be_bytes());
+            write_sftp_packet(&mut channel, &init)?;
+            let version = read_sftp_packet(&mut channel)?;
+            if version.first() != Some(&2) || version.len() < 5 {
+                return Err(BackendError::Unsupported);
+            }
+
+            let mut request = vec![200u8]; // SSH_FXP_EXTENDED
+            request.extend_from_slice(&1u32.to_be_bytes());
+            append_sftp_string(&mut request, b"posix-rename@openssh.com")?;
+            append_sftp_string(&mut request, source.as_bytes())?;
+            append_sftp_string(&mut request, destination.as_bytes())?;
+            write_sftp_packet(&mut channel, &request)?;
+
+            let response = read_sftp_packet(&mut channel)?;
+            if response.len() < 9
+                || response[0] != 101 // SSH_FXP_STATUS
+                || u32::from_be_bytes(response[1..5].try_into().unwrap()) != 1
+            {
+                return Err(BackendError::Other);
+            }
+            let status = u32::from_be_bytes(response[5..9].try_into().unwrap());
+            match status {
+                0 => Ok(()),
+                2 | 10 => Err(BackendError::NotFound),
+                3 => Err(BackendError::PermissionDenied),
+                8 => Err(BackendError::Unsupported),
+                9 => Err(BackendError::InvalidHandle),
+                11 => Err(BackendError::AlreadyExists),
+                _ => Err(BackendError::Other),
+            }
+        })();
+        let _ = channel.close();
+        let _ = channel.wait_close();
+        result
+    }
+
     fn canonical_path(&self, path: &str) -> Result<String, BackendError> {
         let canonical = retry_ssh(self.request_timeout, || self.sftp.realpath(Path::new(path)))
             .map_err(|error| {
@@ -687,19 +738,17 @@ impl RemoteFileSystem for Libssh2Backend {
         if !replace_existing && self.path_exists(&destination)? {
             return Err(BackendError::AlreadyExists);
         }
-        let flags = if replace_existing {
-            RenameFlags::OVERWRITE
-        } else {
-            RenameFlags::empty()
-        };
         eprintln!(
             "orun-sftp-libssh2: RENAME request source={source:?} destination={destination:?} replace_existing={replace_existing}"
         );
+        if replace_existing {
+            return self.posix_rename(&source, &destination);
+        }
         retry_ssh(self.request_timeout, || {
             self.sftp.rename(
                 Path::new(&source),
                 Path::new(&destination),
-                Some(flags),
+                Some(RenameFlags::empty()),
             )
         })
         .map_err(|error| {
