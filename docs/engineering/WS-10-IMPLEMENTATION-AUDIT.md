@@ -346,3 +346,17 @@ after the real guest completes the write/readback path.
   showed that applying it to Linux regressed the host readiness path.
 - [ ] Revalidate host OpenSSH and real Redox guest writes with the target-
   specific socket-mode transition.
+## Target-specific socket mode revalidation — commit `6eb1888a`
+- [x] Reproduce and identify the host regression from the target-neutral
+  physical blocking transition: SFTP subsystem accepted, SFTP INIT send
+  stalled, and host contract timed out in run `50266883507`.
+- [x] Restrict physical `O_NONBLOCK` clearing and verification to
+  `target_os = "redox"`; preserve the established host libssh2 path.
+- [x] Pass the complete host OpenSSH backend contract and Redox cross-compile
+  in workflow run `50268306553`.
+- [x] Pass daemon configuration/secret handling and deterministic lockfile
+  publication in the same host acceptance run.
+- [ ] Verify the real Redox guest logs the physical blocking-mode confirmation.
+- [ ] Confirm guest file creation, write/readback, rename, truncate, and
+  deletion in guest workflow run `50268306602`.
+- [ ] Complete remaining guest lifecycle and filesystem acceptance.

@@ -295,3 +295,17 @@ libssh2 readiness path already works with the physical descriptor
 nonblocking. The implementation therefore restores the descriptor to
 blocking mode only under `target_os = "redox"`; Linux retains the previously
 validated nonblocking descriptor plus libssh2 blocking API mode.
+## Redox-only socket mode correction — commit `6eb1888a`
+The first physical-mode patch applied `F_SETFL` on every platform. Guest
+workflow run `50266883507` therefore timed out in the host OpenSSH contract
+after the server accepted the SFTP subsystem request and the client began
+sending SFTP INIT. This isolated the regression to the host path; the guest
+stage was skipped. The transition is now guarded by `target_os = "redox"`.
+Linux retains the previously working nonblocking descriptor while libssh2
+manages readiness in blocking API mode.
+Host acceptance workflow `50268306553` is green, including native adapter
+tests, the live OpenSSH backend contract, Redox cross-compilation, daemon
+configuration/secret tests, and lockfile publication. Guest workflow
+`50268306602` is running the corrected target-specific package build and
+live guest acceptance. No live guest file-write/readback acceptance is yet
+claimed.
