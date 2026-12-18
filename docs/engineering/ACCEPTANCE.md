@@ -270,3 +270,16 @@ launching the daemon and asserts explicit host-key rejection after handshake.
 It therefore distinguishes a real pin rejection from a transport stall. This
 change is not yet guest-verified; the next consolidated acceptance result is
 authoritative.
+
+
+## WS-10 run 85 source recheck
+
+The host-side SFTP adapter / OpenSSH contract completed successfully on
+`36531ff0203e44677b88ba5f45e1927ee60c133c`. The focused libssh2 unit tests
+passed (3/3), the OpenSSH integration test binary built, Python syntax checks,
+acceptance-framework tests, and documentation-link checks passed. The fast
+engineering gate identified only rustfmt differences in the new handshake
+helper; those formatting changes are corrected in the follow-up commit.
+The separate Basic Testing run also identified trailing whitespace in the
+audit checklist; that was removed in commit
+`135d17c8e43dba1e6bbdbdab546145615ecfbc4c`.

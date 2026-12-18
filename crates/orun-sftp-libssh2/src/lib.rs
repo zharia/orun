@@ -44,7 +44,9 @@ fn handshake_nonblocking(
                 if started.elapsed() >= timeout {
                     let directions = session.block_directions();
                     session.set_blocking(true);
-                    diagnostic(&format!("libssh2 SSH handshake timed out in nonblocking mode; blocked_directions={directions:?}"));
+                    diagnostic(&format!(
+                        "libssh2 SSH handshake timed out in nonblocking mode; blocked_directions={directions:?}"
+                    ));
                     return Err(BackendError::TimedOut);
                 }
                 thread::sleep(Duration::from_millis(2));
@@ -52,7 +54,11 @@ fn handshake_nonblocking(
             Err(error) => {
                 let directions = session.block_directions();
                 session.set_blocking(true);
-                diagnostic(&format!("libssh2 SSH handshake failed: code={:?}, message={}, blocked_directions={directions:?}", error.code(), error.message()));
+                diagnostic(&format!(
+                    "libssh2 SSH handshake failed: code={:?}, message={}, blocked_directions={directions:?}",
+                    error.code(),
+                    error.message()
+                ));
                 return Err(map_ssh_error(error));
             }
         }
