@@ -11,7 +11,7 @@ diff --git a/recipes/core/orun-sftp-daemon/recipe.toml b/recipes/core/orun-sftp-
 new file mode 100644
 --- /dev/null
 +++ b/recipes/core/orun-sftp-daemon/recipe.toml
-@@ -0,0 +1,20 @@
+@@ -0,0 +1,19 @@
 +[package]
 +description = "Outbound SFTP filesystem scheme client for Redox OS"
 +
@@ -31,7 +31,6 @@ new file mode 100644
 +cookbook_cargo
 +install -Dm644 "${COOKBOOK_SOURCE}/../../config/orun-sftp.example.toml" "${COOKBOOK_STAGE}/etc/orun/sftp.toml.example"
 +"""
-+
 diff --git a/config/base.toml b/config/base.toml
 --- a/config/base.toml
 +++ b/config/base.toml
