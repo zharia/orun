@@ -1,7 +1,7 @@
 # WS-10 Redox SFTP implementation audit
 **Status:** OPEN — guest transport failure unresolved
 **Last reviewed:** 2026-12-18
-**Current baseline:** `715321505a150f2a93cb46c95d87fd27d4dd5bec`
+**Current baseline:** `e41184d747e1346d2dcc4d0f3d466fe25e32f1b9`
 **Authoritative failure:** [Guest acceptance run 50239233766](https://github.com/zharia/orun/actions/runs/50239233766)
 This checklist is the implementation gate for WS-10. It distinguishes source review,
 host acceptance, target compilation, and real Redox guest acceptance. A green host
