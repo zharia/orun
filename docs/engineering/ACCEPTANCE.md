@@ -244,3 +244,29 @@ to the ineffective prior patch, **not yet a proven guest transport fix**.
 The target package has not been rebuilt with this correction and no new guest
 run has been started. Effective target compile flags and the actual blocking
 socket behaviour remain to be evidenced. The KEX failure remains open.
+
+
+## WS-10 run 84 findings and transport change — 2026-12-18
+
+Guest acceptance run 84 (`50241911212`, commit
+`0721b783771f115587a895991d4e27810d98a369`) passed host acceptance, package
+publication, guest package installation, and daemon launch, but failed during
+the negative wrong-host-key test. The verifier ran the daemon in the foreground
+and waited 30 seconds for it to exit. The SSH server log shows a guest
+`libssh2_1.10.0` connection, server KEXINIT transmission, and no client
+KEXINIT before the verifier timed out and QEMU was terminated. The TCP_NODELAY
+warning is non-fatal and is not the cause established by this run.
+
+The forced-blocking portability workaround is removed. Redox netstack's TCP
+scheme has an explicit nonblocking path (`O_NONBLOCK` returns EAGAIN when no
+bytes are available) and readiness notifications, while blocking reads are
+deferred through the scheme wait queue. The backend now drives libssh2's SSH
+handshake in nonblocking mode, retries EAGAIN with a bounded monotonic timeout,
+and restores synchronous blocking mode only after negotiation. This avoids
+depending on the blocking-read wakeup path during KEX.
+
+The negative host-key acceptance step now enables libssh2 diagnostics before
+launching the daemon and asserts explicit host-key rejection after handshake.
+It therefore distinguishes a real pin rejection from a transport stall. This
+change is not yet guest-verified; the next consolidated acceptance result is
+authoritative.

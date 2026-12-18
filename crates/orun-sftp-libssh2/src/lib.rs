@@ -8,7 +8,8 @@ use std::{
     io::{Read, Seek, SeekFrom, Write},
     net::{TcpStream, ToSocketAddrs},
     path::Path,
-    time::Duration,
+    thread,
+    time::{Duration, Instant},
 };
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -23,6 +24,40 @@ use ssh2::{
 
 const MAX_READ_PACKET: usize = 32 * 1024;
 const MAX_WRITE_PACKET: usize = 32 * 1024;
+
+/// Drive the SSH handshake through the Redox nonblocking TCP readiness path.
+fn handshake_nonblocking(
+    session: &mut Session,
+    timeout: Duration,
+    diagnostic: &mut impl FnMut(&str),
+) -> Result<(), BackendError> {
+    session.set_blocking(false);
+    let started = Instant::now();
+    loop {
+        match session.handshake() {
+            Ok(()) => {
+                session.set_blocking(true);
+                diagnostic("libssh2 SSH handshake completed in nonblocking mode");
+                return Ok(());
+            }
+            Err(error) if error.code() == ErrorCode::Session(-37) => {
+                if started.elapsed() >= timeout {
+                    let directions = session.block_directions();
+                    session.set_blocking(true);
+                    diagnostic(&format!("libssh2 SSH handshake timed out in nonblocking mode; blocked_directions={directions:?}"));
+                    return Err(BackendError::TimedOut);
+                }
+                thread::sleep(Duration::from_millis(2));
+            }
+            Err(error) => {
+                let directions = session.block_directions();
+                session.set_blocking(true);
+                diagnostic(&format!("libssh2 SSH handshake failed: code={:?}, message={}, blocked_directions={directions:?}", error.code(), error.message()));
+                return Err(map_ssh_error(error));
+            }
+        }
+    }
+}
 
 pub struct ConnectionConfig {
     pub host: String,
@@ -113,15 +148,8 @@ impl Libssh2Backend {
         }
         session.set_timeout(duration_millis(timeout));
         session.set_tcp_stream(tcp);
-        session.handshake().map_err(|error| {
-            diagnostic(&format!(
-                "libssh2 SSH handshake failed: code={:?}, message={}, blocked_directions={:?}",
-                error.code(),
-                error.message(),
-                session.block_directions()
-            ));
-            map_ssh_error(error)
-        })?;
+        handshake_nonblocking(&mut session, timeout, &mut diagnostic)?;
+        // Restore the synchronous API mode only after transport negotiation.
 
         // Compare the complete SSH wire-format public-key blob. A fingerprint
         // comparison would introduce a second encoding and parsing boundary.

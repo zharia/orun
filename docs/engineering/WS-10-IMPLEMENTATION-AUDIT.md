@@ -2,7 +2,7 @@
 
 **Status:** OPEN — guest transport failure unresolved  
 **Last reviewed:** 2026-12-18  
-**Current baseline:** `83648eb341b964c2f836ed3cce729f149339e9b2`  
+**Current baseline:** run-84 transport correction pending commit  
 **Authoritative failure:** [Guest acceptance run 50239233766](https://github.com/zharia/orun/actions/runs/50239233766)
 
 This checklist is the implementation gate for WS-10. It distinguishes source review,
@@ -31,8 +31,8 @@ workflow is not evidence that the guest transport works.
 
 - [x] Inspect upstream libssh2 1.10.0 `session.c`: the disabled-nonblocking
   branches were shadowed by earlier `HAVE_O_NONBLOCK` / socket-mode probes.
-- [x] Correct the Cookbook recipe patch to suppress those probes in the
-  `session.c` translation unit when `HAVE_DISABLED_NONBLOCKING` is enabled.
+- [x] Remove the forced-blocking libssh2 workaround; the backend now drives
+  the SSH handshake through nonblocking socket readiness.
 - [ ] Inspect the exact Redox Cookbook build log and generated build commands.
   Prove the macro reaches the compiler and the source correction is compiled.
 - [ ] Inspect the compiled target library configuration or object preprocessor
@@ -50,8 +50,8 @@ workflow is not evidence that the guest transport works.
 - [ ] Handle the observed unsupported TCP_NODELAY socket option deliberately.
   Treat it as a non-fatal optimisation limitation unless evidence proves it
   affects transport progress.
-- [ ] Establish whether the corrected blocking-socket implementation resolves
-  the KEX timeout; if not, implement the next correction from receive-path evidence.
+- [ ] Confirm nonblocking handshake receives KEXINIT and completes KEX on the
+  real guest; inspect EAGAIN/readiness diagnostics if it does not.
 - [ ] Add a focused regression check for the identified socket/readiness defect
   without adding a separate full Redox image build to every development step.
 
@@ -118,3 +118,18 @@ substitutes for this gate.
 **Development policy:** finish the source audit and implementation before
 starting the next guest build. Do not use repeated full guest builds as a
 step-by-step debugging loop.
+
+
+## Run 84: verifier and transport correction
+
+- [x] Inspect guest evidence and OpenSSH DEBUG3 log for run 84.
+- [x] Identify the foreground negative-test command timing out before it can
+  report host-key rejection; server received guest identification and sent
+  KEXINIT but did not receive the client's KEXINIT.
+- [x] Remove forced-blocking libssh2 workaround.
+- [x] Drive libssh2 handshake nonblocking, retry EAGAIN with a bounded
+  monotonic timeout, and restore blocking mode after successful KEX.
+- [x] Enable libssh2 diagnostics during the wrong-host-key test and assert
+  explicit host-key rejection rather than merely matching process exit.
+- [ ] Validate the corrected handshake and host-key rejection on real guest.
+- [ ] Confirm subsequent synchronous SFTP operations work after mode restore.

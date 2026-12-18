@@ -215,15 +215,21 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 + " > /home/root/sftp-password && chmod 600 /home/root/sftp-password",
             )
             run_command(child, wrong_key_config_command)
-            # Keep the negative test free of shell-specific redirection and
-            # subshell syntax: ion's parser differs from POSIX shells.
-            output = run_command(
+            # Capture libssh2 diagnostics for the negative host-key test too.
+            run_command(child, "export ORUN_SFTP_DEBUG=1")
+            run_command(
                 child,
                 "/usr/bin/orun-sftp-daemon /home/root/sftp-wrong-key.toml",
-                timeout=30,
+                timeout=20,
             )
-            if "could not connect SFTP profile archive" not in output:
-                raise RuntimeError("wrong host key was not rejected as expected")
+            negative_log = run_command(
+                child, "cat /home/root/orun-sftp-daemon.log", timeout=15
+            )
+            if "host-key verification rejected" not in negative_log:
+                raise RuntimeError(
+                    "wrong host key was not rejected after SSH negotiation; "
+                    f"daemon diagnostics: {negative_log[-4000:]!r}"
+                )
 
             # Verify that Redox can establish a raw TCP connection to the
             # same host endpoint before exercising the libssh2 transport.
@@ -240,7 +246,6 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
 
             run_command(child, config_command)
             run_command(child, "rm -f /home/root/orun-sftp-daemon.log")
-            run_command(child, "export ORUN_SFTP_DEBUG=1")
             # Ion backgrounds the daemon with detached console streams. The
             # daemon therefore writes structured startup/failure diagnostics
             # to a guest file, while readiness is still established by a real
