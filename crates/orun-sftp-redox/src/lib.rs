@@ -521,7 +521,15 @@ impl SchemeSync for SftpScheme {
         };
         backend
             .write(record.backend_handle, write_offset, buf)
-            .map_err(map_backend_error)
+            .map_err(|error| {
+                eprintln!(
+                    "orun-sftp-redox: backend WRITE failed profile={} path={:?} offset={write_offset} bytes={} error={error:?}",
+                    record.profile.as_str(),
+                    record.path,
+                    buf.len()
+                );
+                map_backend_error(error)
+            })
     }
 
     fn fsize(&mut self, id: usize, _ctx: &CallerCtx) -> Result<u64> {
