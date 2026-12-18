@@ -1,6 +1,6 @@
 # ADR-0002: Native Redox scheme adapter for SFTP
 
-- Status: Accepted; libssh2 transport implemented; host OpenSSH validation passed; Redox daemon package build and guest validation pending; live guest SSH/SFTP interoperability pending
+- Status: Accepted; libssh2 transport implemented; Redox daemon package built and installed in an unmodified guest; host OpenSSH validation passed; final live guest filesystem acceptance pending
 - Date: 2026-12-16
 - Workstream: WS-10
 
@@ -56,8 +56,7 @@ Completed:
 - Added a guest image package and a QEMU integration harness.
 
 Outstanding:
-- Demonstrate password authentication, SFTP subsystem startup and scheme registration in a booted Redox guest.
-- Demonstrate ordinary Redox filesystem operations against a live remote SFTP server, including read/write/list/append/rename/remove and outside-root symlink rejection.
-- Preserve guest-level evidence for all acceptance assertions.
+- Complete one consolidated live guest filesystem acceptance after the current host CI batch is green.
+- Inspect the final guest evidence bundle, including post-operation daemon diagnostics, and close WS-10 only if every filesystem assertion passes.
 
-The latest guest run on the previous Russh candidate (`50190417144`) completed TCP connection, SSH key exchange and pinned host-key verification but emitted no SSH user-authentication request. The Russh implementation and its diagnostic probe have since been removed. A new guest run must validate the libssh2 implementation from first principles; the historical Russh failure does not predict libssh2 behaviour.
+Guest run [#50317077183](https://github.com/zharia/orun/actions/runs/50317077183) has already demonstrated package installation, wrong-host-key rejection, password authentication, SFTP initialisation, scheme registration, directory listing, outside-root symlink rejection, dangling-link handling and remote reads. Its first guest file creation failed because Redox/Ion packs mode `0644` into the low twelve bits of `openat` flags (`0x70201a4`); the scheme omitted those bits from its accepted mask and returned `EOPNOTSUPP` before backend OPEN/WRITE. The adapter, core options and libssh2 backend now preserve file and directory creation modes, with host regression coverage. The guest verifier captures the final daemon log and fails promptly when Ion returns to its prompt without the completion marker. Host CI must pass on the resulting source before one deliberate guest acceptance run. Historical Russh findings do not describe the production libssh2 implementation.
