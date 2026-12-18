@@ -1022,7 +1022,7 @@ mod tests {
             offset: 0,
             block_once: true,
         };
-        let mut output = [0u8; 22];
+        let mut output = [0u8; 21];
         read_channel_exact(&mut reader, &mut output, Duration::from_secs(1)).unwrap();
         assert_eq!(&output, b"posix-rename-response");
     }
