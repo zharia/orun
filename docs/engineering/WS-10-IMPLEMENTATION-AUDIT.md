@@ -2,7 +2,7 @@
 
 **Status:** OPEN — guest transport failure unresolved  
 **Last reviewed:** 2026-12-18  
-**Current baseline:** `d84eb190d2ec057955ab8d6bae3be2117fdc218d`  
+**Current baseline:** `83648eb341b964c2f836ed3cce729f149339e9b2`  
 **Authoritative failure:** [Guest acceptance run 50239233766](https://github.com/zharia/orun/actions/runs/50239233766)
 
 This checklist is the implementation gate for WS-10. It distinguishes source review,
@@ -29,9 +29,12 @@ workflow is not evidence that the guest transport works.
 
 ## Blocking transport investigation
 
-- [ ] Inspect the exact Redox Cookbook build log and generated build commands for
-  libssh2 1.10.0. Prove whether `HAVE_DISABLED_NONBLOCKING` reaches every
-  translation unit that needs it; do not infer this from the recipe's CFLAGS line.
+- [x] Inspect upstream libssh2 1.10.0 `session.c`: the disabled-nonblocking
+  branches were shadowed by earlier `HAVE_O_NONBLOCK` / socket-mode probes.
+- [x] Correct the Cookbook recipe patch to suppress those probes in the
+  `session.c` translation unit when `HAVE_DISABLED_NONBLOCKING` is enabled.
+- [ ] Inspect the exact Redox Cookbook build log and generated build commands.
+  Prove the macro reaches the compiler and the source correction is compiled.
 - [ ] Inspect the compiled target library configuration or object preprocessor
   output and record the effective nonblocking implementation.
 - [ ] Inspect Redox Rust std's `TcpStream::connect_timeout` implementation and
@@ -47,7 +50,8 @@ workflow is not evidence that the guest transport works.
 - [ ] Handle the observed unsupported TCP_NODELAY socket option deliberately.
   Treat it as a non-fatal optimisation limitation unless evidence proves it
   affects transport progress.
-- [ ] Implement the transport correction justified by the above evidence.
+- [ ] Establish whether the corrected blocking-socket implementation resolves
+  the KEX timeout; if not, implement the next correction from receive-path evidence.
 - [ ] Add a focused regression check for the identified socket/readiness defect
   without adding a separate full Redox image build to every development step.
 
