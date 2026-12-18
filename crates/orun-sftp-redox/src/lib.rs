@@ -1179,7 +1179,7 @@ mod tests {
         );
         assert_eq!(
             scheme
-                .frenameat(0, "archive", 0, "renamed-profile", 0, &ctx)
+                .frenameat(0, "archive", 0, "archive/renamed-profile", 0, &ctx)
                 .unwrap_err()
                 .errno,
             EBUSY
