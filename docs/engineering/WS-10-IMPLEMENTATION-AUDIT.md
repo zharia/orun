@@ -191,3 +191,8 @@ eliminated the protocol-level race.
 - [x] Remove stale local blob-index metadata from the generated patch; retain
   the context hunk that matches the exact pinned upstream recipe.
 - [ ] Confirm the complete patch stack now passes in CI.
+- [x] Replace the fragile recipe patch hunk with an idempotent helper that
+  modifies the pinned libssh2 recipe after the upstream patch stack.
+- [x] Make `check-patches.sh` apply the same helper and assert the resulting
+  TOML build script contains the receive-flags adjustment.
+- [ ] Confirm this helper and recipe modification pass the full CI patch gate.

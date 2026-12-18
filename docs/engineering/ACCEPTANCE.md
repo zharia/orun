@@ -192,3 +192,9 @@ the blob hash from the locally reconstructed recipe rather than the upstream
 pinned recipe. The hunk itself now matches the pinned recipe; removing the
 stale index metadata makes the patch content-based. This has been checked
 against the exact pinned recipe text.
+The target-only receive-flags adjustment is now applied by
+`scripts/redox/patch-libssh2-recipe.py` after the pinned Redox checkout is
+prepared, rather than by a fragile patch hunk against an upstream recipe.
+Both local preparation and `check-patches.sh` call the same idempotent helper;
+the latter parses the resulting TOML and asserts that the build script contains
+the adjustment. This avoids dependence on upstream recipe line layout.

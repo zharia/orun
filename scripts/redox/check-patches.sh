@@ -50,6 +50,9 @@ for patch_file in "${patch_files[@]}"; do
   printf 'Applied %s\n' "$(basename "$patch_file")"
 done
 
+python3 "$ORUN_ROOT/scripts/redox/patch-libssh2-recipe.py" \
+  "$checkout/recipes/libs/libssh2/recipe.toml"
+
 python3 - "$checkout/recipes/core/orun-sftp-daemon/recipe.toml" <<'PY'
 import sys
 import tomllib
@@ -69,6 +72,9 @@ libssh2_recipe = tomllib.loads(
 )
 assert libssh2_recipe.get("source", {}).get("tar", "").endswith("libssh2-1.10.0.tar.gz")
 assert "openssl3" in libssh2_recipe.get("build", {}).get("dependencies", [])
+libssh2_script = libssh2_recipe.get("build", {}).get("script", "")
+assert "LIBSSH2_SOCKET_RECV_FLAGS" in libssh2_script
+assert "MSG_NOSIGNAL disabled for recv" in libssh2_script
 PY
 
 printf 'All Redox patches apply to pinned revision %s\n' "$REDOX_REVISION"
