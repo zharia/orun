@@ -515,8 +515,8 @@ impl RemoteFileSystem for Libssh2Backend {
         // Preserve the profile-root confinement check even though lstat does
         // not follow the final component. This is the established public
         // metadata contract for paths supplied by the scheme.
-        self.validate_existing_path(path)?;
-        let attrs = retry_ssh(self.request_timeout, || self.sftp.lstat(Path::new(path)))
+        let canonical = self.validate_existing_path(path)?;
+        let attrs = retry_ssh(self.request_timeout, || self.sftp.lstat(Path::new(&canonical)))
             .map_err(map_ssh_error)?;
         Ok(convert_metadata(attrs))
     }
@@ -609,14 +609,15 @@ impl RemoteFileSystem for Libssh2Backend {
         Ok(entries)
     }
     fn remove_file(&mut self, path: &str) -> Result<(), BackendError> {
-        self.validate_existing_path(path)?;
-        retry_ssh(self.request_timeout, || self.sftp.unlink(Path::new(path))).map_err(map_ssh_error)
+        let canonical = self.validate_existing_path(path)?;
+        retry_ssh(self.request_timeout, || self.sftp.unlink(Path::new(&canonical)))
+            .map_err(map_ssh_error)
     }
     fn create_directory(&mut self, path: &str, mode: u32) -> Result<(), BackendError> {
-        if self.path_exists(path)? {
+        let canonical = self.canonical_new_path(path)?;
+        if self.path_exists(&canonical)? {
             return Err(BackendError::AlreadyExists);
         }
-        let canonical = self.canonical_new_path(path)?;
         retry_ssh(self.request_timeout, || {
             self.sftp
                 .mkdir(Path::new(&canonical), (mode & 0o7777) as i32)
@@ -628,22 +629,33 @@ impl RemoteFileSystem for Libssh2Backend {
         if canonical == self.remote_root {
             return Err(BackendError::PermissionDenied);
         }
-        retry_ssh(self.request_timeout, || self.sftp.rmdir(Path::new(path))).map_err(map_ssh_error)
+        retry_ssh(self.request_timeout, || self.sftp.rmdir(Path::new(&canonical)))
+            .map_err(map_ssh_error)
     }
     fn rename(&mut self, from: &str, to: &str) -> Result<(), BackendError> {
-        self.validate_existing_path(from)?;
-        if self.path_exists(to)? {
+        let source = self.validate_existing_path(from)?;
+        let destination = self.canonical_new_path(to)?;
+        if self.path_exists(&destination)? {
             return Err(BackendError::AlreadyExists);
         }
-        let destination = self.canonical_new_path(to)?;
+        eprintln!(
+            "orun-sftp-libssh2: RENAME request source={source:?} destination={destination:?}"
+        );
         retry_ssh(self.request_timeout, || {
             self.sftp.rename(
-                Path::new(from),
+                Path::new(&source),
                 Path::new(&destination),
                 Some(RenameFlags::empty()),
             )
         })
-        .map_err(map_ssh_error)
+        .map_err(|error| {
+            eprintln!(
+                "orun-sftp-libssh2: RENAME failed source={source:?} destination={destination:?} code={:?} message={}",
+                error.code(),
+                error.message()
+            );
+            map_ssh_error(error)
+        })
     }
     fn set_len(&mut self, handle: BackendHandle, len: u64) -> Result<(), BackendError> {
         let timeout = self.request_timeout;
