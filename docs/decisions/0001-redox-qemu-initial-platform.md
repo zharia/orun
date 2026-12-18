@@ -7,7 +7,7 @@
 Ọ̀run needs a concrete, reproducible implementation path exercising a real operating system and machine lifecycle without prematurely solving every host, device and architecture problem.
 
 ## Decision
-Use Redox OS as the initial guest operating-system foundation and QEMU on x86-64 as the first execution substrate. Establish unattended, terminal-first boot before prioritising a graphical desktop. Use Nix flakes to describe the development environment and pin relevant inputs.
+Use Redox OS as the initial guest operating-system foundation and QEMU on x86-64 as the first execution substrate. Establish unattended, terminal-first boot before prioritising a graphical desktop. Use Nix flakes as optional development-environment documentation and input pinning. Nix is not the Redox build substrate or a prerequisite for the supported image build; the initial Redox build uses the upstream rootless Podman workflow with explicitly pinned source and recorded toolchain inputs.
 
 ## Alternatives
 Building a new kernel was rejected for the initial phase because it distracts from machine identity and mobility. Broad multi-hypervisor support and GUI-first development are deferred until one reliable golden path exists.
