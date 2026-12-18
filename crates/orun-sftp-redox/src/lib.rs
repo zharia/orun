@@ -1170,6 +1170,23 @@ mod tests {
     }
 
     #[test]
+    fn profile_root_cannot_be_removed_or_renamed() {
+        let mut scheme = scheme();
+        let ctx = context();
+        assert_eq!(
+            scheme.unlinkat(0, "archive", AT_REMOVEDIR, &ctx).unwrap_err().errno,
+            EBUSY
+        );
+        assert_eq!(
+            scheme
+                .frenameat(0, "archive", 0, "renamed-profile", 0, &ctx)
+                .unwrap_err()
+                .errno,
+            EBUSY
+        );
+    }
+
+    #[test]
     fn openat_creates_remote_directories_with_directory_create_flags() {
         let mut scheme = scheme();
         let ctx = context();
