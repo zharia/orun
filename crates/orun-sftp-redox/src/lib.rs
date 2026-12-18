@@ -284,9 +284,6 @@ impl SftpScheme {
                 if access.can_write() {
                     return Err(Error::new(EISDIR));
                 }
-                if flags & O_DIRECTORY == 0 && metadata.kind != RemoteObjectKind::Directory {
-                    return Err(Error::new(ENOTDIR));
-                }
                 let entries = backend
                     .read_directory(&resolved.remote_path)
                     .map_err(map_backend_error)?;
@@ -462,8 +459,10 @@ impl SchemeSync for SftpScheme {
             .get_resource(orun_sftp_core::SchemeHandle::from_raw(handle))
             .map_err(map_handle_error)?
             .clone();
-        let OpenResourceRecord::File(record) = resource else {
-            return Err(Error::new(EISDIR));
+        let record = match resource {
+            OpenResourceRecord::File(record) => record,
+            OpenResourceRecord::Directory(_) => return Err(Error::new(EISDIR)),
+            OpenResourceRecord::Stat(_) => return Err(Error::new(EBADF)),
         };
         if !record.access.can_write() {
             return Err(Error::new(EACCES));

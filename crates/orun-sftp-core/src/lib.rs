@@ -656,32 +656,32 @@ impl HandleTable {
     pub fn get(&self, handle: SchemeHandle) -> Result<&OpenFileRecord, HandleError> {
         match self.records.get(&handle).ok_or(HandleError::Invalid)? {
             OpenResourceRecord::File(record) => Ok(record),
-            OpenResourceRecord::Directory(_) => Err(HandleError::WrongKind),
+            OpenResourceRecord::Directory(_) | OpenResourceRecord::Stat(_) => Err(HandleError::WrongKind),
         }
     }
 
     pub fn get_mut(&mut self, handle: SchemeHandle) -> Result<&mut OpenFileRecord, HandleError> {
         match self.records.get_mut(&handle).ok_or(HandleError::Invalid)? {
             OpenResourceRecord::File(record) => Ok(record),
-            OpenResourceRecord::Directory(_) => Err(HandleError::WrongKind),
+            OpenResourceRecord::Directory(_) | OpenResourceRecord::Stat(_) => Err(HandleError::WrongKind),
         }
     }
 
     pub fn get_directory(&self, handle: SchemeHandle) -> Result<&OpenDirectoryRecord, HandleError> {
         match self.records.get(&handle).ok_or(HandleError::Invalid)? {
             OpenResourceRecord::Directory(record) => Ok(record),
-            OpenResourceRecord::File(_) => Err(HandleError::WrongKind),
+            OpenResourceRecord::File(_) | OpenResourceRecord::Stat(_) => Err(HandleError::WrongKind),
         }
     }
 
     pub fn remove(&mut self, handle: SchemeHandle) -> Result<OpenFileRecord, HandleError> {
         match self.records.get(&handle).ok_or(HandleError::Invalid)? {
             OpenResourceRecord::File(_) => {}
-            OpenResourceRecord::Directory(_) => return Err(HandleError::WrongKind),
+            OpenResourceRecord::Directory(_) | OpenResourceRecord::Stat(_) => return Err(HandleError::WrongKind),
         }
         match self.records.remove(&handle).ok_or(HandleError::Invalid)? {
             OpenResourceRecord::File(record) => Ok(record),
-            OpenResourceRecord::Directory(_) => {
+            OpenResourceRecord::Directory(_) | OpenResourceRecord::Stat(_) => {
                 unreachable!("resource kind checked before removal")
             }
         }
@@ -693,11 +693,11 @@ impl HandleTable {
     ) -> Result<OpenDirectoryRecord, HandleError> {
         match self.records.get(&handle).ok_or(HandleError::Invalid)? {
             OpenResourceRecord::Directory(_) => {}
-            OpenResourceRecord::File(_) => return Err(HandleError::WrongKind),
+            OpenResourceRecord::File(_) | OpenResourceRecord::Stat(_) => return Err(HandleError::WrongKind),
         }
         match self.records.remove(&handle).ok_or(HandleError::Invalid)? {
             OpenResourceRecord::Directory(record) => Ok(record),
-            OpenResourceRecord::File(_) => unreachable!("resource kind checked before removal"),
+            OpenResourceRecord::File(_) | OpenResourceRecord::Stat(_) => unreachable!("resource kind checked before removal"),
         }
     }
 
