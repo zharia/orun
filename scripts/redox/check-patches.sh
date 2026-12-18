@@ -63,6 +63,12 @@ assert {"libssh2", "openssl3"} <= runtime, runtime
 script = recipe.get("build", {}).get("script", "")
 assert "LIBSSH2_SYS_USE_PKG_CONFIG=1" in script
 assert "OPENSSL_NO_VENDOR=1" in script
+
+libssh2_recipe = tomllib.loads(
+    Path(sys.argv[1]).with_name("libssh2").joinpath("recipe.toml").read_text(encoding="utf-8")
+)
+assert libssh2_recipe.get("source", {}).get("tar", "").endswith("libssh2-1.10.0.tar.gz")
+assert "openssl3" in libssh2_recipe.get("build", {}).get("dependencies", [])
 PY
 
 printf 'All Redox patches apply to pinned revision %s\n' "$REDOX_REVISION"
