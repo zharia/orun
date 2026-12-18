@@ -21,6 +21,8 @@ if podman image exists redox-base; then
   container_reused=true
 fi
 command_text="make container_touch (when cached redox-base exists), then make all ARCH=$REDOX_ARCH CONFIG_NAME=$REDOX_CONFIG PODMAN_BUILD=1 PREFIX_BINARY=$REDOX_PREFIX_BINARY PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER REPO_BINARY=$REDOX_REPO_BINARY USE_SELINUX=$REDOX_USE_SELINUX"
+kernel_revision="$(grep -oE "[0-9a-f]{40}" "$ORUN_ROOT/patches/redox/0004-pin-kernel-source.patch" | head -n1)"
+[[ "$kernel_revision" =~ ^[0-9a-f]{40}$ ]] || die "kernel source revision is missing from the Redox pin patch"
 
 printf 'Building Redox %s (%s)\n' "$REDOX_REVISION" "$REDOX_CONFIG"
 printf 'Command: %s\n' "$command_text"
@@ -53,6 +55,7 @@ duration="$(( $(date +%s) - started_epoch ))"
 {
   printf 'redox_source_url=%s\n' "$REDOX_SOURCE_URL"
   printf 'redox_revision=%s\n' "$REDOX_REVISION"
+  printf 'kernel_source_revision=%s\n' "$kernel_revision"
   printf 'redox_arch=%s\n' "$REDOX_ARCH"
   printf 'redox_config=%s\n' "$REDOX_CONFIG"
   printf 'build_command=%s\n' "$command_text"
