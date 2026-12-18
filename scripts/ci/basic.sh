@@ -56,6 +56,9 @@ grep -Fq "hashFiles('config/redox.env')" .github/workflows/build-redox.yml
 grep -q 'kernel_source_revision=' scripts/redox/build.sh
 grep -q 'unzip -p "\$evidence_zip" .*/run.env' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'Skipping legacy/incompatible Redox image' .github/workflows/ws10-redox-sftp-guest.yml
+grep -q 'workflow_run:' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'workflows: ["Build Redox"]' .github/workflows/ws10-redox-sftp-guest.yml
+grep -q 'github.event.workflow_run.id' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q '^# ADR-0002: Machine identity' docs/decisions/0002-machine-identity-and-host-separation.md
 grep -q '^# ADR-0006: Native Redox scheme adapter' docs/decisions/0006-redox-sftp-scheme-adapter.md
 ! test -e docs/decisions/0002-redox-sftp-scheme-adapter.md
