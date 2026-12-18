@@ -100,10 +100,9 @@ fn redirect_stderr_to_log() -> std::io::Result<()> {
 }
 
 fn diagnostic(message: &str) {
-    eprintln!("{message}");
-    // Redox Ion detaches background process console streams. Keep a fixed,
-    // unconditionally available guest-side log so startup failures remain
-    // observable even when environment export is unavailable in the shell.
+    // Redox Ion detaches background process console streams. Write directly
+    // to the guest log rather than stderr: in debug mode stderr is redirected
+    // to this same file, and writing to both paths duplicates every message.
     let result = OpenOptions::new()
         .create(true)
         .append(true)
