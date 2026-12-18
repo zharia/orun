@@ -10,8 +10,6 @@ publish = false
 libc = "0.2"
 orun-sftp-core = { path = "../orun-sftp-core" }
 orun-sftp-redox = { path = "../orun-sftp-redox" }
-orun-sftp-russh = { path = "../orun-sftp-russh" }
+orun-sftp-libssh2 = { path = "../orun-sftp-libssh2" }
 serde = { version = "1", features = ["derive"] }
 toml = "0.9"
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt"] }
