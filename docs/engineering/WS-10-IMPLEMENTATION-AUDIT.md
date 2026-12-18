@@ -107,3 +107,19 @@ The failure is now traced to Redox relibc's `renameat2` contract: `renameat2` pa
 ### Host OpenSSH contract follow-up — dangling symlink metadata
 
 The first adapter batch after the rename correction passed all native scheme tests but the live host OpenSSH contract exposed a second issue: the `metadata()` path used the canonical target returned by SFTP REALPATH for its final LSTAT. That incorrectly looked up the target of a dangling symlink rather than the symlink directory entry itself, returning `NotFound`. The fix now canonicalises the entry path, separately validates the followed target against the configured root, then issues LSTAT against the entry path. This preserves the no-follow metadata contract while still rejecting an escaping symlink target. The host contract now also explicitly verifies that rename refuses to overwrite an existing destination. The next host batch must pass formatting, scheme adapter, OpenSSH transport, Redox cross-compilation and daemon tests before any further guest acceptance.
+
+
+### Rename ABI failure — run 50325386705
+
+The final guest run passed the verifier preflight, package build/publication, host OpenSSH contract, guest package installation, daemon startup, scheme registration, remote listing, host-to-guest read, and guest-to-host file create/write/read-back. It then failed at `mv` with `Invalid input`; the destination was not created.
+
+The Redox ABI investigation identified the missing operation flag. Redox relibc implements `renameat2` by resolving each parent directory to a scheme directory handle and calling `frenameat` with its flags. It supports `RENAME_NOREPLACE` and passes that bit to the scheme. The adapter previously rejected every non-zero rename flag, so Redox's ordinary `mv` path could not complete even though direct host tests used flags zero.
+
+The correction now:
+- accepts `RENAME_NOREPLACE` and rejects other unsupported rename flags;
+- resolves source and destination relative to open directory handles;
+- passes no-replace semantics through the core backend contract;
+- uses SFTP overwrite semantics for ordinary POSIX rename and no-overwrite semantics for `RENAME_NOREPLACE`;
+- canonicalises mutation paths under the configured remote root while preserving the final symlink entry.
+
+Regression coverage now includes dirfd-relative rename, ordinary replacement, no-replace collision handling, unsupported flags and final-symlink-safe mutation paths. The OpenSSH contract additionally exercises actual destination replacement. These changes are not yet host-CI validated. Do not modify the dated guest trigger or run the guest again until the complete host CI batch is green.
