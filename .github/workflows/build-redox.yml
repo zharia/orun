@@ -84,7 +84,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes \
             cargo rustc pkg-config libfuse3-dev fuse3 fuse-overlayfs \
-            slirp4netns podman make git qemu-system-x86 python3-pexpect
+            slirp4netns podman make git
           if [[ ! -e /dev/fuse ]]; then
             sudo modprobe fuse
           fi
