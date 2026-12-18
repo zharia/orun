@@ -727,6 +727,7 @@ impl SchemeSync for SftpScheme {
                 let flags = u32::try_from(metadata.arg1).map_err(|_| Error::new(EINVAL))?;
                 self.frenameat(ids[0], old_path, ids[1], new_path, flags, ctx)
             }
+            Flinkat => Err(Error::new(EOPNOTSUPP)),
             Relpathat => {
                 let (Some(target_id), Some(dir_id)) = (ids.first(), ids.get(1)) else {
                     return Err(Error::new(EINVAL));
@@ -1755,12 +1756,17 @@ mod tests {
     fn std_fs_frenameat_dispatches_two_descriptors_and_path_payload() {
         let mut scheme = scheme();
         let ctx = context();
-        let mut payload = b"archive/sub/file.txt\\0archive/sub/renamed.txt".to_vec();
+        let directory = opened_id(
+            scheme
+                .openat(0, "archive/sub", O_RDONLY | O_DIRECTORY, 0, &ctx)
+                .unwrap(),
+        );
+        let mut payload = b"file.txt\\0renamed.txt".to_vec();
 
         assert_eq!(
             scheme
                 .translate_std_fs_call(
-                    &[0, 0],
+                    &[directory, directory],
                     StdFsCallKind::Frenameat,
                     &mut payload,
                     StdFsCallMeta::new(StdFsCallKind::Frenameat, 0, 0),
@@ -1780,6 +1786,7 @@ mod tests {
             backend.metadata("/srv/root/sub/file.txt"),
             Err(BackendError::NotFound)
         );
+        scheme.on_close(directory);
     }
 
     #[test]
