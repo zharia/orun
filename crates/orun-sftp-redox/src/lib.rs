@@ -225,7 +225,7 @@ impl SftpScheme {
                 return Err(Error::new(EINVAL));
             }
             let metadata = if nofollow {
-                backend.metadata(&resolved.remote_path)
+                backend.metadata_nofollow(&resolved.remote_path)
             } else {
                 backend.metadata_follow(&resolved.remote_path)
             }
@@ -266,7 +266,7 @@ impl SftpScheme {
         };
 
         let metadata = if nofollow {
-            backend.metadata(&resolved.remote_path)
+            backend.metadata_nofollow(&resolved.remote_path)
         } else {
             backend.metadata_follow(&resolved.remote_path)
         };

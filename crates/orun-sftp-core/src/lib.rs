@@ -550,6 +550,13 @@ pub trait RemoteFileSystem {
         self.metadata(path)
     }
 
+    /// Return final-component metadata without following a symlink.
+    ///
+    /// The default preserves the backend's existing confinement policy.
+    fn metadata_nofollow(&mut self, path: &str) -> Result<RemoteMetadata, BackendError> {
+        self.metadata(path)
+    }
+
     /// Return metadata for an already-open file handle (SFTP FSTAT semantics).
     fn metadata_handle(&mut self, handle: BackendHandle) -> Result<RemoteMetadata, BackendError>;
 

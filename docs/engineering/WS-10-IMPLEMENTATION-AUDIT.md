@@ -287,3 +287,11 @@ changed from `EISDIR` to `EOPNOTSUPP`. Both are corrected. The regression
 test now treats `O_NOFOLLOW` as supported for a regular file, while the
 path-only tests assert that `O_STAT | O_CLOEXEC` descriptors support fstat
 but reject read/write and getdents.
+The host OpenSSH contract caught an unintended weakening in the first
+no-follow metadata implementation: the public `metadata()` method had been
+changed to inspect a final symlink without applying the established
+profile-root escape check. The backend now keeps the original confined
+`metadata()` semantics, exposes a separate `metadata_nofollow()` for
+Redox `O_STAT | O_NOFOLLOW`, and uses `metadata_follow()` for ordinary
+stat/open resolution. This preserves the explicit outside-root symlink
+rejection while supporting Redox path-only descriptors.

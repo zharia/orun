@@ -438,9 +438,18 @@ impl RemoteFileSystem for Libssh2Backend {
     }
 
     fn metadata(&mut self, path: &str) -> Result<RemoteMetadata, BackendError> {
-        // Constrain the containing directory, but do not resolve the final
-        // component: lstat must be able to describe a symlink itself, including
-        // a dangling link or one whose target lies outside the profile root.
+        // Preserve the profile-root confinement check even though lstat does
+        // not follow the final component. This is the established public
+        // metadata contract for paths supplied by the scheme.
+        self.validate_existing_path(path)?;
+        let attrs = self.sftp.lstat(Path::new(path)).map_err(map_ssh_error)?;
+        Ok(convert_metadata(attrs))
+    }
+
+    fn metadata_nofollow(&mut self, path: &str) -> Result<RemoteMetadata, BackendError> {
+        // O_PATH | O_NOFOLLOW must describe the link itself without following
+        // its final target. Canonicalise the parent to keep intermediate
+        // components confined to the profile root.
         let canonical = if path == self.remote_root {
             self.remote_root.clone()
         } else {
