@@ -42,6 +42,15 @@ Runs only by explicit manual dispatch. It is a build workflow, not a routine tes
 
 It installs the rootless Podman/FUSE host prerequisites on an Ubuntu runner, invokes the pinned `scripts/redox/build.sh` path, and uploads the build evidence and (optionally) the resulting disk image. It is separate from Integration Testing: producing an image does not demonstrate a successful QEMU boot or functioning guest userspace. It MUST NOT run on every workstream commit.
 
+### Redox Boot Verification and WS-10 guest acceptance
+
+These are evidence-producing end-to-end gates, not routine per-commit checks.
+
+- **Redox Boot Verification** runs after a successful main-branch Build Redox workflow, and can be dispatched manually. It selects only a successful, unexpired image/evidence pair whose source configuration and kernel revision match the current pins, verifies the image digest, then boots QEMU and checks userspace commands, filesystem write/read and persistence across restart.
+- **WS-10 Redox guest acceptance** also runs after a successful main-branch Build Redox workflow, and retains manual dispatch plus the dated acceptance sentinel for explicit reruns. It installs the outbound SFTP daemon in an unmodified guest and exercises the complete authentication, scheme, filesystem and confinement contract.
+- Ordinary source pushes do not boot QEMU. A successful image build triggers one consolidated run of each applicable guest gate. Their evidence must remain independent: a successful boot does not prove SFTP acceptance, and a successful SFTP test does not by itself close the M1 userspace/persistence gate.
+- Both workflows reject historical images unless build provenance records the exact pinned kernel ABI. They must not select an old image merely because its checksum or Redox source configuration matches.
+
 ## Selection and promotion
 
 - Every relevant workstream commit receives Basic Testing.
