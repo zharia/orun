@@ -367,7 +367,7 @@ impl AccessMode {
 /// Options that the Redox scheme adapter translates from its open flags.
 /// Unsupported flag combinations must be rejected by the adapter rather than
 /// silently weakened.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct OpenOptions {
     pub create: bool,
     pub exclusive: bool,
@@ -376,6 +376,18 @@ pub struct OpenOptions {
     /// POSIX permission bits supplied with O_CREAT (Redox packs these into
     /// the low twelve bits of the open flags).
     pub mode: u32,
+}
+
+impl Default for OpenOptions {
+    fn default() -> Self {
+        Self {
+            create: false,
+            exclusive: false,
+            truncate: false,
+            append: false,
+            mode: 0o644,
+        }
+    }
 }
 
 /// Stable identity returned by a remote backend for an opened file or directory.
@@ -858,7 +870,7 @@ mod handle_tests {
                 exclusive: false,
                 truncate: false,
                 append: false,
-                mode: 0,
+                mode: 0o644,
             }
         );
     }
