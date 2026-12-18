@@ -1,4 +1,4 @@
-name: WS-10 Redox adapter and transport compatibility
+name: WS-10 Redox scheme adapter and libssh2 host acceptance
 
 on:
   push:
@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   redox-adapter:
-    name: Scheme adapter and SSH/SFTP target compile
+    name: Scheme adapter compile and libssh2 host contract
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
