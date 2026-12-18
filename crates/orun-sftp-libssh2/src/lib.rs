@@ -618,7 +618,8 @@ impl RemoteFileSystem for Libssh2Backend {
         }
         let canonical = self.canonical_new_path(path)?;
         retry_ssh(self.request_timeout, || {
-            self.sftp.mkdir(Path::new(&canonical), (mode & 0o7777) as i32)
+            self.sftp
+                .mkdir(Path::new(&canonical), (mode & 0o7777) as i32)
         })
         .map_err(map_ssh_error)
     }
