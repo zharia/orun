@@ -1,7 +1,7 @@
 # WS-10 Redox SFTP implementation audit
 **Status:** OPEN — guest transport failure unresolved
 **Last reviewed:** 2026-12-18
-**Current baseline:** `1ac7388fddb40d4f0ea5665cc98fbe83aa9d04e5`
+**Current baseline:** pending descriptor-state instrumentation commit
 **Authoritative failure:** [Guest acceptance run 50239233766](https://github.com/zharia/orun/actions/runs/50239233766)
 This checklist is the implementation gate for WS-10. It distinguishes source review,
 host acceptance, target compilation, and real Redox guest acceptance. A green host
@@ -23,12 +23,14 @@ workflow is not evidence that the guest transport works.
 - [ ] Symlink confinement is demonstrated in the guest.
 - [ ] WS-10 is accepted for production use.
 ## Blocking transport investigation
-- [x] Inspect upstream libssh2 1.10.0 `session.c`: the disabled-nonblocking
-  branches were shadowed by earlier `HAVE_O_NONBLOCK` / socket-mode probes.
-- [x] Remove the forced-blocking libssh2 workaround; the backend now drives
-  the SSH handshake through nonblocking socket readiness.
-- [ ] Inspect the exact Redox Cookbook build log and generated build commands.
-  Prove the macro reaches the compiler and the source correction is compiled.
+- [x] Inspect upstream libssh2 1.10.0 `session.c`: when configured with
+  `HAVE_O_NONBLOCK`, libssh2 uses `fcntl(F_GETFL/F_SETFL)` for socket mode.
+- [x] Verify the latest Cookbook configure selected `O_NONBLOCK`; the run log
+  does not prove `HAVE_DISABLED_NONBLOCKING` was defined.
+- [ ] Capture the libssh2 recipe, generated build command, preprocessor macros,
+  and compiled object configuration as guest-run evidence.
+- [ ] Prove the physical descriptor remains nonblocking after stream attachment
+  and `Session::set_blocking(false)`; the backend now verifies and logs flags.
 - [ ] Inspect the compiled target library configuration or object preprocessor
   output and record the effective nonblocking implementation.
 - [x] Inspect pinned Redox Rust std `TcpStream::connect_timeout`: it toggles
@@ -137,8 +139,8 @@ step-by-step debugging loop.
   background negative-test verifier to identify any remaining handshake stall.
 - [x] Set `O_NONBLOCK` on the original descriptor using `fcntl(F_GETFL/F_SETFL)`;
   avoid relying on the generic Rust wrapper's `ioctl(FIONBIO)` implementation.
-- [ ] Confirm guest trace reports progress beyond server KEXINIT and that
-  libssh2's blocking API readiness wait works for subsequent SFTP operations.
+- [ ] Confirm the guest handshake returns EAGAIN rather than blocking, then
+  completes KEX and uses libssh2 readiness waits for subsequent SFTP I/O.
 - [x] Use `fcntl(F_GETFL/F_SETFL)` on the original TCP descriptor to set
   `O_NONBLOCK` before libssh2 negotiation.
 - [x] Keep the socket nonblocking for the session lifetime and use libssh2's

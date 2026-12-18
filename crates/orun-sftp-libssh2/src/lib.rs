@@ -44,10 +44,34 @@ fn set_socket_nonblocking(fd: RawFd, nonblocking: bool) -> std::io::Result<()> {
 /// Drive the SSH handshake through the Redox nonblocking TCP readiness path.
 fn handshake_nonblocking(
     session: &mut Session,
+    socket_fd: RawFd,
     timeout: Duration,
     diagnostic: &mut impl FnMut(&str),
 ) -> Result<(), BackendError> {
+    // Apply O_NONBLOCK after attaching the stream and changing libssh2 API
+    // mode. This makes the physical descriptor state explicit on Redox.
     session.set_blocking(false);
+    set_socket_nonblocking(socket_fd, true).map_err(|error| {
+        diagnostic(&format!(
+            "could not enforce nonblocking mode after attaching libssh2 stream: {error}"
+        ));
+        map_io_error(error)
+    })?;
+    let flags = unsafe { libc::fcntl(socket_fd, libc::F_GETFL) };
+    if flags < 0 {
+        let error = std::io::Error::last_os_error();
+        diagnostic(&format!("could not verify libssh2 socket flags: {error}"));
+        return Err(map_io_error(error));
+    }
+    if flags & libc::O_NONBLOCK == 0 {
+        diagnostic(&format!(
+            "libssh2 socket remained blocking after mode setup: flags=0x{flags:x}"
+        ));
+        return Err(BackendError::Disconnected);
+    }
+    diagnostic(&format!(
+        "libssh2 socket confirmed nonblocking after attach: fd={socket_fd}, flags=0x{flags:x}"
+    ));
     let started = Instant::now();
     loop {
         match session.handshake() {
@@ -153,14 +177,9 @@ impl Libssh2Backend {
             }
         })?;
         let _ = tcp.set_nodelay(true);
-        // Use the Redox netstack's supported F_GETFL/F_SETFL path directly.
-        // The pinned generic Rust Unix TcpStream wrapper uses ioctl(FIONBIO).
+        // Preserve the descriptor while transferring the stream into libssh2;
+        // handshake_nonblocking applies O_NONBLOCK after stream attachment.
         let tcp_fd = std::os::fd::AsRawFd::as_raw_fd(&tcp);
-        set_socket_nonblocking(tcp_fd, true).map_err(|error| {
-            diagnostic(&format!("could not set TCP socket nonblocking: {error}"));
-            map_io_error(error)
-        })?;
-
         let mut session = Session::new().map_err(map_ssh_error)?;
         if std::env::var_os("ORUN_SFTP_DEBUG").is_some() {
             session.trace(
@@ -174,7 +193,7 @@ impl Libssh2Backend {
         }
         session.set_timeout(duration_millis(timeout));
         session.set_tcp_stream(tcp);
-        handshake_nonblocking(&mut session, timeout, &mut diagnostic)?;
+        handshake_nonblocking(&mut session, tcp_fd, timeout, &mut diagnostic)?;
         // Keep libssh2's socket nonblocking. Its blocking API mode waits for
         // readiness internally and enforces the configured operation timeout.
         session.set_blocking(true);

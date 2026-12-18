@@ -162,29 +162,33 @@ the probe, daemon startup, scheme registration, and full filesystem and
 symlink-confinement assertions pass in that guest.
 
 
-## WS-10 Redox libssh2 socket-readiness correction
+## WS-10 Redox libssh2 socket-readiness investigation
 
-The libssh2 1.10.0 Cookbook recipe is patched to compile with
-`HAVE_DISABLED_NONBLOCKING` for the Redox target. libssh2's default blocking
-API otherwise changes an initially blocking socket to nonblocking during
-session startup, then waits for readiness through `poll()` or `select()`.
-The observed guest failure is precisely libssh2's readiness timeout during
-key exchange, while the host receives the client's SSH identification and
-sends KEXINIT. The guest's independent TCP probe can receive the server banner.
+The guest evidence does not support treating
+`HAVE_DISABLED_NONBLOCKING` as the fix. The latest package build (run
+50247798669) rebuilt Redox's libssh2 1.10.0 recipe. Its configure output
+selected `O_NONBLOCK`; the configure summary reported compiler flags
+`-g -O2`. The build log does not establish that
+`HAVE_DISABLED_NONBLOCKING` was defined. Earlier wording that described this
+macro as the targeted correction is withdrawn.
 
-The Redox Cookbook build now retains blocking sockets rather than routing
-transport progress through libssh2's nonblocking readiness wait. This uses
-libssh2's existing `HAVE_DISABLED_NONBLOCKING` portability path and is
-confined to the Redox Cookbook package; Linux/host builds retain normal
-nonblocking internals. It does not weaken SSH negotiation, host-key pinning,
-authentication, or SFTP protocol checks.
+The latest guest run still fails the negative wrong-host-key check. OpenSSH
+receives the guest's `libssh2_1.10.0` identification, sends KEXINIT, and then
+sees the client close without completing key exchange. The guest daemon log
+contains startup and trace-enable messages but no handshake completion,
+timeout, or host-key rejection diagnostic. The verifier waited twelve seconds
+for the configured ten-second timeout before collecting the log. The evidence
+therefore indicates that the handshake call is not returning to its bounded
+EAGAIN loop; it does not prove the server packet reached the guest socket.
 
-This is the targeted platform correction for the guest KEX timeout. The
-existing host protocol contract and cross-compilation checks remain relevant,
-but they cannot by themselves prove the Redox kernel's blocking socket
-semantics. The patch is now part of the pinned Redox preparation path and will
-be exercised by subsequent package builds.
-
+The backend now reapplies `O_NONBLOCK` after attaching the TCP stream to
+libssh2 and after setting libssh2 API mode to nonblocking. It verifies the
+descriptor flags with `fcntl(F_GETFL)` and emits the effective value before
+entering the handshake loop. This removes ambiguity about whether stream
+attachment or libssh2 mode setup changes the physical descriptor state. The
+next consolidated guest acceptance must establish that the handshake returns
+EAGAIN rather than blocking, then demonstrate KEX, pin rejection,
+authentication, scheme registration, and filesystem operations.
 
 ## WS-10 latest guest result — 2026-12-18 (run 50239233766)
 
