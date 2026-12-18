@@ -63,3 +63,13 @@ Exit: interfaces can come and go while the machine remains itself.
 Exit: decentralised operation and any live-migration capability have explicit guarantees and measured limits.
 
 Security review, reproducible builds, testing, documentation, performance baselines and recovery planning are cross-cutting gates.
+
+
+## Current execution record — 2026-12-18
+
+- **Phase 0:** architecture decisions and threat-model draft are recorded and indexed. The licence/contribution decision and explicit owner/security disposition of critical residual risks remain approval gates; drafts are not approvals.
+- **Phase 1:** local Redox userspace and restart persistence have been demonstrated by the operator. Independent CI evidence remains outstanding. The previous boot attempt reached the UEFI selector but did not reach the kernel; the verifier now selects the default mode. A later attempt failed before QEMU because the image resolver selected a legacy artifact without kernel provenance. The resolver now filters by source configuration, exact kernel revision, successful build status and unexpired artifacts before download.
+- The ABI-compatible Redox image build is [#50349038770](https://github.com/zharia/orun/actions/runs/50349038770), running under the 210-minute timeout. The previous 30-minute build produced no image and failed to save its mutable sccache cache; future cache snapshots exclude sccache.
+- **WS-10:** host-side libssh2/OpenSSH and Redox adapter acceptance are passing. Live guest filesystem acceptance remains gated on the compatible image and one complete guest run.
+
+The milestone exit criteria remain unchanged. This status record is not a completion claim.
