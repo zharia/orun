@@ -53,7 +53,7 @@ jobs:
         shell: bash
         env:
           REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh', 'scripts/redox/common.sh', 'scripts/redox/prepare.sh', 'scripts/redox/ensure-container-toolchain.sh') }}
-          LEGACY_REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh', 'scripts/redox/common.sh', 'scripts/redox/prepare.sh', 'scripts/redox/ensure-container-toolchain.sh') }}
+          LEGACY_REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env') }}
         run: |
           set -euo pipefail
           if [[ -d .cache/redox/.git ]]; then
