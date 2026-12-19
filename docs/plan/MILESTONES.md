@@ -12,7 +12,7 @@ Milestones are capability gates. Dates are omitted until dependencies and uncert
 | M5 | Detachable seats | WS-06, WS-02 | Planned | Terminal and initial GUI seats attach/detach without redefining identity |
 | M6 | Decentralised placement | WS-05, WS-07, WS-08 | Planned | Peer discovery and policy-controlled placement without mandatory central control |
 | M7 | Live-migration research gate | WS-03, WS-04, WS-05, WS-07 | Planned | Feasibility report, supported envelope and explicit go/no-go decision |
-| **M8** | **Incremental Ọ̀run branding for Redox** | **WS-01, WS-03, WS-08** | **Implementation underway — L1/L2 manifests and deterministic fingerprints added; asset and image layers outstanding** | Pinned, layered and cacheable branding build produces a visually verified Redox guest; only changed layers rebuild; clean-build reproducibility and exact-key cache reuse are evidenced; existing boot, persistence, package-integrity, networking and WS-10 acceptance pass; host development environment remains untouched; prior accepted image is retained and rollback is tested |
+| **M8** | **Incremental Ọ̀run branding for Redox** | **WS-01, WS-03, WS-08** | **Implementation underway — L1/L2 manifests, deterministic fingerprints and cache-integrity primitives added; asset packaging and image composition outstanding** | Pinned, layered and cacheable branding build produces a visually verified Redox guest; only changed layers rebuild; clean-build reproducibility and exact-key cache reuse are evidenced; existing boot, persistence, package-integrity, networking and WS-10 acceptance pass; host development environment remains untouched; prior accepted image is retained and rollback is tested |
 
 ## M8 specification
 
