@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck disable=SC1091
 source "$ROOT/config/redox.env"
 
-repo_path="\${REDOX_SOURCE_URL#https://github.com/}"
-repo_path="\${repo_path%.git}"
+repo_path="${REDOX_SOURCE_URL#https://github.com/}"
+repo_path="${repo_path%.git}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/podman"
 
-source_url="https://raw.githubusercontent.com/\${repo_path}/\${REDOX_REVISION}/podman/redox-base-containerfile"
+source_url="https://raw.githubusercontent.com/${repo_path}/${REDOX_REVISION}/podman/redox-base-containerfile"
 curl --fail --silent --show-error --location --retry 2 --retry-delay 1 \
   "$source_url" -o "$tmp/podman/redox-base-containerfile"
 
@@ -26,4 +26,4 @@ grep -Fq 'snapshot.debian.org/archive/debian/20261218T000000Z' \
 grep -Fq 'snapshot.debian.org/archive/debian-security/20261218T000000Z' \
   "$tmp/podman/redox-base-containerfile"
 
-echo "Redox base-container patch applies cleanly to \${REDOX_REVISION}; digest and APT snapshots are pinned."
+echo "Redox base-container patch applies cleanly to ${REDOX_REVISION}; digest and APT snapshots are pinned."
