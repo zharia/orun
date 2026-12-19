@@ -8,7 +8,7 @@ mkdir -p "$out"
 
 # Repository remotes and package-source URLs may contain embedded credentials.
 redact_urls() {
-  sed -E 's#(https?://)[^/@[:space:]]+@#\\1[REDACTED]@#g'
+  sed -E 's#(https?://)[^/@[:space:]]+@#\1[REDACTED]@#g'
 }
 
 # Record the pinned source tree, nested Git checkouts and recipe/lockfile hashes
