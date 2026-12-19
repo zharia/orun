@@ -18,8 +18,8 @@ Exit: scope, governance and architecture constraints are reviewed and approved; 
 - [x] Launch Redox under QEMU using the documented local configuration (user-reported).
 - [x] Demonstrate functioning Redox userspace and ordinary guest operation (user-reported).
 - [x] Demonstrate guest filesystem write/read and file persistence across a QEMU restart (user-reported).
-- [ ] Capture a reproducible boot evidence bundle with exact host/QEMU configuration and failure diagnostics.
-- [ ] Independently reproduce the complete golden path through the automated QEMU boot-verification workflow.
+- [x] Capture a reproducible boot evidence bundle with exact host/QEMU configuration and failure diagnostics.
+- [x] Independently reproduce the complete golden path through the automated QEMU boot-verification workflow.
 - [ ] Validate the procedure from a clean supported host environment.
 - [ ] Document SFTP only as optional auxiliary tooling if supported.
 Exit: a clean supported setup produces a running, operable Redox OS instance under QEMU, including a demonstrated filesystem write/read across restart. A build, image, QEMU process or early boot message alone does not pass. See [the golden-path specification](specifications/runtime/REDOX_QEMU_GOLDEN_PATH.md).
@@ -65,7 +65,7 @@ Exit: decentralised operation and any live-migration capability have explicit gu
 Security review, reproducible builds, testing, documentation, performance baselines and recovery planning are cross-cutting gates.
 
 
-## Current execution record — 2026-12-18
+## Historical execution record — 2026-12-18
 
 - **Phase 0:** architecture decisions and threat-model draft are recorded and indexed. The licence/contribution decision and explicit owner/security disposition of critical residual risks remain approval gates; drafts are not approvals.
 - **Phase 1:** local Redox userspace and restart persistence have been demonstrated by the operator. Independent CI evidence remains outstanding. The previous boot attempt reached the UEFI selector but did not reach the kernel; the verifier now selects the default mode. A later attempt failed before QEMU because the image resolver selected a legacy artifact without kernel provenance. The resolver now filters by source configuration, exact kernel revision, successful build status and unexpired artifacts before download.
@@ -94,3 +94,13 @@ The authoritative status, current CI evidence and acceptance boundary are mainta
 - **CI:** Basic [#50420180435](https://github.com/zharia/orun/actions/runs/50420180435), Engineering [#50420180419](https://github.com/zharia/orun/actions/runs/50420180419) and Integration [#50420063248](https://github.com/zharia/orun/actions/runs/50420063248) passed.
 
 M0 remains blocked on explicit owner/security approval of the proposed Apache-2.0/DCO model and residual-risk dispositions. No licence or risk acceptance is inferred.
+
+
+## Current execution record — 2026-12-19 11:50 UTC
+
+- **Phase 0:** architecture and threat-model documentation are prepared. Licence selection and explicit owner/security disposition of residual risks remain open.
+- **Phase 1:** independent CI acceptance passed. Build Redox [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823) produced the pinned x86_64 image; Boot Verification [#50483152360](https://github.com/zharia/orun/actions/runs/50483152360) proved login, ordinary commands, filesystem write/read and persistence across QEMU restart. The verifier's prompt matcher now accepts Redox's actual non-root `$` prompt.
+- **Build provenance:** the current image's checksum and core revision/toolchain evidence are verified, but its package manifest was absent because the old nested-Git collector aborted on root-owned worktrees. The collector is corrected and a synthetic fixture is in Basic CI. TD-010 remains open; no image rebuild is authorised merely to regenerate metadata.
+- **Cache:** build run #50477156823 restored a 14,877,738,546-byte compatible cache and saved a 14,878,510,430-byte cache. This is a verified source/build cache restore; the build evidence records that the OCI build container itself was recreated.
+- **WS-10:** host adapter/libssh2 acceptance [#50483214071](https://github.com/zharia/orun/actions/runs/50483214071) passed. Live guest acceptance [#50482122384](https://github.com/zharia/orun/actions/runs/50482122384) has verified the existing image and is building the signed SFTP package repository. It remains open until the guest filesystem/security matrix passes.
+- **Rebuild constraint:** Build Redox is manual-only with a required task-specific reason. Boot verification can be explicitly rerun by changing only `tests/redox/boot-verification-trigger`; it consumes the published image and cannot rebuild Redox.
