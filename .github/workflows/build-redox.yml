@@ -9,11 +9,6 @@ on:
         description: Why this task explicitly requires a new Redox OS image
         required: true
         type: string
-      upload_image:
-        description: Publish the newly built Redox disk image for downstream reuse
-        required: true
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -125,6 +120,7 @@ jobs:
             printf -- '- Source revision: %s\n' "$(sed -n 's/^REDOX_REVISION=//p' config/redox.env)"
             printf -- '- Kernel source revision: %s\\n' "$(grep -oE '[0-9a-f]{40}' patches/redox/0004-pin-kernel-source.patch | head -n1)"
             echo '- Target: x86_64 desktop'
+          printf -- '- Explicit build reason: %s\n' '${{ inputs.build_reason }}'
             echo '- Build command: `bash scripts/redox/build.sh`'
             matched_key="${{ steps.redox-cache.outputs.cache-matched-key }}"
             if [[ -n "$matched_key" ]]; then
@@ -170,11 +166,11 @@ jobs:
           name: redox-build-evidence-${{ github.run_id }}
           path: .orun/evidence/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 30
           compression-level: 6
 
       - name: Upload Redox disk image
-        if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.upload_image) }}
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: redox-x86_64-desktop-${{ github.run_id }}
