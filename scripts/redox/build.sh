@@ -77,6 +77,9 @@ duration="$(( $(date +%s) - started_epoch ))"
   else
     printf 'host_os=unknown\n'
   fi
+  printf 'github_runner_image_os=%s\n' "${ImageOS:-unknown}"
+  printf 'github_runner_image_version=%s\n' "${ImageVersion:-unknown}"
+  printf 'github_runner_arch=%s\n' "${RUNNER_ARCH:-unknown}"
   printf 'host_arch=%s\n' "$(uname -m)"
   printf 'make_version=%s\n' "$(make --version | head -n1)"
   printf 'podman_version=%s\n' "$(podman --version)"
