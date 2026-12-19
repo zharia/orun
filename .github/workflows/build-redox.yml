@@ -1,17 +1,8 @@
 name: Build Redox
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "config/redox.env"
-      - "patches/redox/**"
-      - "scripts/redox/build.sh"
-      - "scripts/redox/capture-container-provenance.sh"
-      - "scripts/redox/common.sh"
-      - "scripts/redox/prepare.sh"
-      - "scripts/redox/ensure-container-toolchain.sh"
-      - ".github/workflows/build-redox.yml"
+  # Full OS builds are opt-in. Ordinary pushes, including workflow/docs changes,
+  # must never launch this multi-hour job.
   workflow_dispatch:
     inputs:
       upload_image:
