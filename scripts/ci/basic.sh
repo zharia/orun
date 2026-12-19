@@ -593,6 +593,10 @@ grep -Fq 'build/$REDOX_ARCH/$REDOX_CONFIG/pkg' scripts/redox/build-orbutils-pack
 grep -Fq 'package-archives.list' scripts/redox/build-orbutils-package.sh
 ! grep -Fq 'find "$recipe_dir"' scripts/redox/build-orbutils-package.sh
 bash -n scripts/redox/build-orbutils-package.sh
+grep -Fq 'Toolchain bootstrap: make prefix' scripts/redox/build-orbutils-package.sh
+grep -Fq 'Recipe build: make r.orbutils' scripts/redox/build-orbutils-package.sh
+grep -Fq 'PREFIX_BINARY=0' config/redox.env
+grep -Fq 'Bootstrap pinned toolchain and compile branded OrbUtils' .github/workflows/build-orbutils-package.yml
 
 # WS-10 package publication and guest acceptance are separate jobs. The
 # consumer must verify the repository artifact and provision its own SSH fixture.
