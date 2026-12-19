@@ -1,6 +1,6 @@
 # M8 — Incremental Ọ̀run branding for the Redox operating system
 
-**Status:** Implementation underway; no branded image or visual layer has been accepted.  
+**Status:** Implementation underway; no branded image or visual layer has been accepted.
 **Target:** the pinned Redox x86-64 guest image built by this repository.  
 **Design authority:** [Ọ̀run Design Identity](../design/IDENTITY.md) and [Redox guest branding implementation specification](../design/REDOX_GUEST_BRANDING.md).  
 **Baseline:** the currently accepted, unbranded Redox image remains the rollback image and the reference for behavioural equivalence.
