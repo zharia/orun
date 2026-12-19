@@ -229,6 +229,13 @@ grep -Fq 'build_authorization_reason=%s' scripts/redox/build.sh
 tmp_build_guard="$(mktemp)"
 if env -u ORUN_BUILD_REASON bash scripts/redox/build.sh >"$tmp_build_guard" 2>&1; then
   rm -f "$tmp_build_guard"
+if ORUN_BUILD_REASON='   ' bash scripts/redox/build.sh >"$tmp_build_guard" 2>&1; then
+  rm -f "$tmp_build_guard"
+  echo "Redox image builder unexpectedly accepted a whitespace-only authorisation reason" >&2
+  exit 1
+fi
+grep -Fq 'Refusing to build Redox OS image without explicit task authorization' "$tmp_build_guard"
+rm -f "$tmp_build_guard"
   echo "Redox image builder unexpectedly accepted missing authorisation" >&2
   exit 1
 fi
