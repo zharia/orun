@@ -171,6 +171,9 @@ grep -Fq 'actions/cache/save@v4' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'steps.package-build.outcome == '\''success'\''' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'scripts/ci/install-redox-guest-prerequisites.sh' .github/workflows/ws10-redox-sftp-guest.yml
 bash -n scripts/ci/install-redox-guest-prerequisites.sh
+grep -Fq 'command -v' scripts/ci/install-redox-guest-prerequisites.sh
+grep -Fq 'All guest prerequisites are already available' scripts/ci/install-redox-guest-prerequisites.sh
+grep -Fq 'timeout 8m sudo apt-get' scripts/ci/install-redox-guest-prerequisites.sh
 python3 - <<'PY'
 from pathlib import Path
 producer = Path('.github/workflows/build-redox.yml').read_text()
@@ -190,6 +193,10 @@ for label, workflow, expected_count in [('producer', producer, 2), ('consumer', 
         block = lines[start:start + len(manifest)]
         assert block == manifest, f'{label} cache manifest differs: {block!r}'
 assert 'cancel-in-progress: true' in consumer, 'new explicit guest run must supersede a stale guest run'
+assert 'actions/cache/save@v4' in consumer, 'guest package build must seed the compatible source/build cache'
+assert 'steps.package-build.outcome == \'success\'' in consumer, 'guest cache save must require a successful package build'
+assert 'scripts/ci/install-redox-guest-prerequisites.sh' in consumer
+
 PY
 grep -Fq 'redox-build-${{ runner.os }}-' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'github.run_id' .github/workflows/ws10-redox-sftp-guest.yml
