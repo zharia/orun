@@ -352,8 +352,8 @@ jobs:
             echo "libssh2 send-side MSG_NOSIGNAL was not preserved." >&2
             exit 1
           }
-          printf 'Verified libssh2 receive flags: %s\\n' "$recv_flags"
-          printf 'Verified libssh2 send flags: %s\\n' "$send_flags"
+          printf 'Verified libssh2 receive flags: %s\n' "$recv_flags"
+          printf 'Verified libssh2 send flags: %s\n' "$send_flags"
       - name: Record Redox build fingerprint for resumable cache
         if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
         shell: bash
@@ -486,9 +486,9 @@ jobs:
             cp "$libssh2_source_header" .orun/evidence/libssh2-build/patched-libssh2_priv.h
             recv_flags="$(awk 'index($0, "#define LIBSSH2_SOCKET_RECV_FLAGS(session)") == 1 { getline; print; exit }' "$libssh2_source_header")"
             send_flags="$(awk 'index($0, "#define LIBSSH2_SOCKET_SEND_FLAGS(session)") == 1 { getline; print; exit }' "$libssh2_source_header")"
-            printf 'source=%s\\nrecv_flags=%s\\nsend_flags=%s\\n' "$libssh2_source_header" "$recv_flags" "$send_flags" > .orun/evidence/libssh2-build/receive-flags-verification.txt
+            printf 'source=%s\nrecv_flags=%s\nsend_flags=%s\n' "$libssh2_source_header" "$recv_flags" "$send_flags" > .orun/evidence/libssh2-build/receive-flags-verification.txt
           else
-            printf 'status=unavailable\\nreason=package build did not produce the libssh2 source checkout\\nsource=%s\\n' "$libssh2_source_header" > .orun/evidence/libssh2-build/receive-flags-verification.txt
+            printf 'status=unavailable\nreason=package build did not produce the libssh2 source checkout\nsource=%s\n' "$libssh2_source_header" > .orun/evidence/libssh2-build/receive-flags-verification.txt
             echo "libssh2 source header unavailable; preserving partial diagnostics without masking the original failure."
           fi
           if [[ -d "$libssh2_root" ]]; then
