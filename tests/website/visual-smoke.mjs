@@ -36,6 +36,16 @@ try {
   await page.keyboard.press('Escape');
   assert.equal(await explore.getAttribute('aria-expanded'), 'false');
   assert.equal(await explore.evaluate(el => el === document.activeElement), true);
+  await explore.click();
+  await page.locator('#explore-menu a[href=\"/orun/why/\"]').click();
+  await page.locator('main h1').waitFor();
+  assert.match(await page.locator('main h1').innerText(), /fragile/i);
+  assert.equal(await page.locator('.nav-explore').evaluate(el => el.open), false);
+  await page.locator('.nav-explore > summary').click();
+  assert.equal(await page.locator('.nav-explore > summary').getAttribute('aria-expanded'), 'true');
+  await page.keyboard.press('Escape');
+  await page.locator('.brand').first().click();
+  await page.locator('[data-image-accordion]').waitFor();
 
   // The six image panels are mutually exclusive, and collapsed links are inert.
   const items = page.locator('[data-image-accordion] .image-accordion-item');
@@ -56,7 +66,13 @@ try {
 
   // Verify the actual remote image resources used by the homepage hero and
   // industry accordion, rather than merely checking that img elements exist.
-  const images = await page.locator('.home-hero-visual img, .image-accordion-image img').evaluateAll(nodes =>
+  const imageNodes = page.locator('.home-hero-visual img, .image-accordion-image img');
+  for (let index = 0; index < await imageNodes.count(); index += 1) {
+    const image = imageNodes.nth(index);
+    await image.scrollIntoViewIfNeeded();
+    await image.evaluate(img => img.decode().catch(() => undefined));
+  }
+  const images = await imageNodes.evaluateAll(nodes =>
     nodes.map(img => ({ src: img.currentSrc || img.src, loaded: img.complete && img.naturalWidth > 0 })));
   assert.equal(images.length, 7);
   assert.ok(images.every(image => image.loaded),
