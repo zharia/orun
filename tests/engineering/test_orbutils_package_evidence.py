@@ -23,5 +23,18 @@ class OrbutilsPackageEvidenceTests(unittest.TestCase):
         self.assertIn('package-archives.list', source)
 
 
+    def test_package_cache_key_is_stable_and_only_successful_builds_publish(self):
+        workflow = (ROOT / ".github/workflows/build-orbutils-package.yml").read_text(encoding="utf-8")
+        restore = workflow.split("      - name: Restore compatible Redox build cache", 1)[1].split("      - name:", 1)[0]
+        save = workflow.split("      - name: Save reusable Redox build cache", 1)[1].split("      - name:", 1)[0]
+        self.assertIn("key: redox-build-v2-", restore)
+        self.assertIn("hashFiles(", restore)
+        self.assertNotIn("github.run_id", restore)
+        self.assertNotIn("github.run_attempt", restore)
+        self.assertIn("steps.cache.outputs.cache-hit != 'true'", save)
+        self.assertIn("if: success()", save)
+        self.assertNotIn("if: always()", save)
+
+
 if __name__ == "__main__":
     unittest.main()
