@@ -121,7 +121,7 @@ The Pages workflow now runs `tests/website/visual-smoke.mjs` against Astro's bui
 - visible photographer/source credits for the homepage hero, Why-page parallax and security-operations hero;
 - uncaught browser runtime errors.
 
-The workflow uploads desktop/mobile screenshots as `website-browser-qa-<run-id>`, including desktop/mobile home, Why, Applications, Roadmap, Security Operations and mobile accordion states (nine screenshots). A failed browser assertion blocks the Pages deployment. This automated suite is not a substitute for human visual judgement of typography, composition, crop quality or subtle rendering defects; screenshot inspection remains a separately recorded review.
+The workflow uploads desktop/mobile screenshots as `website-browser-qa-<run-id>`, including desktop/mobile home, Why, Applications, Roadmap, Security Operations and mobile accordion states (ten screenshots). A failed browser assertion blocks the Pages deployment. This automated suite is not a substitute for human visual judgement of typography, composition, crop quality or subtle rendering defects; screenshot inspection remains a separately recorded review.
 
 
 The latest verified deployment before this documentation update was Pages workflow run `50042243958`, associated with commit `16ce6a3a67a2cbc65c648200a2117c4c7fb0109d`. That run completed Astro validation, static build, artifact upload and deployment successfully. Subsequent commits require their own deployment verification.
@@ -144,7 +144,7 @@ Before committing a website visual change:
 
 ## Browser acceptance implementation — 2026-12-19
 
-Responsive, navigation, accessibility-state, reduced-motion, image-loading and runtime checks are automated in `tests/website/visual-smoke.mjs` and enforced before Pages deployment. Screenshot artifacts are retained for review. The previous browser artifact from #50419376475 has been inspected at desktop and mobile sizes; the overall hierarchy, contrast, typography, responsive composition and image-led industry layout are coherent. The refreshed nine-image artifact after the verified-credit changes must also be inspected before the manual visual review is closed.
+Responsive, navigation, accessibility-state, reduced-motion, image-loading and runtime checks are automated in `tests/website/visual-smoke.mjs` and enforced before Pages deployment. Screenshot artifacts are retained for review. The previous browser artifact from #50419376475 has been inspected at desktop and mobile sizes; the overall hierarchy, contrast, typography, responsive composition and image-led industry layout are coherent. The refreshed ten-image artifact after the verified-credit changes must also be inspected before the manual visual review is closed.
 
 
 All three previously incomplete image-credit entries are now resolved. The homepage hero credits Taylor Vick, the security operations photograph credits imgix (the photographer account shown on its Unsplash source page), and the Why-page parallax image was replaced with a verified power-grid photograph by Maxim Tolchinskiy. Credits link to both photographer profiles and exact source pages. The image register and rendered pages are aligned.
