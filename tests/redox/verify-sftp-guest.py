@@ -669,10 +669,13 @@ def main() -> int:
         "dangling_symlink_returns_enoent",
         "host_file_read",
         "guest_file_write_and_readback",
+        "local_rename",
         "existing_file_truncate",
         "append_preserves_write_order",
         "remote_rename_absolute",
+        "remote_rename_absolute_readback",
         "remote_rename_relative",
+        "remote_rename_relative_readback",
         "remote_unlink",
         "remote_mkdir_and_rmdir",
     ]
