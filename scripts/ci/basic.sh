@@ -297,7 +297,7 @@ grep -q 'make "r.orun-sftp-daemon,--with-package-deps"' .github/workflows/ws10-r
 grep -q 'make container_touch' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'orun-sftp-package-repo-' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'pkg test' tests/redox/verify-sftp-guest.py
-grep -Fq 'pkg --curl --yes install orun-sftp-daemon' tests/redox/verify-sftp-guest.py
+grep -Fq 'pkg --curl --yes update orun-sftp-daemon' tests/redox/verify-sftp-guest.py
 grep -q 'ion: pipeline execution error:' tests/redox/verify-sftp-guest.py
 grep -q '__ORUN_EXIT_STATUS__' tests/redox/verify-sftp-guest.py
 grep -Fq 'r"(\d+)"' tests/redox/verify-sftp-guest.py
@@ -469,12 +469,14 @@ grep -q 'verify-sftp-guest.py' .github/workflows/ws10-redox-guest-integration.ym
 python3 - <<'PY'
 from pathlib import Path
 verifier = Path('tests/redox/verify-sftp-guest.py').read_text()
-assert 'pkg --curl --yes install orun-sftp-daemon' in verifier
-assert 'pkg --curl --yes update orun-sftp-daemon' not in verifier
+assert 'pkg --curl --yes update orun-sftp-daemon' in verifier
+assert 'pkg --curl --yes install orun-sftp-daemon' not in verifier
 assert 'pkg --yes remove orun-sftp-daemon' not in verifier
-assert 'install_root = "/tmp/orun-sftp-package-install"' in verifier
+assert 'mv /etc/pkg.d/50_redox /tmp/orun-disabled-50_redox' in verifier
+assert 'On Redox, pkg operates on /' in verifier
 assert 'installed_hash' in verifier and 'remote_hash' in verifier
-assert 'aborting changes' in verifier and 'install_output' in verifier
+assert 'aborting changes' in verifier and 'update_output' in verifier
+assert 'install_root' not in verifier
 assert 'guest_package_repository_install=passed' in verifier
 assert 'base image unexpectedly contains the SFTP daemon' not in verifier
 PY
