@@ -51,6 +51,10 @@ else
   build_status=$?
 fi
 
+# Capture the exact build-container image, parent reference, package manifest,
+# apt source configuration and toolchain versions into the uploaded evidence.
+bash "$ORUN_ROOT/scripts/redox/capture-container-provenance.sh" "$evidence" "$REDOX_CHECKOUT" || true
+
 finished="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 duration="$(( $(date +%s) - started_epoch ))"
 {
