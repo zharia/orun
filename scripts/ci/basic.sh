@@ -296,7 +296,8 @@ lines = workflow.splitlines()
 index = lines.index('  push:')
 assert lines[index:index + 3] == ['  push:', '    paths:', "      - 'tests/redox/ws10-guest-acceptance-trigger'"], 'WS-10 guest acceptance may only be push-triggered by its explicit sentinel'
 assert 'timeout-minutes: 120' in workflow
-assert 'timeout 8m sudo apt-get' in workflow and 'timeout 20m sudo env DEBIAN_FRONTEND=noninteractive apt-get install' in workflow
+prerequisites = Path('scripts/ci/install-redox-guest-prerequisites.sh').read_text()
+assert 'timeout 8m sudo apt-get' in prerequisites and 'timeout 20m sudo env DEBIAN_FRONTEND=noninteractive apt-get install' in prerequisites
 assert 'dpkg-query -W' in workflow and 'missing[@]' in workflow
 assert 'cache-matched-key' in workflow and 'redox_cache_hit=' in workflow
 assert 'Largest cached paths' in workflow and 'find .cache/redox/recipes' in workflow
