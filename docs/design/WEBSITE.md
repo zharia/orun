@@ -38,12 +38,12 @@ Photography is supplementary editorial material. It must not replace a diagram w
 |---|---|---|
 | Financial services | `photo-1655962871684-edeea5193f1c` | Livia Miron |
 | Scientific research | `photo-1748281296151-b3209b37e1cb` | Nathan Rimoux |
-| Security operations | `photo-1506399558188-acca6f8cbf41` | imgix attribution label; photographer identity should be checked against the source page |
+| Security operations | `photo-1506399558188-acca6f8cbf41` | imgix (@imgix), verified — [source](https://unsplash.com/photos/server-racks-in-data-center-klWUhr-wPJ8) |
 | Robotics and autonomy | `photo-1752614671052-92e18f534db1` | Oso-rio |
 | Industrial digital twins | `photo-1723410695390-771e2dcd6e1b` | Arno Senoner |
 | Game hosting | `photo-1636487658609-28282bb5a3a0` | ELLA DON |
-| Homepage hero | `photo-1558494949-ef010cbdcc31` | Unsplash source; photographer attribution not yet verified |
-| Why-page parallax | `photo-1473341304170-971dccb5ac1e` | Unsplash source; photographer attribution not yet verified |
+| Homepage hero | `photo-1558494949-ef010cbdcc31` | Taylor Vick (@tvick), verified — [source](https://unsplash.com/photos/ef010cbdcc31) |
+| Why-page parallax | `photo-1757612568240-365fc4c4834f` | Maxim Tolchinskiy (@shaikhulud), verified — [source](https://unsplash.com/photos/power-lines-and-towers-in-a-field-at-sunset-rZJCZeVntQI) |
 
 The six industry photographs are reused consistently between the homepage accordion, industry directory and corresponding industry pages. Do not introduce a second, conflicting image for the same industry without updating all three placements and this register.
 
@@ -143,3 +143,6 @@ Before committing a website visual change:
 ## Browser acceptance implementation — 2026-12-19
 
 Responsive, navigation, accessibility-state, reduced-motion, image-loading and runtime checks are automated in `tests/website/visual-smoke.mjs` and enforced before Pages deployment. Screenshot artifacts are retained for review. The manual screenshot review must only be marked complete after the corresponding Pages run passes and its desktop/mobile screenshots have actually been inspected.
+
+
+All three previously incomplete image-credit entries are now resolved. The homepage hero credits Taylor Vick, the security operations photograph credits imgix (the photographer account shown on its Unsplash source page), and the Why-page parallax image was replaced with a verified power-grid photograph by Maxim Tolchinskiy. Credits link to both photographer profiles and exact source pages. The image register and rendered pages are aligned.
