@@ -8,7 +8,7 @@ import re
 import time
 
 REDACTIONS = [
-    (re.compile(r"(?i)(password|passwd|token|authorization|secret)(\s*[=:]\s*)([^\s,;]+)"), r"\1\2[REDACTED]"),
+    (re.compile(r"(?i)(password|passwd|token|authorization|secret)(\s*[=:]\s*)(?:Bearer\s+)?([^\s,;]+)"), r"\1\2[REDACTED]"),
     (re.compile(r"(?i)(-----BEGIN [A-Z ]*PRIVATE KEY-----)[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----)"), r"\1[REDACTED]\2"),
 ]
 SENSITIVE_NAME = re.compile(r"(?i)(^id_[^/]+|\.pem$|\.key$|\.p12$|\.pfx$|\.env$|password|passwd|secret|token)")
