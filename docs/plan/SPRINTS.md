@@ -24,3 +24,8 @@ Add dated records under docs/plan/sprints/ when actually scheduled. Do not fabri
 ## Execution update — 2026-12-19 00:35 UTC
 
 The previous Redox cache upload was 11,815,989,905 bytes, above GitHub's default 10 GB repository allowance; the next run missed the cache. The cache now excludes the base OCI archive, final disk image, host Cargo registries and sccache. Build Redox is the only writer; WS-10 guest workflows use the canonical broad restore prefix. The compact cache has not yet been measured/restored, so this is a mitigation awaiting verification, not a closed issue. The public website browser gate caught an initial navigation `aria-expanded` initialisation defect; the layout now binds initial and swapped DOM, and Pages run #50419148458 is exercising the correction. See [execution status](../EXECUTION_STATUS.md).
+
+
+## Website QA and photo-credit closure — 2026-12-19
+
+Pages run #50419376475 passed the browser gate and deployed successfully; its desktop/mobile screenshot set was inspected. The homepage, Why and security-operations photo credits are now verified and displayed adjacent to their imagery. The Why-page parallax image was replaced with a source-verified photograph, and the expanded browser suite checks image loading, credits, reduced-motion page fade and mobile navigation. The updated Pages run #50420063008 is queued for final verification and deployment. The manual screenshot review of the refreshed nine-image artifact remains pending.
