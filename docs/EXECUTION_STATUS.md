@@ -1,6 +1,6 @@
 # Execution status
 
-**As of:** 2026-12-19 19:38 UTC
+**As of:** 2026-12-19
 **Branch:** `main`
 **Governing rule:** reuse the accepted Redox image. Do not rebuild it without an explicit OS-image change and a manual Build Redox dispatch with a task-specific reason.
 
@@ -130,3 +130,21 @@ The fourth decomposition increment is implemented on `main`. A dedicated `eviden
 The evidence collector's authorization redaction was strengthened: `Authorization: Bearer <token>` is now removed as a complete value, rather than leaving the bearer scheme and credential tail in the output. The new synthetic regression test exercises successful and failed stage outcomes, missing inputs, sensitive-name exclusion, binary capture preservation and bearer-token redaction. Basic CI now compiles and executes the aggregator test and statically guards the evidence job dependency, script and artifact name.
 
 The cache-seed run #50530619615 was cancelled by the user. This does not alter the accepted Redox image. The next WS-10 run is expected to populate the compact cache while validating the producer → guest consumer → evidence chain. Live end-to-end validation and inspection of the consolidated artifact remain pending. No OS rebuild; the guest continues to download and verify the existing compatible image.
+
+
+## M8 L3 — incremental package input integrity
+
+The L3 layer now has an independently addressable fingerprint. The branding CLI accepts
+`--layer L3`; the layer manifest records the package recipe patcher and its regression
+test as direct inputs, with L1/L2 as dependencies. The L1 output inventory explicitly
+includes both desktop wallpaper and login artwork. The Redox build cache fingerprint also
+includes the OrbUtils recipe patcher, so changing its recipe transformation invalidates
+cached build state rather than silently reusing an older themed package.
+
+The OrbUtils regression test parses the generated recipe as TOML, verifies the immutable
+source revision, executes the embedded source transformation against fixtures matching
+the pinned upstream files, checks the expected palette and wallpaper fallback, and reruns
+the transformation to verify idempotence. Basic CI runs this test.
+
+Package compilation and QEMU guest rendering are still not claimed. The accepted image
+checksum remains unchanged.
