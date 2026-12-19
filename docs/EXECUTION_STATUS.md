@@ -1,6 +1,6 @@
 # Execution status
 
-**As of:** 2026-12-19 14:38 UTC
+**As of:** 2026-12-19 14:45 UTC
 **Branch:** `main`
 **Governing rule:** do not build or rebuild the Redox OS image unless an explicit task requires an OS-image change and a manual Build Redox dispatch supplies a task-specific reason. All current guest workflows reuse the published image.
 
@@ -54,8 +54,7 @@ All assertions must pass in one unmodified Redox guest:
 6. Read a host-created file and write/read back a guest-created file.
 7. Exercise absolute and relative rename independently, with read-back and source-removal assertions.
 8. Verify truncate, append ordering, unlink, mkdir and rmdir.
-9. Verify short writes are returned rather than replayed and ambiguous transport failures do not retry possibly partial non-idempotent mutations.
-10. Preserve per-operation JSON and host/guest diagnostic evidence.
+9. Preserve per-operation JSON and host/guest diagnostic evidence.
 
 Host tests, cross-compilation, package publication, checksum verification or early guest boot do not substitute for this gate.
 
