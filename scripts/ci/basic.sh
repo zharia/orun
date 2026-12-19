@@ -603,6 +603,8 @@ grep -Fq 'scripts/redox/start-ws10-host-sftp-fixture.sh' <(sed -n '/  guest-sftp
 grep -Fq 'install-ws10-guest-runtime-prerequisites.sh' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'Verify the downloaded base image' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -Fq 'Verify the downloaded base image' <(sed -n '/  package-repository:/,/  guest-sftp:/p' .github/workflows/ws10-redox-sftp-guest.yml)
+grep -Fq 'if [[ -e "$path" ]]; then' .github/workflows/ws10-redox-sftp-guest.yml
+! grep -Fq '[[ -e "$path" ]] && du -sh "$path"' .github/workflows/ws10-redox-sftp-guest.yml
 
 # WS-10 run-level evidence aggregation must retain stage outcomes and redact secrets.
 grep -Fq 'ws10-redox-sftp-evidence-${{ github.run_id }}' .github/workflows/ws10-redox-sftp-guest.yml
