@@ -53,3 +53,12 @@ The original TD-002/003/004/007 wording (“undefined” or “not specified”)
 
 
 The provenance design and acceptance boundary are specified in [BUILD_PROVENANCE.md](../specifications/runtime/BUILD_PROVENANCE.md). TD-010 is reduced but not closed until the next successful build uploads the manifest and the remaining host-runner/transitive-source provenance gaps are dispositioned.
+
+
+## Build provenance failure analysis — 2026-12-19 08:34 UTC
+
+Build [#50423253019](https://github.com/zharia/orun/actions/runs/50423253019) was not a compiler failure: the pinned Debian build container could not validate the TLS certificate chain presented by the Debian snapshot endpoint. The apt indexes were consequently unavailable and the base-container package install failed. The evidence artifact was inspected; it contains no image checksum or container image identity and records exit status 2. The uploaded image-artifact step correctly found no disk image. The compact cache was only 44 MiB uncompressed and 12,130,190 bytes transmitted, but no later run has yet restored this exact cache entry.
+
+Corrective patch `0006-mount-host-ca-bundle.patch` supplies the host trust store read-only to Podman build/runtime containers without disabling TLS verification. `prepare.sh` now requires the host CA bundle and invalidates the container tag when either the patch or bundle digest changes. `build.sh` records both digests in `run.env`. The preflight downloads the exact pinned upstream makefile and checks the patch application. Basic CI also guards the new provenance fields. This is a trust boundary change, not a hermeticity claim: runner CA bundle digest is now captured, while the hosted runner image remains provider-managed.
+
+The corrected build is being exercised in [#50465840676](https://github.com/zharia/orun/actions/runs/50465840676); its source snapshot predates the final evidence-field correction. The latest corrected-source build [#50465869615](https://github.com/zharia/orun/actions/runs/50465869615) is queued behind it. Do not close TD-006/TD-010 until a successful build produces a checksum-verified image and provenance artifact, a subsequent run restores the compact cache, and QEMU/guest SFTP acceptance passes.
