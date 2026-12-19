@@ -87,9 +87,6 @@ jobs:
             echo "Cached Redox build configuration is incompatible; refusing to bootstrap a full OS toolchain in this guest-test job." >&2
             exit 1
           }
-          if [[ -s .cache/redox-base.oci.tar ]]; then
-            podman load --input .cache/redox-base.oci.tar
-          fi
 
       - name: Resolve latest successful compatible Redox base image
         id: base
