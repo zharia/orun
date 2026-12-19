@@ -261,7 +261,7 @@ for path in Path('.github/workflows').glob('*.yml'):
         continue
     text = path.read_text()
     assert 'bash scripts/redox/build.sh' not in text, f'{path} must not invoke the full Redox image builder'
-    assert not re.search(r'(?m)^\\s*make\\s+all(?:\\s|$)', text), f'{path} must not invoke make all'
+    assert not re.search(r'(?m)^\s*make\s+all(?:\s|$)', text), f'{path} must not invoke make all'
 PY
 ! grep -Eq 'scripts/redox/build\.sh|make all' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -Eq 'scripts/redox/build\.sh|make all' .github/workflows/ws10-redox-guest-integration.yml
