@@ -1,8 +1,8 @@
 # Execution status
 
-**As of:** 2026-12-19 00:50 UTC  
+**As of:** 2026-12-19 00:53 UTC  
 **Canonical branch:** `main`  
-**Observed HEAD:** `baa535195820e622386504fecfad930a02456515`
+**Observed HEAD:** `81a8927bf66613e5ebcaace75074fbd8969cd275`
 
 This file is the concise, current execution record. Milestone completion is evidence-based; a successful source build, host test, cross-compile or workflow configuration check is not a substitute for live guest acceptance.
 
@@ -39,7 +39,7 @@ M2–M7 are future roadmap capabilities, not prerequisites for declaring the cur
 
 ## Public website acceptance
 
-The public roadmap now reflects the actual Redox build and SFTP guest status rather than the stale previous-build narrative. The Pages workflow runs a pinned Playwright/Chromium suite against the built static preview and blocks deployment on failure. The first browser gate passed and deployed in [#50419376475](https://github.com/zharia/orun/actions/runs/50419376475); its seven screenshots were inspected. The refreshed suite now verifies ten desktop/mobile screenshots, verified photo credits, actual parallax-image loading, mobile navigation routing and reduced-motion page transitions. The updated site and screenshot artifact are running in [#50420063008](https://github.com/zharia/orun/actions/runs/50420063008).
+The public roadmap now reflects the actual Redox build and SFTP guest status rather than the stale previous-build narrative. The Pages workflow runs a pinned Playwright/Chromium suite against the built static preview and blocks deployment on failure. The first browser gate passed and deployed in [#50419376475](https://github.com/zharia/orun/actions/runs/50419376475); its seven screenshots were inspected. The refreshed suite now verifies ten desktop/mobile screenshots, verified photo credits, actual parallax-image loading, mobile navigation routing and reduced-motion page transitions. The updated site and ten-image screenshot artifact passed and deployed in [#50420799641](https://github.com/zharia/orun/actions/runs/50420799641); manual visual review is complete.
 
 
 ## Cache quota correction — 2026-12-19
