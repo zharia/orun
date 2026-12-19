@@ -43,9 +43,10 @@ jobs:
             !.cache/redox/recipes/**/source.tar.gz
             !.cache/redox/build/podman
             !.cache/redox/build/x86_64/desktop/harddrive.img
-          # Build Redox is the sole cache writer; consumers only restore.
-          key: redox-build-${{ runner.os }}-ws10-consumer-${{ github.run_id }}
+          # Guest runs may seed this compact cache after successful package compilation.
+          key: ws10-redox-build-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
+            ws10-redox-build-${{ runner.os }}-
             redox-build-${{ runner.os }}-
       - name: Report restored Redox cache selection and footprint
         if: always()
@@ -319,6 +320,18 @@ jobs:
           (cd repo && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           rm -rf "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
           cp -a repo "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
+      - name: Save reusable Redox source and compiled-package cache
+        if: always() && steps.package-build.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          # Match the producer/consumer path manifest exactly.
+          path: |
+            .cache/redox
+            !.cache/redox/recipes/**/source
+            !.cache/redox/recipes/**/source.tar.gz
+            !.cache/redox/build/podman
+            !.cache/redox/build/x86_64/desktop/harddrive.img
+          key: ws10-redox-build-${{ runner.os }}-${{ github.sha }}
       - name: Verify patched libssh2 source flags
         shell: bash
         run: |
