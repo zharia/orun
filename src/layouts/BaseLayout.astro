@@ -54,18 +54,24 @@ const canonical = new URL(`/orun${routePath}`, Astro.site);
   };
 
   // Astro's client router replaces page DOM without a full document reload.
-  // Bind menu-local events to the newly rendered navigation after every swap.
-  document.addEventListener("astro:page-load", () => {
+  // Bind both the initial DOM and each replacement; native toggle events are
+  // asynchronous, so the summary state is synchronised from the details node.
+  const initialiseMenus = () => {
     const menus = [
       document.querySelector<HTMLDetailsElement>(".nav-explore"),
       document.querySelector<HTMLDetailsElement>(".mobile-nav"),
     ].filter((menu): menu is HTMLDetailsElement => menu !== null);
 
     menus.forEach((menu) => {
+      if (menu.dataset.ariaSync === "true") return;
+      menu.dataset.ariaSync = "true";
       menu.addEventListener("toggle", () => syncMenuState(menu));
       syncMenuState(menu);
     });
-  });
+  };
+
+  document.addEventListener("astro:page-load", initialiseMenus);
+  initialiseMenus();
 
   // These delegated handlers are registered once and always act on current DOM.
   document.addEventListener("click", (event: MouseEvent) => {
