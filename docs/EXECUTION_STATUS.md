@@ -95,7 +95,7 @@ The cache/prerequisite corrections made after those runs are awaiting their own 
 
 - Basic Testing [#50497489839](https://github.com/zharia/orun/actions/runs/50497489839) and Integration Testing [#50497489822](https://github.com/zharia/orun/actions/runs/50497489822) passed after the 300-minute guest timeout and cache-save ordering changes.
 - Engineering Acceptance [#50497386712](https://github.com/zharia/orun/actions/runs/50497386712) passed.
-- Guest run [#50497549173](https://github.com/zharia/orun/actions/runs/50497549173) is active. It has reused the existing image, passed image checksum/kernel verification and prepared the pinned source checkout. The SFTP package and recursive dependencies are compiling. The 300-minute timeout is intentional to allow a cold package-toolchain bootstrap; this is not an OS image build.
+- Guest run [#50497549173](https://github.com/zharia/orun/actions/runs/50497549173) was superseded during fallback source-pin hardening. Current run [#50498222175](https://github.com/zharia/orun/actions/runs/50498222175) uses the triggering commit as package source, has verified the existing image and is compiling the SFTP package and recursive dependencies under the 300-minute cold-bootstrap allowance. This is not an OS image build.
 - The guest workflow records its cache fingerprint before saving the cache and only saves after a successful package build. The actual cache hit/save size and full guest matrix remain unverified.
 
 
