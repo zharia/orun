@@ -1,119 +1,97 @@
 # Roadmap
 
-This is a capability roadmap, not a calendar promise. A phase advances when its exit criteria are evidenced.
+This is a capability roadmap, not a calendar promise. A phase advances only when its exit criteria are demonstrated and the evidence is recorded.
 
-## Phase 0 — Project definition
-- [x] Establish charter, repository structure, policies and planning scaffold.
-- [x] Accept the initial Redox/QEMU platform and machine/host identity separation decisions (ADR-0001 and ADR-0002).
-- [x] Draft the initial threat model, trust boundaries, security invariants and conformance requirements; owner/security review and residual-risk acceptance remain pending.
-- [ ] Select licence and contribution governance (ADR-0005 recommends Apache-2.0 and DCO; owner approval required).
-Exit: scope, governance and architecture constraints are reviewed and approved; no licence or security approval is implied by a draft.
+**Current baseline:** the Redox x86-64 image and QEMU userspace/restart-persistence golden path are accepted in hosted CI. The existing image is the required baseline for guest acceptance. Building a new Redox OS image is manual-only and requires an explicit task-specific reason; routine source, package, documentation, cache and guest-test work MUST NOT rebuild it.
 
-## Phase 1 — Running Redox OS golden path
-- [x] Validate rootless Podman and host FUSE prerequisites in the successful hosted build workflow.
-- [x] Pin the Redox build-system source revision and record the selected official mirror.
-- [x] Pin the Debian build-container base image digest and immutable package snapshot; signature/hash verification remains enabled.
-- [ ] Complete actual nested-checkout package inventory capture, transitive Cookbook source SBOM and hosted-runner provenance; the current published image's evidence artifact is missing its package manifest.
-- [ ] Optionally validate the Nix development shell and commit its lock file; do not make native Nix Redox builds a prerequisite.
-- [x] Build a Redox x86-64 desktop disk image from the pinned source revision.
-- [x] Launch Redox under QEMU using the documented local configuration (user-reported).
-- [x] Demonstrate functioning Redox userspace and ordinary guest operation (user-reported).
-- [x] Demonstrate guest filesystem write/read and file persistence across a QEMU restart (user-reported).
-- [x] Capture a reproducible boot evidence bundle with exact host/QEMU configuration and failure diagnostics.
-- [x] Independently reproduce the complete golden path through the automated QEMU boot-verification workflow.
-- [ ] Validate the procedure from a clean supported host environment (hosted CI proves the pinned QEMU path; a separately provisioned local-host reproduction remains outstanding).
-- [x] Implement the native Redox SFTP scheme and libssh2 client package; host acceptance is green and live guest acceptance is tracked under WS-10.
-Exit: a clean supported setup produces a running, operable Redox OS instance under QEMU, including filesystem write/read across restart. **Hosted CI acceptance has passed** against the published image; clean independently provisioned host reproduction and complete build-provenance capture remain open. A build, image, QEMU process or early boot message alone does not pass. See [the golden-path specification](specifications/runtime/REDOX_QEMU_GOLDEN_PATH.md).
+## Current delivery state — 2026-12-19
 
-## Current technical acceptance state (2026-12-19)
+- **M0 — Project definition:** open. The proposed Apache-2.0/DCO contribution model and threat-model residual risks require explicit owner/security decisions. Agents must not infer approval.
+- **M1 — Running Redox OS golden path:** hosted CI accepted. Build Redox [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823) produced the published image; Boot Verification [#50483152360](https://github.com/zharia/orun/actions/runs/50483152360) proved userspace, filesystem write/read and restart persistence. Clean supported local-host reproduction and complete provenance capture remain open.
+- **WS-10 — SFTP client scheme:** host implementation and acceptance passed in [#50499771925](https://github.com/zharia/orun/actions/runs/50499771925). Live guest acceptance remains open. Current guest run [#50498222175](https://github.com/zharia/orun/actions/runs/50498222175) is rebuilding the Redox prefix toolchain from a cold cache; it has not yet compiled the SFTP daemon or started the guest filesystem matrix. It predates the latest verifier/transport changes and cannot be final acceptance for current main.
+- **TD-010 — Build provenance:** partially mitigated. The existing image checksum and core source/kernel/toolchain evidence are verified; package/container manifest, real collector output, provider-managed runner identity and complete transitive Cookbook SBOM remain open. Do not rebuild the existing image solely to regenerate metadata.
+- **TD-012 — Cache hand-off:** producer/consumer manifests now align. The prior cache was created under an older manifest that included recipe sources/archives, explaining the current consumer miss. The active guest can seed a matching cache after package compilation; measure its size and prove a later restore hit.
+- **Website:** browser QA, screenshot inspection and Pages deployment accepted in [#50420799641](https://github.com/zharia/orun/actions/runs/50420799641).
 
-- Redox image creation is opt-in and manual-only. Routine CI, QEMU and WS-10 acceptance must consume the existing published image; see [the normative reuse policy](specifications/runtime/REDOX_IMAGE_REUSE_POLICY.md).
-- Phase 1 hosted boot/userspace/restart-persistence acceptance is complete. TD-010 provenance is partial because the baseline image artifact lacks its container package manifest; the collector fixture passes, but real capture awaits a future explicitly authorised OS build.
-- WS-10 host adapter/libssh2 acceptance passes. Live guest installation and filesystem/security acceptance remains open. Guest run [#50498222175](https://github.com/zharia/orun/actions/runs/50498222175) uses the current triggering commit and existing published image. Prerequisites, source validation, image download/checksum/kernel verification, checkout preparation and lockfile checks passed; SFTP package/dependency compilation is underway. The guest matrix remains open; no full OS build is permitted.
-- Phases 2–6 are not implemented. Their detailed requirements are specified, but identity authority/key custody, durable state, compatibility admission, fencing/migration, seats and decentralised operation still require architecture decisions, implementation and conformance evidence. Do not mark a phase complete from its specification alone.
-- M0 licence and security-risk dispositions remain owner decisions, not implementation tasks.
+## Milestones
 
-## Phase 2 — Machine identity and lifecycle
-- [ ] Specify identity, ownership and lifecycle state machine.
-- [ ] Separate host identity from machine identity.
-- [ ] Define persistent, volatile, derived and host-bound state.
-- [ ] Implement create, start, stop, inspect and destroy.
-- [ ] Add lifecycle and persistence regression tests.
-Exit: identity and lifecycle survive runtime restart and are tested.
+### M0 — Project definition, governance and security baseline
+- [x] Establish charter, repository structure, policies, ontology and planning scaffold.
+- [x] Record initial architecture decisions and threat model as review documents.
+- [ ] Owner approves or rejects the proposed licence/contribution model (ADR-0005 recommends Apache-2.0 and DCO).
+- [ ] Owner/security review the threat model and explicitly accept, reject or assign residual risks.
 
-## Phase 3 — Persistence and recovery
-- [ ] Specify snapshot/restore semantics and consistency boundaries.
-- [ ] Implement durable snapshots and integrity verification.
+**Exit:** scope, governance and architecture constraints are reviewed and approved. A draft is not approval.
+
+### M1 — Running Redox OS golden path
+- [x] Pin Redox source, kernel ABI, build container and package snapshot inputs.
+- [x] Build and publish the Redox x86-64 desktop image.
+- [x] Verify image checksum and kernel provenance before guest use.
+- [x] Boot the published image under QEMU and reach usable userspace.
+- [x] Demonstrate ordinary guest commands, filesystem write/read and persistence across QEMU restart.
+- [ ] Independently reproduce the documented procedure from a clean supported local-host environment.
+- [ ] Complete the residual build-provenance work in TD-010.
+
+**Exit:** a clean supported setup produces a usable Redox guest under QEMU, with filesystem persistence and recorded provenance. Hosted CI acceptance has passed; local-host reproduction and full provenance capture remain open. See [the golden-path specification](specifications/runtime/REDOX_QEMU_GOLDEN_PATH.md).
+
+### M2 — Machine identity and lifecycle
+- [ ] Approve machine identity authority, key custody, rotation, revocation and recovery semantics.
+- [ ] Define clone, delegation and ownership transfer semantics.
+- [ ] Implement machine identity separately from host identity and runtime instance.
+- [ ] Implement create/start/stop/inspect/destroy lifecycle operations.
+- [ ] Prove identity continuity across runtime restart.
+
+**Exit:** machine identity and lifecycle invariants survive restart and are tested.
+
+### M3 — Persistence and recovery
+- [ ] Review state taxonomy and ownership boundaries.
+- [ ] Implement versioned durable snapshots and integrity verification.
+- [ ] Define crash-consistent snapshot/restore and interrupted-write recovery.
 - [ ] Demonstrate restore on a compatible host.
-- [ ] Test interrupted writes, partial snapshots and recovery.
-Exit: authoritative state is restorable with integrity evidence.
+- [ ] Fault-inject partial snapshots, stale state and interrupted restore.
 
-## Phase 4 — Secure host transfer
-- [ ] Define host trust, admission, authorisation and key lifecycle.
-- [ ] Specify compatibility manifests and transfer protocol.
-- [ ] Implement stop/snapshot/transfer/restore on a second host.
-- [ ] Verify identity continuity and prevent split-brain authority.
-- [ ] Test malicious, stale, interrupted and incompatible transfers.
-Exit: restart-based migration works within an explicit compatibility envelope.
+**Exit:** authoritative state is recoverable with integrity evidence and defined failure semantics.
 
-## Phase 5 — Seats and devices
-- [ ] Define seat model independently of machine identity.
-- [ ] Support terminal attach/detach.
-- [ ] Specify GUI seat and device ownership.
-- [ ] Demonstrate seat reconnection without identity change.
-Exit: interfaces can come and go while the machine remains itself.
+### M4 — Secure restart-based migration
+- [ ] Approve host trust, compatibility, admission and authorisation rules.
+- [ ] Define the authority-store/CAS primitive and migration transaction.
+- [ ] Implement monotonic epochs, durable journal and fencing.
+- [ ] Transfer a stopped/snapshotted machine to a second compatible host.
+- [ ] Prove identity continuity and prevent split-brain authority.
+- [ ] Fault-inject malicious, stale, incompatible and interrupted transfers.
 
-## Phase 6 — Decentralised operation and live-migration research
-- [ ] Define discovery and placement model.
-- [ ] Specify peer trust and policy-controlled resource sharing.
-- [ ] Evaluate RISC-V and additional architectures.
-- [ ] Research live-migration feasibility and consistency constraints.
-- [ ] Implement only within a stated, tested compatibility envelope.
-Exit: decentralised operation and any live-migration capability have explicit guarantees and measured limits.
+**Exit:** restart-based migration works within an explicit compatibility envelope, with recovery and fencing evidence.
 
-Security review, reproducible builds, testing, documentation, performance baselines and recovery planning are cross-cutting gates.
+### M5 — Detachable seats and devices
+- [ ] Define terminal/GUI seat ownership independently of machine identity.
+- [ ] Implement terminal attach/detach.
+- [ ] Define GUI and device ownership/transfer semantics.
+- [ ] Demonstrate seat reconnection without changing machine identity.
 
+**Exit:** interaction endpoints can come and go while the machine remains itself.
 
-## Historical execution record — 2026-12-18
+### M6 — Decentralised placement
+- [ ] Define discovery, peer identity and trust.
+- [ ] Specify policy-controlled resource placement without mandatory central control.
+- [ ] Implement the supported placement envelope.
+- [ ] Test unavailable, stale, malicious and incompatible peers.
 
-- **Phase 0:** architecture decisions and threat-model draft are recorded and indexed. The licence/contribution decision and explicit owner/security disposition of critical residual risks remain approval gates; drafts are not approvals.
-- **Phase 1:** local Redox userspace and restart persistence have been demonstrated by the operator. Independent CI evidence remains outstanding. The previous boot attempt reached the UEFI selector but did not reach the kernel; the verifier now selects the default mode. A later attempt failed before QEMU because the image resolver selected a legacy artifact without kernel provenance. The resolver now filters by source configuration, exact kernel revision, successful build status and unexpired artifacts before download.
-- The ABI-compatible Redox image build is [#50349038770](https://github.com/zharia/orun/actions/runs/50349038770), running under the 210-minute timeout. The previous 30-minute build produced no image and failed to save its mutable sccache cache; future cache snapshots exclude sccache.
-- **WS-10:** host-side libssh2/OpenSSH and Redox adapter acceptance are passing. Live guest filesystem acceptance remains gated on the compatible image and one complete guest run.
+**Exit:** decentralised placement has explicit policy and trust guarantees.
 
-The milestone exit criteria remain unchanged. This status record is not a completion claim.
+### M7 — Live-migration research gate
+- [ ] Produce a feasibility report and consistency model.
+- [ ] Define the supported state/device/host compatibility envelope.
+- [ ] Quantify downtime, state-transfer and recovery constraints.
+- [ ] Record an explicit go/no-go decision before implementation.
 
-## Current execution update — 2026-12-19
+**Exit:** feasibility and limits are documented and an explicit implementation decision is recorded.
 
-The extended image build [#50349038770](https://github.com/zharia/orun/actions/runs/50349038770) completed its 210-minute job without producing an image. This was a real source-build failure, not a timeout: the upstream `installer-gui` Cargo manifest is nested under the separately built `installer` package. The existing host-tools patch makes the parent installer an explicit Cargo workspace root, while the GUI package is deliberately excluded from that parent package. Cargo consequently refused to build `gui/Cargo.toml` because it detected the parent workspace but the GUI package was not a member. The ordinary installer package itself compiled successfully.
+## Cross-cutting technical debt
 
-The correction extends `0003-fstools-cargo-workspace-boundary.patch` to give `installer/source/gui/Cargo.toml` its own explicit `[workspace]` boundary, matching the existing treatment of the installer and RedoxFS packages. Patch validation and Basic CI now guard this exact path. The build workflow's cache invalidation has also been narrowed: a change to Ọ̀run's Redox target configuration discards compiled outputs, while local recipe/kernel patches retain the large compatible build tree and rely on Cookbook's dependency fingerprints to rebuild affected packages. This preserves the reusable cache produced by #50349038770 instead of needlessly repeating the multi-hour toolchain build.
+- **TD-001:** licence and governance approval — owner decision.
+- **TD-005:** threat-model review and residual-risk disposition — owner/security decision.
+- **TD-010:** complete build provenance and transitive source SBOM — partially mitigated.
+- **TD-011:** live Redox guest SFTP filesystem/security acceptance — open.
+- **TD-012:** corrected-manifest cache seed, measured size and subsequent restore hit — open.
 
-The run successfully exported the OCI base container and saved its run-scoped cache (the cache archive completed at 100%; the earlier sccache archive failure belongs to #50344650215, not this run). It uploaded build diagnostics but no disk-image artifact. Both automatic post-build workflows were therefore correctly skipped because the build conclusion was failure; no QEMU boot or guest SFTP acceptance occurred. The next image build must pass before either acceptance gate can execute.
-
-
-## Execution status — 2026-12-19 00:47 UTC
-
-The authoritative status, current CI evidence and acceptance boundary are maintained in [Execution status](EXECUTION_STATUS.md).
-
-- **M1:** Build Redox [#50415412713](https://github.com/zharia/orun/actions/runs/50415412713) is still active from a cold cache; the image has not yet been produced. The installer-GUI workspace defect is corrected. QEMU userspace and restart-persistence acceptance remain pending.
-- **WS-10:** host/adapter acceptance [#50423252900](https://github.com/zharia/orun/actions/runs/50423252900) passed. Full live-guest acceptance remains gated on the new ABI-compatible image.
-- **Cache:** the previous archive was 11.8 GB, above GitHub's default 10 GB repository allowance. The compact-cache policy excludes the OCI base archive, final disk image, host Cargo registries and sccache; Build Redox is the sole writer and WS-10 workflows restore from its broad prefix. Consolidated pinned-container/provenance validation build [#50423253019](https://github.com/zharia/orun/actions/runs/50423253019) is pending behind the active cold build; the new archive size has not yet been measured.
-- **Website:** browser gate and first screenshot inspection passed; Pages [#50419376475](https://github.com/zharia/orun/actions/runs/50419376475) deployed successfully. The verified photo-credit refresh and expanded ten-screenshot browser suite passed in [#50420799641](https://github.com/zharia/orun/actions/runs/50420799641); the updated site is deployed and the final screenshots were inspected.
-- **CI:** Basic [#50420180435](https://github.com/zharia/orun/actions/runs/50420180435), Engineering [#50420180419](https://github.com/zharia/orun/actions/runs/50420180419) and Integration [#50420063248](https://github.com/zharia/orun/actions/runs/50420063248) passed.
-
-M0 remains blocked on explicit owner/security approval of the proposed Apache-2.0/DCO model and residual-risk dispositions. No licence or risk acceptance is inferred.
-
-
-## Current execution record — 2026-12-19 13:58 UTC
-
-- **M0:** architecture and threat-model drafts are complete. Licence/governance approval and explicit residual-risk dispositions remain owner decisions.
-- **M1:** accepted. Published image [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823) passed independent userspace and restart-persistence verification [#50483152360](https://github.com/zharia/orun/actions/runs/50483152360).
-- **WS-10 host:** accepted in [#50485393006](https://github.com/zharia/orun/actions/runs/50485393006). **WS-10 guest:** open; package installation and the full filesystem/security matrix remain unverified.
-- **Image policy:** Build Redox is manual-only with a required task-specific reason. All guest/boot workflows consume the published image and are statically guarded against invoking the OS build.
-- **Cache:** the previous 14.8 GB archive exceeded the reliable cache allowance and the guest consumer missed it. The 7.9 GiB `build/podman` directory is the persistent Redox container `/root` toolchain home and is intentionally retained; the corrected producer/consumer manifests exclude pinned recipe sources, mutable sccache and the final image. Guest cache seeding after successful package compilation is enabled; compact size and a real consumer hit remain unverified.
-- **Provenance:** the existing image lacks its package/container manifest. The collector and fixture are corrected, but real-container output remains open; no rebuild is permitted solely to regenerate metadata.
-- **Website:** browser QA, screenshot inspection and Pages deployment passed in [#50420799641](https://github.com/zharia/orun/actions/runs/50420799641).
-- **S03–S06:** machine identity, authoritative state/recovery, host admission and migration remain future implementation phases, not completed work.
-
-See [the canonical execution status](EXECUTION_STATUS.md) and [the technical-debt register](technical-debt/REGISTER.md).
+See the [technical-debt register](technical-debt/REGISTER.md), [workstreams](WORKSTREAMS.md), and [canonical execution status](EXECUTION_STATUS.md) for detailed evidence. Specifications define requirements; they do not close implementation milestones.
