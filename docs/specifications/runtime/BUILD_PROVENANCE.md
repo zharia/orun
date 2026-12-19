@@ -1,6 +1,6 @@
 # Redox build provenance specification
 
-**Status:** Implemented in the build workflow; end-to-end evidence verification pending the next image build.
+**Status:** Pinned image build and checksum verified; the current build's container package-manifest capture was incomplete. The collector has been corrected and is covered by a synthetic fixture; a new Redox image build is not authorised or required for this verification.
 
 ## Purpose
 
@@ -91,3 +91,16 @@ Enforcement:
 - A failed QEMU or SFTP test is not grounds to rebuild the OS. Re-run the test against the same image unless the failure is demonstrated to arise from an OS-image defect and the task explicitly authorises an image change.
 
 Basic CI statically enforces the absence of push triggers on the image-build and guest-acceptance workflows, the required build reason, the artifact-download path and the prohibition on invoking the full image-build script from guest workflows. This is a release-control rule, not merely a performance preference.
+
+
+## Verified image and provenance findings — 2026-12-19
+
+Build Redox [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823) completed successfully in 483 seconds and published the x86_64 desktop image (681,574,400 bytes). Its recorded Redox source revision is `099f7e44f8a2c97f491c6de1acb9621e9c9db035`; its kernel source revision is `24b4775f12f23b2fe3b86c31085fa1cc8edec52a`; its image SHA-256 is `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`. The image and checksum were downloaded and independently verified by Boot Verification [#50483152360](https://github.com/zharia/orun/actions/runs/50483152360).
+
+**Evidence shortcoming discovered:** the uploaded build artifact contains `run.env`, `image.sha256`, `build.log`, `source-revision.txt`, `nested-checkouts.tsv` and `git-submodules.txt`, but it does not contain `capture-status.txt`, `recipe-and-lockfile-sha256.txt` or `container-manifest.txt`. The nested checkout collector encountered root-owned Git working trees created inside Podman; its unguarded `git status` caused the pipeline to exit before the package inventory stage. The old build script swallowed that best-effort collector exit, so the image succeeded while the provenance artifact silently lacked the manifest.
+
+The collector is corrected to use read-only `git -c safe.directory=<exact-checkout>` operations, create the status file before collection, tolerate unavailable submodule metadata, always emit recipe/lock hashes and record a failed package-manifest capture explicitly. The package manifest is required to be non-empty. Basic CI now runs a synthetic nested-Git/Podman fixture that checks credential redaction, source revisions, image identity, package versions, toolchain output and capture status. This correction does not alter Redox source, kernel, image composition or the existing disk image.
+
+The current image will not be rebuilt merely to regenerate missing metadata. The corrected collector's real-container output remains unverified until a future task explicitly authorises a new image build. TD-010 therefore remains partially open. The provider-managed GitHub runner and a unified transitive cookbook source SBOM also remain residual provenance limitations.
+
+The same successful image build restored a compatible cache archive of 14,877,738,546 bytes and saved a new archive of 14,878,510,430 bytes. The build evidence says `container_image_reused=false`: the source/build cache was restored, but the Redox OCI build container itself was recreated. Guest acceptance uses the separately published disk-image artifact and does not invoke the OS build.
