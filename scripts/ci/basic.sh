@@ -63,6 +63,7 @@ grep -Fq 'redact_urls()' scripts/redox/capture-container-provenance.sh
 grep -Fq 'REDACTED' scripts/redox/capture-container-provenance.sh
 grep -Fq 'dpkg-query -W' scripts/redox/capture-container-provenance.sh
 grep -Fq '/tmp/orun-dpkg-manifest.txt' scripts/redox/capture-container-provenance.sh
+# A successful provenance record must contain an actual package inventory.
 # Keep the artifact collector's privacy and package inventory contract explicit.
 bash -n scripts/ci/test-redox-container-patch.sh
 bash scripts/ci/test-redox-container-patch.sh
