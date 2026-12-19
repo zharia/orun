@@ -466,6 +466,14 @@ fi
 grep -q '^  workflow_dispatch:' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'actions/download-artifact@v4' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'verify-sftp-guest.py' .github/workflows/ws10-redox-guest-integration.yml
+python3 - <<'PY'
+from pathlib import Path
+verifier = Path('tests/redox/verify-sftp-guest.py').read_text()
+assert 'pkg --yes remove orun-sftp-daemon' in verifier
+assert 'pkg --yes install orun-sftp-daemon' in verifier
+assert verifier.index('pkg --yes remove orun-sftp-daemon') < verifier.index('pkg --yes install orun-sftp-daemon')
+assert 'base image unexpectedly contains the SFTP daemon' not in verifier
+PY
 grep -q 'ssh_wrong_host_key_rejection=passed' tests/redox/verify-sftp-guest.py
 grep -q 'dangling_symlink=passed' tests/redox/verify-sftp-guest.py
 grep -q 'Permission denied' tests/redox/verify-sftp-guest.py
