@@ -39,3 +39,8 @@ See [canonical execution status](../EXECUTION_STATUS.md). The current cold image
 ## Cache storage finding — 2026-12-19
 
 The Build Redox cache upload in #50349038770 transmitted 11,815,989,905 bytes. GitHub's default repository cache allowance is 10 GB, so the subsequent cache miss in #50415412713 is consistent with automatic eviction. The cache path is now reduced by excluding the base OCI archive, final disk image, host Cargo registry/git directories and sccache. The WS-10 guest workflow no longer writes a duplicate full source/build cache and now restores from the canonical broad Build Redox prefix. The next Build Redox run reports uncompressed component sizes; the cache work remains open until the saved archive is actually restored by a subsequent run.
+
+
+## Website QA and photo-credit closure — 2026-12-19
+
+Pages run #50419376475 passed the browser gate and deployed successfully; its desktop/mobile screenshot set was inspected. The homepage, Why and security-operations photo credits are now verified and displayed adjacent to their imagery. The Why-page parallax image was replaced with a source-verified photograph, and the expanded browser suite checks image loading, credits, reduced-motion page fade and mobile navigation. The updated Pages run #50420063008 is queued for final verification and deployment. The manual screenshot review of the refreshed nine-image artifact remains pending.
