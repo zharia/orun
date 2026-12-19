@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "identity": "orun",
+  "display_name": "Ọ̀run",
+  "palette": {
+    "steel-azure": "#084386",
+    "cool-horizon": "#64A6F7",
+    "steel-azure-2": "#0B4587",
+    "ink-black": "#020A13",
+    "white": "#FFFFFF"
+  },
+  "derived_tokens": {
+    "orun-navy": {
+      "value": "#071B2D",
+      "status": "proposed",
+      "role": "dark structural surfaces"
+    }
+  },
+  "material": {
+    "primary": "dark figured walnut",
+    "finish": "dark satin",
+    "usage": "desktop identity surfaces only"
+  },
+  "geometry": {
+    "corner_radius_px_max": 2,
+    "preferred_corner_radius_px": 0
+  }
+}
