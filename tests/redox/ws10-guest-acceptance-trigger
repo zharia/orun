@@ -10,3 +10,6 @@ Rerun revision: corrected mkdir handling for Redox's O_CREAT|O_EXCL|O_DIRECTORY 
 
 
 Verifier compatibility correction: the TCP preflight targets the SSH service with an HTTP request. Accept curl receive exit statuses 1 or 56 across supported curl versions, but require the explicit Connected/Established connection marker. Do not treat this preflight as SFTP filesystem evidence. Reuse the checksum-verified accepted Redox image; no OS rebuild.
+
+
+Rerun revision: the live guest evidence from run #50523494785 showed Redox rename parent-directory opens arrive as OPEN flags 0x11000000 (O_DIRECTORY|O_CLOEXEC, no access-mode bits), and the adapter rejected the existing directory before any Frenameat request. Treat zero access-mode bits as read-only for existing directories; add/run the focused regression test. This corrects absolute and relative rename's pre-dispatch failure. Reuse the checksum-verified accepted Redox image; no OS rebuild.
