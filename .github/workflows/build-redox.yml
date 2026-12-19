@@ -157,10 +157,13 @@ jobs:
         if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
         uses: actions/cache/save@v4
         with:
-          # sccache is mutable and may still be writing after a timeout;
-          # exclude it so resumable cache snapshots remain stable.
+          # Recipe sources are pinned in recipe.toml and fetched on demand.
+          # Keep compiled target state, not duplicate source checkouts.
+          # sccache is mutable and may still be writing after a timeout.
           path: |
             .cache/redox
+            !.cache/redox/recipes/**/source
+            !.cache/redox/recipes/**/source.tar.gz
             !.cache/redox/build/podman/.cache/sccache
             !.cache/redox/build/x86_64/desktop/harddrive.img
           key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh', 'scripts/redox/common.sh', 'scripts/redox/prepare.sh', 'scripts/redox/ensure-container-toolchain.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
