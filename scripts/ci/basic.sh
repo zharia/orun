@@ -182,7 +182,7 @@ manifest = [
     '            .cache/redox',
     '            !.cache/redox/recipes/**/source',
     '            !.cache/redox/recipes/**/source.tar.gz',
-    '            !.cache/redox/build/podman',
+    '            !.cache/redox/build/podman/.cache/sccache',
     '            !.cache/redox/build/x86_64/desktop/harddrive.img',
 ]
 for label, workflow, expected_count in [('producer', producer, 2), ('consumer', consumer, 2)]:
