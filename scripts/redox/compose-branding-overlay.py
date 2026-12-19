@@ -33,17 +33,41 @@ def safe_relative(value: str) -> PurePosixPath:
     return path
 
 
+def bundle_file(bundle: Path, relative: PurePosixPath) -> Path:
+    """Resolve an L1 file without following symlinks in any path component."""
+    current = bundle
+    for part in relative.parts:
+        if current.is_symlink():
+            raise ValueError(f"L1 bundle path traverses a symlink: {relative.as_posix()}")
+        current = current / part
+    if current.is_symlink() or not current.is_file():
+        raise ValueError(f"L1 asset is not a regular file: {relative.as_posix()}")
+    return current
+
+
 def load_bundle(bundle: Path) -> dict:
     if bundle.is_symlink() or not bundle.is_dir():
         raise ValueError("L1 bundle must be a real directory")
-    manifest_path = bundle / "asset-manifest.json"
+    manifest_path = bundle_file(bundle, PurePosixPath("asset-manifest.json"))
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("schema_version") != 1 or manifest.get("layer") != "L1":
         raise ValueError("unsupported L1 asset manifest")
-    for item in manifest.get("assets", []):
+    assets = manifest.get("assets")
+    if not isinstance(assets, list) or not assets:
+        raise ValueError("L1 asset manifest must contain a non-empty assets array")
+    seen = set()
+    for item in assets:
+        if not isinstance(item, dict) or not isinstance(item.get("path"), str):
+            raise ValueError("malformed L1 asset record")
         rel = safe_relative(item["path"])
-        source = bundle.joinpath(*rel.parts)
-        if source.is_symlink() or not source.is_file() or sha256(source) != item["sha256"]:
+        if rel.as_posix() in seen:
+            raise ValueError(f"duplicate L1 asset path: {rel.as_posix()}")
+        seen.add(rel.as_posix())
+        expected = item.get("sha256")
+        if not isinstance(expected, str) or len(expected) != 64 or any(c not in "0123456789abcdef" for c in expected):
+            raise ValueError(f"invalid L1 asset checksum: {rel.as_posix()}")
+        source = bundle_file(bundle, rel)
+        if sha256(source) != expected:
             raise ValueError(f"L1 asset missing or checksum mismatch: {item['path']}")
     return manifest
 
@@ -61,12 +85,14 @@ def compose(bundle: Path, output: Path) -> None:
         raise ValueError("unsupported overlay mapping")
     output.mkdir(parents=True, exist_ok=True)
     records = []
+    targets = set()
     for entry in mapping["files"]:
         source_rel = safe_relative(entry["source"])
         target_rel = safe_relative(entry["target"])
-        source = bundle.joinpath(*source_rel.parts)
-        if source.is_symlink() or not source.is_file():
-            raise ValueError(f"overlay source is not a regular file: {entry['source']}")
+        if target_rel.as_posix() in targets:
+            raise ValueError(f"duplicate overlay target: {target_rel.as_posix()}")
+        targets.add(target_rel.as_posix())
+        source = bundle_file(bundle, source_rel)
         if not any(asset["path"] == entry["source"] for asset in l1["assets"]):
             raise ValueError(f"overlay source is not declared by L1: {entry['source']}")
         mode = int(entry["mode"], 8)

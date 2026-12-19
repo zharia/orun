@@ -71,6 +71,63 @@ class BrandingBuildTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("checksum mismatch", result.stderr)
 
+    def test_overlay_rejects_symlinked_intermediate_l1_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            bundle, outside, output = base / "bundle", base / "outside", base / "overlay"
+            result = self.run_command(BRANDING, "build-assets", "--output", bundle)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            (outside / "share/ui").mkdir(parents=True)
+            (outside / "share/ui/background.png").write_bytes(
+                (bundle / "usr/share/ui/background.png").read_bytes()
+            )
+            (bundle / "usr").rename(bundle / "usr-real")
+            (bundle / "usr").symlink_to(outside, target_is_directory=True)
+            result = self.run_command(OVERLAY, "--bundle", bundle, "--output", output)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("symlink", result.stderr)
+
+    def test_overlay_rejects_symlinked_asset_manifest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            bundle, outside, output = base / "bundle", base / "manifest.json", base / "overlay"
+            result = self.run_command(BRANDING, "build-assets", "--output", bundle)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            (bundle / "asset-manifest.json").rename(outside)
+            (bundle / "asset-manifest.json").symlink_to(outside)
+            result = self.run_command(OVERLAY, "--bundle", bundle, "--output", output)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("symlink", result.stderr)
+
+    def test_overlay_rejects_duplicate_targets(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            bundle, output = base / "bundle", base / "overlay"
+            result = self.run_command(BRANDING, "build-assets", "--output", bundle)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            mapping = ROOT / "config/branding/overlay/overlay.json"
+            original = json.loads(mapping.read_text())
+            duplicate = dict(original["files"][0])
+            original["files"].append(duplicate)
+            # Exercise the actual composer with a temporary mapping by patching
+            # its module-level constant in a small Python harness.
+            temporary_mapping = base / "overlay.json"
+            temporary_mapping.write_text(json.dumps(original))
+            harness = (
+                "import importlib.util,sys; "
+                "spec=importlib.util.spec_from_file_location('overlay',sys.argv[1]); "
+                "m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); "
+                "m.MAPPING=__import__('pathlib').Path(sys.argv[4]); "
+                "m.compose(__import__('pathlib').Path(sys.argv[2]),"
+                "__import__('pathlib').Path(sys.argv[3]))"
+            )
+            result = subprocess.run(
+                [sys.executable, "-c", harness, str(OVERLAY), str(bundle), str(output), str(temporary_mapping)],
+                cwd=ROOT, capture_output=True, text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("duplicate overlay target", result.stderr)
+
     def test_builders_refuse_nonempty_output(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
