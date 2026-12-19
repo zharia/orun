@@ -46,7 +46,7 @@ def run_command(
     command: str,
     timeout: int = 30,
     answer_yes: bool = False,
-    expected_status: int = 0,
+    expected_status: int | tuple[int, ...] = 0,
 ) -> str:
     """Wait for the command sentinel or Ion's explicit pipeline-redirection error."""
     marker = "__ORUN_COMMAND_COMPLETE__"
@@ -84,10 +84,11 @@ def run_command(
                 f"{command!r}; captured output: {output[-4000:]!r}"
             )
         status = int(status_match.group(1))
-        if status != expected_status:
+        accepted_statuses = (expected_status,) if isinstance(expected_status, int) else expected_status
+        if status not in accepted_statuses:
             raise RuntimeError(
-                f"Ion command returned exit status {status}, expected "
-                f"{expected_status}: {command!r}; "
+                f"Ion command returned exit status {status}, expected one of "
+                f"{accepted_statuses}: {command!r}; "
                 f"captured output: {output[-4000:]!r}"
             )
         child.expect(PROMPT, timeout=15)
@@ -365,14 +366,15 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
 
             # Verify that Redox can establish a raw TCP connection to the
             # same host endpoint before exercising the libssh2 transport.
-            # Port 2222 speaks SFTP, not HTTP. curl's expected receive
-            # failure (56) occurs after TCP establishment; the marker below
-            # is the actual assertion that the guest reached the host socket.
+            # Port 2222 speaks SSH, not HTTP. Depending on the Redox curl build,
+            # an HTTP/0.9 response from the SSH banner exits with 1 or 56.
+            # Both indicate that TCP connected; the explicit connection marker
+            # below is the actual assertion that the guest reached the socket.
             tcp_probe = run_command(
                 child,
                 "curl -sv --connect-timeout 5 --max-time 5 http://10.0.2.2:2222/",
                 timeout=15,
-                expected_status=56,
+                expected_status=(1, 56),
             )
             if not any(marker in tcp_probe for marker in ("Connected to 10.0.2.2", "Established connection to 10.0.2.2")):
                 raise RuntimeError(
