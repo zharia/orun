@@ -378,8 +378,8 @@ def cache_manifest(source, step_name):
     section = source.split(step_name, 1)[1].split('key:', 1)[0]
     return [line.strip() for line in section.split('path: |', 1)[1].splitlines() if line.strip()]
 producer_manifest = cache_manifest(producer, 'Restore Redox source and build cache')
-assert producer_manifest == safe_broad_manifest, 'Build Redox cache must exclude package signing keys'
-assert cache_manifest(workflow, 'Restore legacy broad Redox cache for migration') == broad_manifest, 'one-time legacy guest fallback must match the previous guest cache manifest'
+assert producer_manifest == [line.strip() for line in safe_broad_manifest], 'Build Redox cache must exclude package signing keys'
+assert cache_manifest(workflow, 'Restore legacy broad Redox cache for migration') == [line.strip() for line in broad_manifest], 'one-time legacy guest fallback must match the previous guest cache manifest'
 assert producer_manifest == cache_manifest(legacy, 'Restore compatible Redox build cache'), 'legacy guest workflow must use the signing-key-excluding producer manifest'
 compact_manifest = Path('scripts/redox/sftp-cache-paths.txt').read_text().splitlines()
 assert compact_manifest and '.cache/redox/.git' in compact_manifest and '.cache/redox/.config' in compact_manifest
