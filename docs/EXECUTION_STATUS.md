@@ -1,8 +1,8 @@
 # Execution status
 
-**As of:** 2026-12-19 01:16 UTC  
+**As of:** 2026-12-19 01:19 UTC  
 **Canonical branch:** `main`  
-**Observed HEAD:** `1ec4c475bf5bdc437c195c33ffba62b13e0b9006`
+**Observed HEAD:** `8906ba8cf8ec6205c90d6affabe4f48b51db9414`
 
 This file is the concise, current execution record. Milestone completion is evidence-based; a successful source build, host test, cross-compile or workflow configuration check is not a substitute for live guest acceptance.
 
@@ -61,4 +61,9 @@ The provenance collector now redacts embedded URL user information from the root
 
 ## Latest consolidated preflight — 2026-12-19 01:16 UTC
 
-The final provenance collector now refuses to report success with an empty `dpkg-query` package inventory and redacts embedded credentials from Git remote and package-source URLs. Basic Testing [#50423286778](https://github.com/zharia/orun/actions/runs/50423286778) passed the shell, patch-hygiene, focused unit and provenance guards. Integration Testing [#50423286815](https://github.com/zharia/orun/actions/runs/50423286815) and WS-10 host acceptance [#50423252900](https://github.com/zharia/orun/actions/runs/50423252900) passed. Build Redox [#50415412713](https://github.com/zharia/orun/actions/runs/50415412713) remains active; consolidated pinned-container/provenance build [#50423253019](https://github.com/zharia/orun/actions/runs/50423253019) is pending behind it. No new image, QEMU restart-persistence proof or live SFTP guest acceptance is yet available.
+The final provenance collector now refuses to report success with an empty `dpkg-query` package inventory and redacts embedded credentials from Git remote and package-source URLs. Basic Testing [#50423286778](https://github.com/zharia/orun/actions/runs/50423286778) passed the shell, patch-hygiene, focused unit and provenance guards. Integration Testing [#50423286815](https://github.com/zharia/orun/actions/runs/50423286815) and WS-10 host acceptance [#50423252900](https://github.com/zharia/orun/actions/runs/50423252900) passed. Build Redox [#50415412713](https://github.com/zharia/orun/actions/runs/50415412713) remains active; consolidated pinned-container/provenance build [#50423253019](https://github.com/zharia/orun/actions/runs/50423253019) is pending behind it. No new image, QEMU restart-persistence proof or live SFTP guest acceptance is yet available. The last available build log from #50415412713 shows the cross-GCC/libgcc build stage without a reported fatal error; the run remains active.
+
+
+## Documentation reconciliation — 2026-12-19 01:19 UTC
+
+The current M1/WS-10 run matrix has been propagated to the roadmap, sprint plan, workstream index, Redox/QEMU golden-path specification and SFTP scheme specification. Historical diagnostic entries remain as chronology; their current-state summaries now point to #50415412713 (active cold build), #50423253019 (pending consolidated pinned-container/provenance build), #50423286778 (Basic pass), #50423286815 (Integration pass) and #50423252900 (WS-10 host acceptance pass). The Pages site and ten-image manual screenshot review remain accepted at #50420799641.
