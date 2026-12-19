@@ -1,4 +1,4 @@
-name: WS-10 Redox guest SFTP integration
+name: WS-10 Redox guest SFTP integration (legacy manual path)
 
 on:
   # This package/guest test is opt-in and consumes an existing image artifact.
@@ -14,8 +14,10 @@ permissions:
   actions: read
 
 concurrency:
-  group: ws10-redox-guest-sftp
-  cancel-in-progress: true
+  # Keep this legacy/manual path isolated from the canonical consolidated
+  # guest workflow; dispatching it must never cancel the current acceptance.
+  group: ws10-redox-guest-sftp-legacy
+  cancel-in-progress: false
 
 jobs:
   guest-sftp:
