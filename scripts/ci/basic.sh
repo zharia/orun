@@ -237,7 +237,8 @@ assert 'steps.package-build.outcome == \'success\'' in consumer
 assert 'steps.cache-fingerprint.outcome == \'success\'' in consumer
 assert consumer.index('Record Redox build fingerprint for resumable cache') < consumer.index('Save compact SFTP toolchain and dependency cache')
 assert 'scripts/ci/install-redox-guest-prerequisites.sh' in consumer
-PYgrep -Fq 'redox-build-${{ runner.os }}-' .github/workflows/ws10-redox-sftp-guest.yml
+PY
+grep -Fq 'redox-build-${{ runner.os }}-' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'github.run_id' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -Fq 'podman save --format oci-archive' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'upload-artifact@v4' .github/workflows/build-redox.yml
