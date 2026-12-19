@@ -37,7 +37,7 @@ The active guest run [#50498222175](https://github.com/zharia/orun/actions/runs/
 1. Passed prerequisite installation and Redox source/configuration validation.
 2. Resolved the existing compatible image, downloaded it and verified SHA-256 and kernel ABI.
 3. Prepared the pinned Redox checkout and verified committed Cargo lockfiles.
-4. Reported `Cache not found`; logs show the package-build step rebuilding the prefix toolchain, currently compiling `host:binutils-gdb` for `binutils-install`.
+4. Reported `Cache not found`; the package-build step is rebuilding the prefix toolchain from source. The latest available logs show GCC13/libgcc compilation after the binutils stage.
 5. Has not yet compiled the Ọ̀run SFTP daemon package, published its package repository, installed the package in the guest or started the filesystem/security matrix.
 
 The run uses triggering source commit `36d9cd2d841172e0212ddd759547da1033a8d130`. It predates the latest transport/verifier changes. If it completes, it can seed a compatible cache, but it cannot close current-main guest acceptance. A subsequent sentinel run must exercise the current verifier.
