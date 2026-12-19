@@ -1,2 +1,4 @@
 WS-10 guest acceptance rerun: isolate pkgutils to the signed local test repository, update only orun-sftp-daemon with the cURL backend, verify signed repository BLAKE3 against installed package state, restore the default repository configuration, then exercise the complete SFTP guest contract. Reuse the accepted image; no OS rebuild.
 Verifier correction: strip ANSI CSI/OSC control sequences from serial output before matching the signed package TOML BLAKE3 field; assert the installed package-state hash matches.
+
+Guest filesystem follow-up: implement the descriptor-based Frename protocol in addition to Frenameat; assert symlink lstat with test -L (not ls -l, which also attempts an unsupported readlink); add guest-side MKDIR and FRENAME diagnostics to isolate remaining backend errors. Reuse accepted image; no OS rebuild.
