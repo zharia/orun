@@ -167,7 +167,7 @@ def main() -> int:
     build = sub.add_parser("build-assets", help="build the isolated L1 identity asset bundle")
     build.add_argument("--output", type=Path, required=True)
     fp = sub.add_parser("fingerprint", help="print deterministic content fingerprint(s)")
-    fp.add_argument("--layer", choices=["all", "L1", "L2"], default="all")
+    fp.add_argument("--layer", choices=["all", "L1", "L2", "L3"], default="all")
     args = parser.parse_args()
     try:
         _, manifest = validate()
