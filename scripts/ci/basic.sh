@@ -359,6 +359,20 @@ grep -Fq "printf 'ORUN_FROM_HOST" .github/workflows/ws10-redox-adapter.yml
 grep -q 'openssh_sftp_file_and_directory_round_trip' crates/orun-sftp-libssh2/tests/openssh.rs
 grep -q 'flags |= OpenFlags::APPEND' crates/orun-sftp-libssh2/src/lib.rs
 grep -Fq 'dependencies = ["libssh2", "openssl3"]' patches/redox/0002-orun-sftp-daemon-package.patch
+# The Redox package must compile the exact current SFTP daemon, transport,
+# core and scheme adapter sources—not a stale historical source revision.
+sftp_source_revision="$(sed -n 's/^+rev = "\\([0-9a-f]\\{40\\}\\)"$/\\1/p' patches/redox/0002-orun-sftp-daemon-package.patch)"
+[[ "$sftp_source_revision" =~ ^[0-9a-f]{40}$ ]]
+git fetch --no-tags origin "$sftp_source_revision"
+git diff --quiet "$sftp_source_revision" HEAD -- \
+  crates/orun-sftp-daemon/Cargo.toml crates/orun-sftp-daemon/Cargo.lock crates/orun-sftp-daemon/src \
+  crates/orun-sftp-core/Cargo.toml crates/orun-sftp-core/src \
+  crates/orun-sftp-libssh2/Cargo.toml crates/orun-sftp-libssh2/src \
+  crates/orun-sftp-redox/Cargo.toml crates/orun-sftp-redox/src \
+  config/orun-sftp.example.toml || {
+    echo "Redox SFTP package source pin is stale; update 0002-orun-sftp-daemon-package.patch." >&2
+    exit 1
+  }
 grep -q 'LIBSSH2_SYS_USE_PKG_CONFIG=1' patches/redox/0002-orun-sftp-daemon-package.patch
 grep -q 'libssh2_guest_transport' tests/redox/verify-sftp-guest.py
 grep -Fq 'Verify patched libssh2 source flags' .github/workflows/ws10-redox-sftp-guest.yml
