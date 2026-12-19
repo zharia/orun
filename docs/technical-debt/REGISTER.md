@@ -92,3 +92,8 @@ Guest run [#50497549173](https://github.com/zharia/orun/actions/runs/50497549173
 ### SFTP source revision correction — 2026-12-19 14:21 UTC
 
 The patch's default recipe revision `aec70ccd502ced71013f61e60908070c23ea4d38` predated later daemon, core, libssh2 and Redox scheme changes. The guest workflow already overwrites it with the triggering `GITHUB_SHA` before package compilation. The fallback pin is now updated to `2a9f3fe0a85fec3f0f71fe6551a7b138f749b720`; all compiled package source files, lockfiles and example configuration were compared with current `main`, and Basic CI enforces that equality. Guest run #50497549173 was superseded during this hardening, not because its workflow-selected source was stale. Current run [#50498222175](https://github.com/zharia/orun/actions/runs/50498222175) uses its triggering commit and the existing image.
+
+
+### Guest verifier completeness — 2026-12-19 14:31 UTC
+
+The previous verifier's conditional rename fallback did not exercise both absolute and relative rename paths. Both are now independent guest operations with read-back checks and host-side source-removal assertions. The evidence JSON/environment records the exact package source commit. Basic and Integration Testing passed; the active package-build run predates this verifier change, so the next cached-image guest run must exercise the revised matrix.
