@@ -205,7 +205,19 @@ grep -q 'channel_write_retries_partial_would_block_without_duplicating_bytes' cr
 grep -q 'channel_read_retries_partial_would_block_without_losing_bytes' crates/orun-sftp-libssh2/src/lib.rs
 grep -q 'truncate-test.txt' tests/redox/verify-sftp-guest.py
 grep -q '^  workflow_dispatch:' .github/workflows/ws10-redox-sftp-guest.yml
-grep -Fq "'tests/redox/acceptance-trigger-20261218'" .github/workflows/ws10-redox-sftp-guest.yml
+! grep -q '^  push:' .github/workflows/build-redox.yml
+! grep -q '^  push:' .github/workflows/redox-boot-verification.yml
+! grep -q '^  push:' .github/workflows/ws10-redox-sftp-guest.yml
+! grep -q '^  push:' .github/workflows/ws10-redox-guest-integration.yml
+grep -A5 '^  workflow_dispatch:' .github/workflows/build-redox.yml | grep -Fq 'build_reason:'
+grep -A5 'build_reason:' .github/workflows/build-redox.yml | grep -Fq 'required: true'
+grep -Fq 'retention-days: 30' .github/workflows/build-redox.yml
+grep -Fq 'actions/download-artifact@v4' .github/workflows/redox-boot-verification.yml
+grep -Fq 'actions/download-artifact@v4' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'redox-x86_64-desktop-' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'REDOX_IMAGE_REUSE_POLICY.md' docs/specifications/README.md
+! grep -Eq 'scripts/redox/build\.sh|make all' .github/workflows/ws10-redox-sftp-guest.yml
+! grep -Eq 'scripts/redox/build\.sh|make all' .github/workflows/ws10-redox-guest-integration.yml
 # No source-code path is allowed to trigger the expensive guest boot. The
 # dated sentinel is the sole deliberate push trigger for this consolidated run.
 grep -q -- '--repo-url' tests/redox/verify-sftp-guest.py
