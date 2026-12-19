@@ -594,6 +594,8 @@ grep -Fq 'package-archives.list' scripts/redox/build-orbutils-package.sh
 ! grep -Fq 'find "$recipe_dir"' scripts/redox/build-orbutils-package.sh
 bash -n scripts/redox/build-orbutils-package.sh
 grep -Fq 'Toolchain bootstrap: make prefix' scripts/redox/build-orbutils-package.sh
+grep -Fq 'exec > >(tee -a "$log") 2>&1' scripts/redox/build-orbutils-package.sh
+grep -Fq 'timeout-minutes: 360' .github/workflows/build-orbutils-package.yml
 grep -Fq 'Recipe build: make r.orbutils' scripts/redox/build-orbutils-package.sh
 grep -Fq 'PREFIX_BINARY=0' config/redox.env
 grep -Fq 'Bootstrap pinned toolchain and compile branded OrbUtils' .github/workflows/build-orbutils-package.yml
