@@ -71,12 +71,18 @@ archive_list="$evidence/package-archives.list"
 : > "$archive_list"
 for output_dir in "$recipe_target" "$config_packages"; do
   if [[ -d "$output_dir" ]]; then
-    find "$output_dir" -type f \( -name '*.pkgar' -o -name '*.tar.gz' \) -print >> "$archive_list"
+    # Store paths relative to the pinned Cookbook checkout so the manifest is
+    # verifiable after artifact extraction on any host, not just this runner.
+    relative_output_dir="${output_dir#"$REDOX_CHECKOUT"/}"
+    while IFS= read -r -d '' relative_archive; do
+      relative_archive="${relative_archive#./}"
+      printf '%s/%s\n' "$relative_output_dir" "$relative_archive" >> "$archive_list"
+    done < <(cd "$output_dir" && find . -type f \( -name '*.pkgar' -o -name '*.tar.gz' \) -print0)
   fi
 done
 sort -u -o "$archive_list" "$archive_list"
 [[ -s "$archive_list" ]] || die "OrbUtils recipe command returned success but produced no package archive in target/ or build/$REDOX_ARCH/$REDOX_CONFIG/pkg/"
 while IFS= read -r archive; do
-  sha256sum "$archive"
+  (cd "$REDOX_CHECKOUT" && sha256sum "$archive")
 done < "$archive_list" > "$evidence/package-archives.sha256"
 printf 'OrbUtils package build completed; evidence: %s\n' "$evidence"
