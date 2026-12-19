@@ -155,3 +155,14 @@ triple-quoted Python replacement prematurely terminated the Cookbook recipe's TO
 multiline string. The embedded replacement now uses newline-escaped adjacent strings;
 the regression test parses the complete patched recipe with Python's TOML parser before
 executing the source patch. A fresh Basic Testing run is pending on the correction.
+
+
+## M8 — isolated OrbUtils package build boundary (2026-12-19)
+
+The package-only path is now implemented separately from full image construction. Redox's documented single-recipe target is `make r.orbutils`; the manual-only **Build OrbUtils package** workflow calls this target through `scripts/redox/build-orbutils-package.sh`. The script requires a non-blank package-build reason, reuses the pinned Redox preparation path and rootless Podman build environment, records the build log and hashes produced package archives, and fails if no package archive is emitted. It does not call `make all`, `make image`, or the full image builder. The workflow cache excludes the accepted disk image.
+
+Basic CI now checks the package build script's shell syntax, the exact single-recipe target, explicit authorisation, the no-image-build invariant and the manual-only workflow boundary. The complete design, evidence and remaining gates are recorded in [M8 execution addendum](plan/M8_EXECUTION_ADDENDUM_2026-12-19.md).
+
+The first expanded OrbUtils recipe regression run (#50536946487) caught a TOML-invalid backslash in its shell-variable fixture; the fixture has been corrected to preserve the literal Cookbook variable and to parse the generated recipe before executing the embedded source patch. The source patch itself was not implicated. Engineering acceptance run #50536946475 separately failed `acceptance-framework-tests` while its documentation-links check passed; that failure is not yet resolved.
+
+**Not yet demonstrated:** a successful package compilation, QEMU rendering, keyboard/login functional checks or branded guest acceptance. The new manual package workflow has not yet been dispatched. The accepted image SHA-256 remains `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`; no OS image rebuild or replacement was performed.
