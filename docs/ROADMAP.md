@@ -12,7 +12,8 @@ Exit: scope, governance and architecture constraints are reviewed and approved; 
 ## Phase 1 — Running Redox OS golden path
 - [x] Validate rootless Podman and host FUSE prerequisites in the successful hosted build workflow.
 - [x] Pin the Redox build-system source revision and record the selected official mirror.
-- [ ] Pin/record the upstream container image digest and remaining transitive toolchain/package provenance; the build is not yet fully hermetic.
+- [x] Pin the Debian build-container base image digest and immutable package snapshot; signature/hash verification remains enabled.
+- [ ] Complete actual nested-checkout package inventory capture, transitive Cookbook source SBOM and hosted-runner provenance; the current published image's evidence artifact is missing its package manifest.
 - [ ] Optionally validate the Nix development shell and commit its lock file; do not make native Nix Redox builds a prerequisite.
 - [x] Build a Redox x86-64 desktop disk image from the pinned source revision.
 - [x] Launch Redox under QEMU using the documented local configuration (user-reported).
@@ -20,9 +21,17 @@ Exit: scope, governance and architecture constraints are reviewed and approved; 
 - [x] Demonstrate guest filesystem write/read and file persistence across a QEMU restart (user-reported).
 - [x] Capture a reproducible boot evidence bundle with exact host/QEMU configuration and failure diagnostics.
 - [x] Independently reproduce the complete golden path through the automated QEMU boot-verification workflow.
-- [ ] Validate the procedure from a clean supported host environment.
-- [ ] Document SFTP only as optional auxiliary tooling if supported.
-Exit: a clean supported setup produces a running, operable Redox OS instance under QEMU, including a demonstrated filesystem write/read across restart. A build, image, QEMU process or early boot message alone does not pass. See [the golden-path specification](specifications/runtime/REDOX_QEMU_GOLDEN_PATH.md).
+- [ ] Validate the procedure from a clean supported host environment (hosted CI proves the pinned QEMU path; a separately provisioned local-host reproduction remains outstanding).
+- [x] Implement the native Redox SFTP scheme and libssh2 client package; host acceptance is green and live guest acceptance is tracked under WS-10.
+Exit: a clean supported setup produces a running, operable Redox OS instance under QEMU, including filesystem write/read across restart. **Hosted CI acceptance has passed** against the published image; clean independently provisioned host reproduction and complete build-provenance capture remain open. A build, image, QEMU process or early boot message alone does not pass. See [the golden-path specification](specifications/runtime/REDOX_QEMU_GOLDEN_PATH.md).
+
+## Current technical acceptance state (2026-12-19)
+
+- Redox image creation is opt-in and manual-only. Routine CI, QEMU and WS-10 acceptance must consume the existing published image; see [the normative reuse policy](specifications/runtime/REDOX_IMAGE_REUSE_POLICY.md).
+- Phase 1 hosted boot/userspace/restart-persistence acceptance is complete. TD-010 provenance is partial because the baseline image artifact lacks its container package manifest; the collector fixture passes, but real capture awaits a future explicitly authorised OS build.
+- WS-10 host adapter/libssh2 acceptance passes. Live guest installation and filesystem/security acceptance remains in progress; the active 120-minute sentinel run is [#50484386552](https://github.com/zharia/orun/actions/runs/50484386552). It uses the published image and a restored source/build cache; no full OS build is permitted.
+- Phases 2–6 are not implemented. Their detailed requirements are specified, but identity authority/key custody, durable state, compatibility admission, fencing/migration, seats and decentralised operation still require architecture decisions, implementation and conformance evidence. Do not mark a phase complete from its specification alone.
+- M0 licence and security-risk dispositions remain owner decisions, not implementation tasks.
 
 ## Phase 2 — Machine identity and lifecycle
 - [ ] Specify identity, ownership and lifecycle state machine.
