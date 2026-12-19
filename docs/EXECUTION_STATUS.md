@@ -1,6 +1,6 @@
 # Execution status
 
-**As of:** 2026-12-19 13:58 UTC
+**As of:** 2026-12-19 14:15 UTC
 **Branch:** `main`
 **Latest source changes:** Redox image reuse, guest cache compaction, prerequisite detection and acceptance documentation.
 **Governing rule:** do not build or rebuild the Redox OS image unless a task explicitly requires an OS-image change and a manual Build Redox dispatch supplies a task-specific reason.
@@ -39,9 +39,9 @@ The earlier guest attempt [#50482122384](https://github.com/zharia/orun/actions/
 - cancel a stale guest run when a newer explicit sentinel run supersedes it;
 - reuse the published disk image and verify its checksum/kernel ABI;
 - compile only the SFTP package and recursive dependencies, never the full OS image;
-- seed a compact source/build cache only after successful package compilation, using the exact same cache path manifest as the producer and restore consumer.
+- record the cache provenance fingerprint before saving a compact source/build cache, and save only after successful package compilation.
 
-Sentinel run [#50497189052](https://github.com/zharia/orun/actions/runs/50497189052) is validating these changes against the existing image. The guest matrix is not accepted until all operations pass in an unmodified Redox guest: package installation/startup, wrong-host-key rejection, valid authentication, scheme registration/listing, confinement and symlink behaviour, host/guest read-write, absolute/relative rename, truncate/append ordering, unlink, mkdir and rmdir.
+Sentinel run [#50497189052](https://github.com/zharia/orun/actions/runs/50497189052) is validating these changes against the existing image. The 300-minute run allows the cold package-toolchain bootstrap to finish. The guest matrix is not accepted until all operations pass in an unmodified Redox guest: package installation/startup, wrong-host-key rejection, valid authentication, scheme registration/listing, confinement and symlink behaviour, host/guest read-write, absolute/relative rename, truncate/append ordering, unlink, mkdir and rmdir.
 
 ## Cache manifest and guest retry correction — 2026-12-19 14:12 UTC
 
@@ -82,3 +82,11 @@ S03–S06 remain roadmap work: durable machine identity and authority, persisten
 - WS-10 host acceptance [#50485393006](https://github.com/zharia/orun/actions/runs/50485393006) passed.
 
 The cache/prerequisite corrections made after those runs are awaiting their own CI and guest acceptance evidence.
+
+
+## Latest CI and WS-10 run — 2026-12-19 14:15 UTC
+
+- Basic Testing [#50497489839](https://github.com/zharia/orun/actions/runs/50497489839) and Integration Testing [#50497489822](https://github.com/zharia/orun/actions/runs/50497489822) passed after the 300-minute guest timeout and cache-save ordering changes.
+- Engineering Acceptance [#50497386712](https://github.com/zharia/orun/actions/runs/50497386712) passed.
+- Guest run [#50497549173](https://github.com/zharia/orun/actions/runs/50497549173) is active. It has reused the existing image, passed image checksum/kernel verification and prepared the pinned source checkout. The SFTP package and recursive dependencies are compiling. The 300-minute timeout is intentional to allow a cold package-toolchain bootstrap; this is not an OS image build.
+- The guest workflow records its cache fingerprint before saving the cache and only saves after a successful package build. The actual cache hit/save size and full guest matrix remain unverified.
