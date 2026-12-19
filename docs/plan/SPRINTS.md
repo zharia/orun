@@ -40,7 +40,7 @@ Sprint S02's Redox/QEMU acceptance gate is complete: Build Redox #50477156823 an
 
 - S02 Redox/QEMU golden path is accepted using published image #50477156823 and independent boot/persistence proof #50483152360. No new OS image is needed for remaining work.
 - WS-10 host acceptance passed in #50485393006. Live guest acceptance remains open; the earlier guest attempt timed out and the 120-minute retry stalled during prerequisite installation. The prerequisite detector and cache policy have been corrected; a fresh sentinel run must still pass the full guest matrix.
-- The prior source/build cache archive was 14.8 GB and included a 7.9 GB Podman graphroot. Producer and guest now share a path manifest that excludes Podman storage, recipe source trees and the final image. Guest cache seeding after successful package compilation is enabled; archive size and a real consumer hit remain unverified.
+- The prior source/build cache archive was 14.8 GB and the guest consumer missed it. The 7.9 GiB `build/podman` directory is the persistent container `/root` toolchain home and remains cached. Producer and guest now share a path manifest that excludes recipe source trees, mutable sccache and the final image. Guest cache seeding after successful package compilation is enabled; archive size and a real consumer hit remain unverified.
 - TD-010 remains open because the existing image lacks package/container provenance. The collector correction is tested synthetically; no image rebuild is authorised merely to regenerate metadata.
 - M0 owner/security approval remains outstanding. S03–S06 are subsequent implementation phases, not part of S02 acceptance.
 
