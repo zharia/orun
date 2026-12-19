@@ -35,10 +35,10 @@ jobs:
           # Exclude the base OCI image, mutable sccache and final disk image.
           # Record the actual archive size; do not assume a fixed cache quota.
           # The disk image is uploaded separately and is not a cache input.
+          # Recipe sources are pinned in recipe.toml and fetched on demand.
+          # Keep compiled target state, not duplicate source checkouts.
           path: |
             .cache/redox
-            # Recipe sources are pinned in recipe.toml and fetched on demand.
-            # Keep compiled target state, not duplicate source checkouts.
             !.cache/redox/recipes/**/source
             !.cache/redox/recipes/**/source.tar.gz
             !.cache/redox/build/podman/.cache/sccache
