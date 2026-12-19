@@ -1325,6 +1325,38 @@ mod tests {
     }
 
     #[test]
+    fn frename_moves_an_open_remote_file_to_a_new_profile_path() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let file = opened_id(
+            scheme
+                .openat(0, "archive/sub/file.txt", O_RDONLY, 0, &ctx)
+                .unwrap(),
+        );
+
+        assert_eq!(
+            scheme
+                .frename(file, "archive/sub/renamed-via-frename.txt", &ctx)
+                .unwrap(),
+            0
+        );
+
+        let profile = ProfileName::parse("archive").unwrap();
+        let backend = scheme.backends.get_mut(&profile).unwrap();
+        assert_eq!(
+            backend
+                .metadata("/srv/root/sub/renamed-via-frename.txt")
+                .unwrap()
+                .size,
+            5
+        );
+        assert_eq!(
+            backend.metadata("/srv/root/sub/file.txt"),
+            Err(BackendError::NotFound)
+        );
+    }
+
+    #[test]
     fn frenameat_resolves_names_relative_to_an_open_directory() {
         let mut scheme = scheme();
         let ctx = context();
