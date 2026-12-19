@@ -1,7 +1,7 @@
 diff --git a/podman/redox-base-containerfile b/podman/redox-base-containerfile
 --- a/podman/redox-base-containerfile
 +++ b/podman/redox-base-containerfile
-@@ -1,6 +1,25 @@
+@@ -1,7 +1,27 @@
  # Configuration file to install the recipe dependencies inside the Podman container
  
 -FROM docker.io/library/debian:trixie
@@ -12,14 +12,14 @@ diff --git a/podman/redox-base-containerfile b/podman/redox-base-containerfile
 +RUN rm -f /etc/apt/sources.list /etc/apt/sources.list.d/debian.sources \
 +    && printf '%s\n' \
 +       'Types: deb' \
-+       'URIs: https://snapshot.debian.org/archive/debian/20261218T000000Z' \
++       'URIs: http://snapshot.debian.org/archive/debian/20261218T000000Z' \
 +       'Suites: trixie trixie-updates' \
 +       'Components: main' \
 +       'Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp' \
 +       'Check-Valid-Until: no' \
 +       '' \
 +       'Types: deb' \
-+       'URIs: https://snapshot.debian.org/archive/debian-security/20261218T000000Z' \
++       'URIs: http://snapshot.debian.org/archive/debian-security/20261218T000000Z' \
 +       'Suites: trixie-security' \
 +       'Components: main' \
 +       'Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp' \
