@@ -230,44 +230,55 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             # do not assume a particular welcome banner.
             child.expect(PROMPT)
 
-            # The accepted desktop image already includes orun-sftp-daemon
-            # in its package set. Verify that baseline state, then remove the
-            # package in this disposable guest so the following install proves
-            # retrieval and installation from the test repository rather than
-            # merely finding a binary baked into the image.
+            # The accepted desktop image already includes orun-sftp-daemon.
+            # Removing it is not a safe repository-delivery test: pkgutils
+            # recursively resolves reverse dependencies and can plan to remove
+            # a substantial part of the desktop. Update only this package in
+            # place from the isolated test repository and prove its executable
+            # changed from the image-provided build.
             installed = run_command(child, "pkg list", timeout=30)
             if "orun-sftp-daemon" not in installed:
                 raise RuntimeError(
                     "baseline guest package database does not list orun-sftp-daemon"
                 )
-            # Use root for package management rather than relying on sudo,
-            # which is not part of the base desktop image. Configure and test
-            # the repository before removing the image-provided package.
             run_command(child, "mkdir -p /etc/pkg.d")
             run_command(child, f"echo {repo_url} > /etc/pkg.d/50_orun")
             run_command(child, "pkg test", timeout=90)
-            run_command(child, "pkg --yes remove orun-sftp-daemon", timeout=180)
-            installed = run_command(child, "pkg list", timeout=30)
-            if "orun-sftp-daemon" in installed:
-                raise RuntimeError("pkg remove left orun-sftp-daemon in the installed package list")
-            output = run_command(
-                child,
-                "ls /usr/bin/orun-sftp-daemon",
-                timeout=15,
-                expected_status=2,
+            baseline_digest_output = run_command(
+                child, "sha256sum /usr/bin/orun-sftp-daemon", timeout=30
             )
-            if "No such file or directory" not in output:
-                raise RuntimeError("pkg remove did not remove the image-provided SFTP daemon")
-            run_command(child, "pkg --yes install orun-sftp-daemon", timeout=240)
+            baseline_digest = re.search(r"(?m)^([0-9a-f]{64})\\s+", baseline_digest_output)
+            if baseline_digest is None:
+                raise RuntimeError(
+                    "could not capture the image-provided SFTP daemon digest: "
+                    f"{baseline_digest_output[-1500:]!r}"
+                )
+            # pkg update compares the installed package hash with the signed
+            # repository index and replaces only this package when it differs.
+            run_command(child, "pkg --yes update orun-sftp-daemon", timeout=240)
             installed = run_command(child, "pkg list", timeout=30)
             if "orun-sftp-daemon" not in installed:
-                raise RuntimeError("pkg install did not add orun-sftp-daemon to the installed package list")
+                raise RuntimeError("pkg update removed orun-sftp-daemon from the installed package list")
+            updated_digest_output = run_command(
+                child, "sha256sum /usr/bin/orun-sftp-daemon", timeout=30
+            )
+            updated_digest = re.search(r"(?m)^([0-9a-f]{64})\\s+", updated_digest_output)
+            if updated_digest is None:
+                raise RuntimeError(
+                    "could not capture the repository-updated SFTP daemon digest: "
+                    f"{updated_digest_output[-1500:]!r}"
+                )
+            if baseline_digest.group(1) == updated_digest.group(1):
+                raise RuntimeError(
+                    "repository update did not replace the image-provided SFTP daemon "
+                    f"(digest unchanged: {baseline_digest.group(1)})"
+                )
             output = run_command(child, "pkg info orun-sftp-daemon", timeout=30)
             if "orun-sftp-daemon" not in output:
-                raise RuntimeError("pkg info did not report the installed SFTP daemon")
+                raise RuntimeError("pkg info did not report the repository-updated SFTP daemon")
             output = run_command(child, "ls /usr/bin/orun-sftp-daemon", timeout=30)
             if "/usr/bin/orun-sftp-daemon" not in output:
-                raise RuntimeError("installed SFTP daemon binary is missing")
+                raise RuntimeError("repository-updated SFTP daemon binary is missing")
 
             run_command(
                 child,
