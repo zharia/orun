@@ -2,3 +2,5 @@ WS-10 guest acceptance rerun: isolate pkgutils to the signed local test reposito
 Verifier correction: strip ANSI CSI/OSC control sequences from serial output before matching the signed package TOML BLAKE3 field; assert the installed package-state hash matches.
 
 Guest filesystem follow-up: implement the descriptor-based Frename protocol in addition to Frenameat; assert symlink lstat with test -L (not ls -l, which also attempts an unsupported readlink); add guest-side MKDIR and FRENAME diagnostics to isolate remaining backend errors. Reuse accepted image; no OS rebuild.
+
+Rerun revision: package recipe source pin updated to c7cd05f9cf0a9290800aad37ee771e11ea99d425, containing descriptor Frename implementation and MKDIR/FRENAME diagnostics; Basic static checks now guard those paths. Exercise the corrected guest verifier on the accepted image; no OS rebuild.
