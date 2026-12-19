@@ -87,3 +87,8 @@ The first guest run timed out during the package/toolchain bootstrap; it had alr
 ### WS-10 300-minute retry — 2026-12-19 14:15 UTC
 
 Guest run [#50497549173](https://github.com/zharia/orun/actions/runs/50497549173) has passed prerequisites, pinned-source validation, existing-image resolution/download, checksum/kernel verification and checkout preparation. It is compiling the SFTP package and recursive dependencies. The guest cache save now follows the provenance-fingerprint step and is conditioned on successful package compilation and fingerprint capture. No Redox OS build was invoked.
+
+
+### SFTP source revision correction — 2026-12-19 14:21 UTC
+
+The package recipe had pinned `aec70ccd502ced71013f61e60908070c23ea4d38`, which predates later daemon, core, libssh2 and Redox scheme changes. The source pin is now `2a9f3fe0a85fec3f0f71fe6551a7b138f749b720`; all compiled package source files, lockfiles and example configuration were compared with current `main`. Basic CI now enforces this equality. Guest run #50497549173, which had the stale pin, was superseded before acceptance. Current run [#50498222175](https://github.com/zharia/orun/actions/runs/50498222175) uses the corrected pin and existing image.
