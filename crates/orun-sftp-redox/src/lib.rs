@@ -1472,6 +1472,40 @@ mod tests {
     }
 
     #[test]
+    fn unlinkat_resolves_paths_relative_to_o_stat_directory_handles() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let directory = opened_id(
+            scheme
+                .openat(0, "archive/sub", O_STAT | O_DIRECTORY | O_CLOEXEC, 0, &ctx)
+                .unwrap(),
+        );
+
+        scheme.unlinkat(directory, "file.txt", 0, &ctx).unwrap();
+        assert_eq!(
+            scheme
+                .backends
+                .get_mut(&ProfileName::parse("archive").unwrap())
+                .unwrap()
+                .metadata("/srv/root/sub/file.txt"),
+            Err(BackendError::NotFound)
+        );
+    }
+
+    #[test]
+    fn resolve_at_rejects_stat_only_file_handles_as_directory_capabilities() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let file = opened_id(
+            scheme
+                .openat(0, "archive/sub/file.txt", O_STAT | O_CLOEXEC, 0, &ctx)
+                .unwrap(),
+        );
+
+        assert_eq!(scheme.resolve_at(file, "child").unwrap_err().errno, ENOTDIR);
+    }
+
+    #[test]
     fn mkdir_openat_without_access_mode_creates_remote_directory() {
         let mut scheme = scheme();
         let ctx = context();
