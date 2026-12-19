@@ -259,6 +259,17 @@ assert 'Discard legacy cached package-signing key' in consumer
 assert 'rm -f .cache/redox/build/id_ed25519.toml .cache/redox/build/id_ed25519.pub.toml' in consumer
 assert 'Purge legacy broad caches containing package-signing keys' in consumer
 assert 'gh api --paginate' in consumer and 'gh api --method DELETE' in consumer
+purger = Path('scripts/redox/purge-legacy-redox-caches.sh').read_text()
+assert 'startswith("ws10-redox-build-")' in purger and 'startswith("redox-build-Linux-")' in purger
+assert 'gh api --paginate' in purger and 'gh api --method DELETE' in purger
+assert 'redox-build-v2-' not in purger and 'ws10-redox-sftp-' not in purger
+migration = Path('.github/workflows/purge-legacy-redox-caches.yml').read_text()
+assert 'actions: write' in migration
+assert 'workflow_run:' in migration and 'WS-10 Redox guest SFTP integration (main acceptance)' in migration
+assert 'scripts/redox/emit-sftp-cache-paths.sh' in migration
+assert 'Discard legacy cached package-signing key' in migration
+assert 'Save compact SFTP cache migrated from legacy guest cache' in migration
+assert 'Purge legacy broad caches' in migration
 assert 'cancel-in-progress: true' in consumer
 assert 'actions/cache/save@v4' in consumer
 assert 'steps.package-build.outcome == \'success\'' in consumer

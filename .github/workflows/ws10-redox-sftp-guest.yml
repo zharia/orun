@@ -390,14 +390,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
-        run: |
-          set -euo pipefail
-          cache_ids="$(gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/caches?per_page=100" --jq '.actions_caches[] | select(.key | (startswith("ws10-redox-build-") or startswith("redox-build-Linux-"))) | .id')"
-          while IFS= read -r cache_id; do
-            [[ -n "$cache_id" ]] || continue
-            echo "Deleting legacy cache id=$cache_id"
-            gh api --method DELETE "/repos/${GITHUB_REPOSITORY}/actions/caches/${cache_id}" >/dev/null
-          done <<< "$cache_ids"
+        run: bash scripts/redox/purge-legacy-redox-caches.sh
 
       - name: Upload signed Redox package repository
         uses: actions/upload-artifact@v4

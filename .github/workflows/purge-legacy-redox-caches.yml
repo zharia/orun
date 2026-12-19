@@ -1,0 +1,88 @@
+name: Migrate and purge legacy Redox caches
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/redox/purge-legacy-redox-caches.trigger'
+  workflow_run:
+    workflows: ["WS-10 Redox guest SFTP integration (main acceptance)"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: purge-legacy-redox-caches
+  cancel-in-progress: false
+
+jobs:
+  migrate-and-purge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout current cache policy
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Emit compact SFTP cache path manifest
+        id: compact-paths
+        run: bash scripts/redox/emit-sftp-cache-paths.sh
+
+      - name: Restore legacy broad guest cache for one-time migration
+        id: legacy-cache
+        if: github.event_name == 'workflow_run'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .cache/redox
+            !.cache/redox/recipes/**/source
+            !.cache/redox/recipes/**/source.tar.gz
+            !.cache/redox/build/podman/.cache/sccache
+            !.cache/redox/build/x86_64/desktop/harddrive.img
+          key: ws10-redox-build-${{ runner.os }}-${{ github.event.workflow_run.head_sha || github.sha }}
+          restore-keys: |
+            ws10-redox-build-${{ runner.os }}-
+            redox-build-Linux-
+
+      - name: Discard legacy cached package-signing key
+        if: steps.legacy-cache.outputs.cache-matched-key != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -f .cache/redox/build/id_ed25519.toml .cache/redox/build/id_ed25519.pub.toml
+
+      - name: Validate legacy cache for compact migration
+        id: validate-migration
+        if: steps.legacy-cache.outputs.cache-matched-key != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d .cache/redox/.git
+          test -s .cache/redox/.config
+          test -s .cache/redox/.orun-cache-fingerprint
+          test -s .cache/redox/.orun-cache-source-revision
+          test -d .cache/redox/prefix/x86_64-unknown-redox
+          test -d .cache/redox/recipes/core/orun-sftp-daemon/target
+          test -d .cache/redox/recipes/libs/libssh2/target
+          test ! -e .cache/redox/build/id_ed25519.toml
+          test ! -e .cache/redox/build/id_ed25519.pub.toml
+          workspace_patch_sha="$(sha256sum patches/redox/0003-fstools-cargo-workspace-boundary.patch | awk '{print $1}')"
+          if [[ -d .cache/redox/build/fstools ]]; then
+            printf '%s\n' "$workspace_patch_sha" > .cache/redox/build/.orun-fstools-workspace-patch
+          fi
+
+      - name: Save compact SFTP cache migrated from legacy guest cache
+        if: steps.validate-migration.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.compact-paths.outputs.paths }}
+          key: ws10-redox-sftp-${{ runner.os }}-migrated-${{ github.event.workflow_run.id || github.run_id }}
+
+      - name: Purge legacy broad caches
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/redox/purge-legacy-redox-caches.sh
