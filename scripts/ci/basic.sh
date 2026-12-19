@@ -268,7 +268,9 @@ grep -Fq 'REDOX_IMAGE_REUSE_POLICY.md' docs/specifications/README.md
 python3 - <<'PY'
 from pathlib import Path
 import re
-for path in Path('.github/workflows').glob('*.yml'):
+for path in Path('.github/workflows').iterdir():
+    if path.suffix not in {'.yml', '.yaml'}:
+        continue
     if path.name == 'build-redox.yml':
         continue
     text = path.read_text()
