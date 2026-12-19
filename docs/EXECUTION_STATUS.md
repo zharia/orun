@@ -42,7 +42,7 @@ The current verifier:
 - compares the isolated installed package BLAKE3 with the signed repository package TOML;
 - verifies package registration and the installed binary.
 
-Guest rerun [#50517633491](https://github.com/zharia/orun/actions/runs/50517633491) is active after compact-cache restoration. Basic Testing [#50517683629](https://github.com/zharia/orun/actions/runs/50517683629) and Integration Testing [#50517683581](https://github.com/zharia/orun/actions/runs/50517683581) passed. The isolated package installation, wrong-host-key rejection, authenticated scheme registration and full filesystem matrix remain unverified. The accepted OS image has not been rebuilt.
+Guest rerun [#50517633491](https://github.com/zharia/orun/actions/runs/50517633491) restored the compact cache, verified/downloaded the accepted existing image and is building/publishing the SFTP package (13 of 30 job steps completed; no failures). Basic Testing [#50517683629](https://github.com/zharia/orun/actions/runs/50517683629) and Integration Testing [#50517683581](https://github.com/zharia/orun/actions/runs/50517683581) passed. The isolated package installation, wrong-host-key rejection, authenticated scheme registration and full filesystem matrix remain unverified. The accepted OS image has not been rebuilt.
 
 ## TD-012 — compact cache
 
