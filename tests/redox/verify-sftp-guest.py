@@ -694,7 +694,7 @@ def main() -> int:
     finished = time.time()
     checks = [
         "compatible_package_repository_verified",
-        "guest_package_installation",
+        "guest_package_repository_update",
         "libssh2_guest_transport",
         "wrong_host_key_rejected",
         "password_authentication",
@@ -740,7 +740,7 @@ def main() -> int:
                 "host_endpoint=10.0.2.2:2222",
                 f"package_repository={args.repo_url}",
                 "package_repository_test=passed",
-                "guest_package_install=passed",
+                "guest_package_repository_update=passed",
                 "libssh2_guest_transport=passed",
                 "guest_scheme=/scheme/sftp/archive",
                 "ssh_host_key_pinning_acceptance=passed",
