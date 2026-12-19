@@ -32,7 +32,7 @@ This is a conceptual model, not an implementation diagram.
 
 ## Current execution evidence
 
-The current milestone, build, guest-acceptance and governance status is tracked in [Execution status](../EXECUTION_STATUS.md). Historical run references in specifications are diagnostic chronology; consult that record for the active run IDs.
+The current milestone, build, guest-acceptance and governance status is tracked in [Execution status](../EXECUTION_STATUS.md). The Redox source/container/snapshot and artifact evidence contract is defined in [Build provenance](../specifications/runtime/BUILD_PROVENANCE.md). Historical run references in specifications are diagnostic chronology; consult that record for the active run IDs.
 
 ## First executable proof
 
