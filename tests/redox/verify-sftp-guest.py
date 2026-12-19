@@ -231,48 +231,36 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             child.expect(PROMPT)
 
             # The accepted desktop image already includes orun-sftp-daemon.
-            # Removing it is not a safe repository-delivery test: pkgutils
-            # recursively resolves reverse dependencies and can plan to remove
-            # a substantial part of the desktop. Update only this package in
-            # place from the isolated test repository and prove its executable
-            # changed from the image-provided build.
+            # Never remove it: pkgutils resolves reverse dependencies and may
+            # plan a desktop-wide cascade. On Redox, pkg operates on / even
+            # when the shell's cwd is a temporary directory; the host-side
+            # sysroot mode is not available from this guest process.
             installed = run_command(child, "pkg list", timeout=30)
             if "orun-sftp-daemon" not in installed:
                 raise RuntimeError(
                     "baseline guest package database does not list orun-sftp-daemon"
                 )
+
+            # Make package acceptance hermetic. The image's default 50_redox
+            # repository is Cloudflare-protected and is unrelated to this test.
+            # Retain only the locally served, signed WS-10 repository while
+            # pkgutils verifies and updates the one target package.
             run_command(child, "mkdir -p /etc/pkg.d")
-            run_command(child, f"echo {repo_url} > /etc/pkg.d/50_orun")
+            run_command(child, "echo " + shlex.quote(repo_url) + " > /etc/pkg.d/50_orun")
+            run_command(child, "mv /etc/pkg.d/50_redox /tmp/orun-disabled-50_redox")
             run_command(child, "pkg test", timeout=90)
-            # The image-provided daemon is part of the desktop dependency
-            # graph, so never remove or update it in place. Exercise a clean
-            # repository installation in an isolated disposable sysroot.
-            target = os.environ.get("REDOX_ARCH", "x86_64") + "-unknown-redox"
-            install_root = "/tmp/orun-sftp-package-install"
-            run_command(
+            update_output = run_command(
                 child,
-                f"mkdir -p {install_root}/etc/pkg.d {install_root}/etc/pkg",
-            )
-            run_command(
-                child,
-                "printf '%s\\n' "
-                + shlex.quote(f'machine_target = "{target}"')
-                + f" > {install_root}/etc/pkg/packages.toml",
-            )
-            run_command(
-                child,
-                f"echo {repo_url} > {install_root}/etc/pkg.d/50_orun",
-            )
-            install_output = run_command(
-                child,
-                f"cd {install_root} && pkg --curl --yes install orun-sftp-daemon",
+                "pkg --curl --yes update orun-sftp-daemon",
                 timeout=300,
             )
-            if re.search(r"(?i)(error:|aborting changes|download error)", install_output):
+            if re.search(r"(?i)(error:|aborting changes|download error)", update_output):
                 raise RuntimeError(
-                    "pkgutils reported a failed isolated repository installation "
-                    f"despite its zero exit status: {install_output[-4000:]!r}"
+                    "pkgutils reported a failed WS-10 package update despite its zero "
+                    f"exit status: {update_output[-4000:]!r}"
                 )
+
+            target = os.environ.get("REDOX_ARCH", "x86_64") + "-unknown-redox"
             metadata_url = f"{repo_url}/{target}/orun-sftp-daemon.toml"
             metadata_output = run_command(
                 child,
@@ -289,7 +277,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                     f"{metadata_output[-2000:]!r}"
                 )
             package_state = run_command(
-                child, f"cat {install_root}/etc/pkg/packages.toml", timeout=30
+                child, "cat /etc/pkg/packages.toml", timeout=30
             )
             installed_section = re.search(
                 r"(?ms)^\[installed\.orun-sftp-daemon\]\s*(.*?)(?=^\[|\Z)",
@@ -297,7 +285,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             )
             if installed_section is None:
                 raise RuntimeError(
-                    "isolated pkgutils state has no orun-sftp-daemon installation"
+                    "guest pkgutils state has no orun-sftp-daemon installation after update"
                 )
             installed_hash = re.search(
                 r'(?m)^blake3 = "([0-9a-f]{64})"$',
@@ -305,26 +293,20 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             )
             if installed_hash is None or installed_hash.group(1) != remote_hash.group(1):
                 raise RuntimeError(
-                    "isolated installed package BLAKE3 does not match signed repository "
-                    f"metadata: installed={installed_hash.group(1) if installed_hash else None}, "
+                    "updated package BLAKE3 does not match signed WS-10 repository metadata: "
+                    f"installed={installed_hash.group(1) if installed_hash else None}, "
                     f"repository={remote_hash.group(1)}"
                 )
-            installed_list = run_command(
-                child, f"cd {install_root} && pkg list", timeout=30
-            )
+            installed_list = run_command(child, "pkg list", timeout=30)
             if "orun-sftp-daemon" not in installed_list:
-                raise RuntimeError("isolated pkg list does not contain orun-sftp-daemon")
-            output = run_command(
-                child, f"ls {install_root}/usr/bin/orun-sftp-daemon", timeout=30
-            )
-            if f"{install_root}/usr/bin/orun-sftp-daemon" not in output:
-                raise RuntimeError("isolated repository installation did not create the daemon binary")
-            output = run_command(child, f"cd {install_root} && pkg info orun-sftp-daemon", timeout=30)
-            if "orun-sftp-daemon" not in output:
-                raise RuntimeError("isolated pkg info did not report the repository-installed SFTP daemon")
+                raise RuntimeError("guest pkg list does not contain orun-sftp-daemon after update")
             output = run_command(child, "ls /usr/bin/orun-sftp-daemon", timeout=30)
             if "/usr/bin/orun-sftp-daemon" not in output:
                 raise RuntimeError("repository-updated SFTP daemon binary is missing")
+            output = run_command(child, "pkg info orun-sftp-daemon", timeout=30)
+            if "orun-sftp-daemon" not in output:
+                raise RuntimeError("pkg info did not report the repository-updated SFTP daemon")
+            run_command(child, "mv /tmp/orun-disabled-50_redox /etc/pkg.d/50_redox")
 
             run_command(
                 child,
