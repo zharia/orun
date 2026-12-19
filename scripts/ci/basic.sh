@@ -199,13 +199,26 @@ broad_manifest = [
     '            !.cache/redox/build/podman/.cache/sccache',
     '            !.cache/redox/build/x86_64/desktop/harddrive.img',
 ]
-for label, workflow, expected_count in [('producer', producer, 2), ('consumer legacy fallback', consumer, 1), ('legacy consumer', legacy, 1)]:
+safe_broad_manifest = [
+    '            .cache/redox',
+    '            !.cache/redox/recipes/**/source',
+    '            !.cache/redox/recipes/**/source.tar.gz',
+    '            !.cache/redox/build/id_ed25519.toml',
+    '            !.cache/redox/build/id_ed25519.pub.toml',
+    '            !.cache/redox/build/podman/.cache/sccache',
+    '            !.cache/redox/build/x86_64/desktop/harddrive.img',
+]
+for label, workflow, expected_count, manifest in [
+    ('producer', producer, 2, safe_broad_manifest),
+    ('consumer legacy fallback', consumer, 1, broad_manifest),
+    ('legacy consumer', legacy, 1, safe_broad_manifest),
+]:
     lines = workflow.splitlines()
     starts = [i for i, line in enumerate(lines) if line.strip() == '.cache/redox']
     assert len(starts) >= expected_count, f'{label} broad cache manifest missing'
     for start in starts:
-        block = lines[start:start + len(broad_manifest)]
-        assert block == broad_manifest, f'{label} broad cache manifest differs: {block!r}'
+        block = lines[start:start + len(manifest)]
+        assert block == manifest, f'{label} broad cache manifest differs: {block!r}'
 
 compact = Path('scripts/redox/sftp-cache-paths.txt').read_text().splitlines()
 required = [
@@ -241,6 +254,11 @@ assert consumer.count('path: ${{ steps.sftp-cache-paths.outputs.paths }}') == 2
 assert 'key: ws10-redox-sftp-${{ runner.os }}-${{ github.sha }}' in consumer
 assert 'steps.sftp-cache.outputs.cache-matched-key == \'\'' in consumer
 assert 'rm -f build/container.tag' in consumer, 'legacy cache must not leave a stale container stamp without its OCI image'
+assert 'actions: write' in consumer
+assert 'Discard legacy cached package-signing key' in consumer
+assert 'rm -f .cache/redox/build/id_ed25519.toml .cache/redox/build/id_ed25519.pub.toml' in consumer
+assert 'Purge legacy broad caches containing package-signing keys' in consumer
+assert 'gh api --paginate' in consumer and 'gh api --method DELETE' in consumer
 assert 'cancel-in-progress: true' in consumer
 assert 'actions/cache/save@v4' in consumer
 assert 'steps.package-build.outcome == \'success\'' in consumer
@@ -360,14 +378,17 @@ def cache_manifest(source, step_name):
     section = source.split(step_name, 1)[1].split('key:', 1)[0]
     return [line.strip() for line in section.split('path: |', 1)[1].splitlines() if line.strip()]
 producer_manifest = cache_manifest(producer, 'Restore Redox source and build cache')
-assert producer_manifest == cache_manifest(workflow, 'Restore legacy broad Redox cache for migration'), 'legacy cache migration must use the exact producer manifest'
-assert producer_manifest == cache_manifest(legacy, 'Restore compatible Redox build cache'), 'legacy guest workflow must remain compatible with the producer cache'
+assert producer_manifest == safe_broad_manifest, 'Build Redox cache must exclude package signing keys'
+assert cache_manifest(workflow, 'Restore legacy broad Redox cache for migration') == broad_manifest, 'one-time legacy guest fallback must match the previous guest cache manifest'
+assert producer_manifest == cache_manifest(legacy, 'Restore compatible Redox build cache'), 'legacy guest workflow must use the signing-key-excluding producer manifest'
 compact_manifest = Path('scripts/redox/sftp-cache-paths.txt').read_text().splitlines()
 assert compact_manifest and '.cache/redox/.git' in compact_manifest and '.cache/redox/.config' in compact_manifest
 assert '!.cache/redox/build/podman/.cache/sccache' in compact_manifest
 assert '.cache/redox/prefix/x86_64-unknown-redox' in compact_manifest
 assert '.cache/redox/recipes/libs/libssh2/target' in compact_manifest
 assert '.cache/redox/recipes/core/orun-sftp-daemon/target' in compact_manifest
+assert '.cache/redox/build/id_ed25519.toml' not in compact_manifest
+assert '.cache/redox/build/id_ed25519.pub.toml' not in compact_manifest
 assert '.cache/redox/build/x86_64/desktop/harddrive.img' not in compact_manifest
 PY
 ! grep -q '^  push:' .github/workflows/ws10-redox-guest-integration.yml

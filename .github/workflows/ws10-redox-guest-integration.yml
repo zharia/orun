@@ -37,6 +37,8 @@ jobs:
             .cache/redox
             !.cache/redox/recipes/**/source
             !.cache/redox/recipes/**/source.tar.gz
+            !.cache/redox/build/id_ed25519.toml
+            !.cache/redox/build/id_ed25519.pub.toml
             !.cache/redox/build/podman/.cache/sccache
             !.cache/redox/build/x86_64/desktop/harddrive.img
           key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-ws10-guest-${{ github.run_id }}
