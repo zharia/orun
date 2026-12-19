@@ -142,6 +142,7 @@ jobs:
             echo '- A successful image build does not establish that the guest boots or reaches userspace.'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # Record the actual archive size in cache-action logs; this step reports the uncompressed footprint.
       - name: Report resumable cache footprint
         if: always()
         shell: bash
