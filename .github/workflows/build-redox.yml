@@ -45,9 +45,9 @@ jobs:
             !.cache/redox/build/id_ed25519.pub.toml
             !.cache/redox/build/podman/.cache/sccache
             !.cache/redox/build/x86_64/desktop/harddrive.img
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh', 'scripts/redox/common.sh', 'scripts/redox/prepare.sh', 'scripts/redox/ensure-container-toolchain.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: redox-build-v2-${{ runner.os }}-${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh', 'scripts/redox/common.sh', 'scripts/redox/prepare.sh', 'scripts/redox/ensure-container-toolchain.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            redox-build-${{ runner.os }}-
+            redox-build-v2-${{ runner.os }}-
 
       - name: Validate cached Redox build inputs
         shell: bash
@@ -171,7 +171,7 @@ jobs:
             !.cache/redox/build/id_ed25519.pub.toml
             !.cache/redox/build/podman/.cache/sccache
             !.cache/redox/build/x86_64/desktop/harddrive.img
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh', 'scripts/redox/common.sh', 'scripts/redox/prepare.sh', 'scripts/redox/ensure-container-toolchain.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: redox-build-v2-${{ runner.os }}-${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh', 'scripts/redox/common.sh', 'scripts/redox/prepare.sh', 'scripts/redox/ensure-container-toolchain.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload build evidence
         if: always()

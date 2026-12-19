@@ -41,10 +41,10 @@ jobs:
             !.cache/redox/build/id_ed25519.pub.toml
             !.cache/redox/build/podman/.cache/sccache
             !.cache/redox/build/x86_64/desktop/harddrive.img
-          key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-ws10-guest-${{ github.run_id }}
+          key: redox-build-v2-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-ws10-guest-${{ github.run_id }}
           restore-keys: |
-            redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
-            redox-build-${{ runner.os }}-
+            redox-build-v2-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
+            redox-build-v2-${{ runner.os }}-
 
       - name: Install missing CI build and guest-test prerequisites
         shell: bash
