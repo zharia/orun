@@ -11,7 +11,9 @@
         "scripts/redox/generate-wallpaper.py",
         "config/branding/assets/README.md"
       ],
-      "outputs": []
+      "outputs": [
+        "L1 identity bundle: brand.json, asset-manifest.json, usr/share/ui/background.png"
+      ]
     },
     "L2": {
       "name": "guest-filesystem-overlay",
@@ -23,7 +25,9 @@
         "config/branding/overlay/overlay.json",
         "scripts/redox/compose-branding-overlay.py"
       ],
-      "outputs": []
+      "outputs": [
+        "L2 staged overlay tree and composition-manifest.json"
+      ]
     }
   }
 }
