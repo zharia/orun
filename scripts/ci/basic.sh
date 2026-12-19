@@ -67,6 +67,10 @@ grep -Fq 'storage/REDOX_SFTP_CLIENT_SCHEME.md' docs/specifications/README.md
 grep -q 'Initial review prioritisation' docs/specifications/security/THREAT_MODEL.md
 grep -q 'M0 review record' docs/specifications/security/THREAT_MODEL.md
 grep -q 'actions: read' .github/workflows/pages.yml
+test -s tests/website/visual-smoke.mjs
+grep -Fq 'playwright@1.66.1' .github/workflows/pages.yml
+grep -Fq 'node tests/website/visual-smoke.mjs' .github/workflows/pages.yml
+grep -Fq 'website-browser-qa-' .github/workflows/pages.yml
 ! grep -Fq "      - 'config/redox.env'" .github/workflows/redox-boot-verification.yml
 
 source config/redox.env
