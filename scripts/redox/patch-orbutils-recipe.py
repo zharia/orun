@@ -41,11 +41,11 @@ root = Path(sys.argv[1])
 def replace(rel, old, new):
     path = root / rel
     text = path.read_text(encoding="utf-8")
-    if new in text:
-        return
     if old not in text:
+        if new in text:
+            return
         raise SystemExit(f"Orun branding patch context mismatch: {rel}")
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+    path.write_text(text.replace(old, new), encoding="utf-8")
 
 replace("launcher/src/theme.rs",
     "Color::rgba(0x1B, 0x1B, 0x1B, 224)",
