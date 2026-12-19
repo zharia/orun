@@ -54,6 +54,13 @@ grep -Fq 'LEGACY_REDOX_CACHE_FINGERPRINT:' .github/workflows/build-redox.yml
 test "$(grep -Fc '!.cache/redox/build/podman/.cache/sccache' .github/workflows/build-redox.yml)" -eq 2
 grep -Fq "hashFiles('config/redox.env')" .github/workflows/build-redox.yml
 grep -q 'kernel_source_revision=' scripts/redox/build.sh
+grep -Fq 'capture-container-provenance.sh' scripts/redox/build.sh
+grep -Fq 'scripts/redox/capture-container-provenance.sh' .github/workflows/build-redox.yml
+grep -Fq '1c2fd3096624441883bc13fd646c376664b3ee8a990fde0f6246e567349512e9' patches/redox/0005-pin-debian-build-container.patch
+grep -Fq 'snapshot.debian.org/archive/debian/20261218T000000Z' patches/redox/0005-pin-debian-build-container.patch
+bash -n scripts/redox/capture-container-provenance.sh
+bash -n scripts/ci/test-redox-container-patch.sh
+bash scripts/ci/test-redox-container-patch.sh
 grep -q 'unzip -p "\$evidence_zip" .*/run.env' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'Skipping legacy/incompatible Redox image' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'workflow_run:' .github/workflows/ws10-redox-sftp-guest.yml
