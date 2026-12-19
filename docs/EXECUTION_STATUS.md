@@ -51,13 +51,13 @@ The producer restore/save and guest restore/save manifests are now aligned exact
 
 ## Source/build cache diagnosis and correction
 
-The previous Build Redox run restored 14,877,738,546 bytes and saved 14,878,510,430 bytes. Its cache diagnostics measured 41 GiB uncompressed, including a 7.9 GiB `.cache/redox/build/podman` graphroot. The old cache manifest excluded only the nested sccache directory, so it unintentionally retained the Podman OCI layers despite the documentation saying the base container was not cached. The guest consumer then reported `Cache not found`; it had to bootstrap package toolchain dependencies again.
+The previous Build Redox run restored 14,877,738,546 bytes and saved 14,878,510,430 bytes. Its cache diagnostics measured 41 GiB uncompressed, including a 7.9 GiB `.cache/redox/build/podman` persistent container `/root` toolchain home. This directory contains rustup, Rust toolchains and Cargo state and must remain cached; it is not the Podman graphroot. The previous cache manifest excluded only mutable sccache and recipe sources were still included in that historic archive. The guest consumer then reported `Cache not found`; it had to bootstrap package toolchain dependencies again.
 
 The cache miss had two related causes: the producer's restore and save steps had diverged, and the guest consumer's path manifest did not match the producer. GitHub cache versioning includes the path manifest, so a matching key prefix cannot overcome different include/exclude paths. The old archive also retained the 7.9 GiB Podman graphroot and was too large to be a reliable shared cache.
 
 The producer restore/save and guest restore/save now use the identical compact manifest, excluding:
 - pinned recipe source checkouts and source archives;
-- the entire Podman graphroot, including OCI layers and sccache;
+- mutable sccache contents while retaining the container `/root` toolchain home;
 - the final disk image, which remains a separate immutable artifact.
 
 Build Redox seeds the shared cache when an explicitly authorised image build occurs; a successful WS-10 package build can also seed its own compact cache key. Both cache paths are independent of the Redox disk image and neither guest package compilation nor cache maintenance invokes the OS image build. The compact archive size and a subsequent consumer cache hit remain unverified.
