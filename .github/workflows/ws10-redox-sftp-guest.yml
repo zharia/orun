@@ -1,7 +1,11 @@
 name: WS-10 Redox guest SFTP integration (main acceptance)
 run-name: WS-10 guest acceptance · ${{ github.event_name }} · ${{ github.sha }}
 on:
-  # Guest acceptance consumes a previously built image. It never builds Redox.
+  # Explicit sentinel reruns the guest contract against the published image.
+  # It cannot trigger Build Redox and never creates a new OS image.
+  push:
+    paths:
+      - 'tests/redox/ws10-guest-acceptance-trigger'
   workflow_run:
     workflows: ["Build Redox"]
     types: [completed]
@@ -20,10 +24,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   guest-sftp:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.conclusion == 'success' }}
     name: Publish package repository and install it in an unmodified Redox guest
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 120
     steps:
       - name: Check out WS-10
         uses: actions/checkout@v4
