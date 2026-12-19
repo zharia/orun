@@ -102,6 +102,8 @@ class OrbutilsRecipePatchTests(unittest.TestCase):
             self.assertIn("Color::rgb(2, 10, 19)", login)
             self.assertIn("/usr/share/ui/background.png", background)
             self.assertIn("/usr/share/ui/background.jpg", background)
+            self.assertIn('for name in &["/usr/share/ui/background.png", "/usr/share/ui/background.jpg"] {\\n        if PathBuf::from(name).is_file() {\\n            return (*name).to_string();\\n        }\\n    }\\n', background)
+            self.assertNotIn(r"\\n", background)
             before = {rel: (source / rel).read_bytes() for rel in files}
             repeated = subprocess.run(
                 [sys.executable, "-", str(source)],
