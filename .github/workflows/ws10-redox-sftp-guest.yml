@@ -329,7 +329,7 @@ jobs:
             .cache/redox
             !.cache/redox/recipes/**/source
             !.cache/redox/recipes/**/source.tar.gz
-            !.cache/redox/build/podman
+            !.cache/redox/build/podman/.cache/sccache
             !.cache/redox/build/x86_64/desktop/harddrive.img
           key: ws10-redox-build-${{ runner.os }}-${{ github.sha }}
       - name: Verify patched libssh2 source flags
