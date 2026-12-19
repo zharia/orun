@@ -1,6 +1,6 @@
 # WS-10 Redox SFTP implementation and acceptance audit
 
-**Status:** libssh2 transport, Redox scheme adapter and host acceptance are implemented; the kernel ABI pin is satisfied by published image #50477156823. Final live guest filesystem acceptance is running against that existing image; no further OS build is required.  
+**Status:** libssh2 transport, Redox scheme adapter and host acceptance are implemented; the kernel ABI pin is satisfied by published image #50477156823. Final live guest filesystem acceptance is running against that existing image; no further OS build is required.
 **Scope:** Outbound SFTP client scheme only. No inbound SFTP server or local filesystem export.
 
 This document is the current authoritative audit. Earlier investigative checklists and hypotheses have been consolidated here; they must not be treated as still-open work when later evidence has resolved them.
