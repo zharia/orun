@@ -219,8 +219,10 @@ python3 - <<'PY'
 from pathlib import Path
 workflow = Path('.github/workflows/redox-boot-verification.yml').read_text()
 assert "github.event_name == 'push'" in workflow, 'explicit cached-image boot trigger is not enabled'
-push = workflow.split('  push:\\n', 1)[1].split('  workflow_run:', 1)[0]
-assert push == "    paths:\\n      - 'tests/redox/boot-verification-trigger'\\n", 'boot verification may only be push-triggered by its explicit sentinel'
+lines = workflow.splitlines()
+index = lines.index('  push:')
+assert lines[index:index + 3] == ['  push:', '    paths:', "      - 'tests/redox/boot-verification-trigger'"], 'boot verification may only be push-triggered by its explicit sentinel'
+assert lines[index + 3] == '  workflow_run:'
 PY
 ! grep -q '^  push:' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -q '^  push:' .github/workflows/ws10-redox-guest-integration.yml
