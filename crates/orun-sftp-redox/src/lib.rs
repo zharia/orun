@@ -625,6 +625,47 @@ impl SchemeSync for SftpScheme {
         Ok(buf)
     }
 
+    fn frename(
+        &mut self,
+        id: usize,
+        path: &str,
+        _ctx: &CallerCtx,
+    ) -> Result<usize> {
+        // relibc may issue the descriptor-based Frename operation for rename()
+        // rather than Frenameat. Keep both protocol entry points equivalent.
+        let handle = u64::try_from(id).map_err(|_| Error::new(EBADF))?;
+        let resource = self
+            .handles
+            .get_resource(orun_sftp_core::SchemeHandle::from_raw(handle))
+            .map_err(map_handle_error)?
+            .clone();
+        let (profile, source_path) = match resource {
+            OpenResourceRecord::File(record) => (record.profile, record.path),
+            OpenResourceRecord::Directory(record) => (record.profile, record.path),
+            OpenResourceRecord::Stat(record) => (record.profile, record.path),
+        };
+        let source = SchemePath::from_parts(profile.clone(), source_path);
+        let destination = self.resolve_at(0, path)?;
+        let source_resolved = self.resolved(&source)?;
+        let destination_resolved = self.resolved(&destination)?;
+        if source_resolved.profile != destination_resolved.profile {
+            return Err(Error::new(EXDEV));
+        }
+        if source.remote_path().is_root() || destination.remote_path().is_root() {
+            return Err(Error::new(EBUSY));
+        }
+        self.backends
+            .get_mut(&profile)
+            .ok_or(Error::new(ENOENT))?
+            .rename(
+                &source_resolved.remote_path,
+                &destination_resolved.remote_path,
+                true,
+            )
+            .map_err(map_backend_error)?;
+        Ok(0)
+    }
+
     fn frenameat(
         &mut self,
         old_dir: usize,
