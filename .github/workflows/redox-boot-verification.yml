@@ -1,6 +1,11 @@
 name: Redox Boot Verification
 
 on:
+  # A single explicit sentinel can re-run boot acceptance against the cached image.
+  # General pushes never launch QEMU and this workflow never builds Redox.
+  push:
+    paths:
+      - 'tests/redox/boot-verification-trigger'
   workflow_run:
     workflows: ["Build Redox"]
     types: [completed]
@@ -23,7 +28,7 @@ concurrency:
 
 jobs:
   boot:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.conclusion == 'success' }}
     name: Boot Redox and verify persistent guest state
     runs-on: ubuntu-24.04
     timeout-minutes: 15
