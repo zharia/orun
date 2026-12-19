@@ -83,10 +83,21 @@ try {
   assert.ok(images.every(image => image.loaded),
     `One or more homepage/industry photographs failed to load: ${JSON.stringify(images)}`);
 
+  assert.match(await page.locator('.home-hero-visual .photo-credit').innerText(), /Taylor Vick.*Unsplash/i);
   await page.screenshot({ path: `${output}/home-desktop.png`, fullPage: true });
   await page.goto(url('/orun/why/'), { waitUntil: 'networkidle' });
   assert.match(await page.locator('main h1').innerText(), /fragile/i);
+  assert.match(await page.locator('.parallax-credit').innerText(), /Maxim Tolchinskiy.*Unsplash/i);
+  const parallaxBackground = await page.locator('.parallax-section')
+    .evaluate(el => getComputedStyle(el).backgroundImage);
+  assert.ok(parallaxBackground.includes('photo-1757612568240-365fc4c4834f'),
+    `Unexpected Why-page parallax source: ${parallaxBackground}`);
+  await page.waitForFunction(() => performance.getEntriesByType('resource')
+    .some(entry => entry.name.includes('photo-1757612568240-365fc4c4834f')));
   await page.screenshot({ path: `${output}/why-desktop.png`, fullPage: true });
+  await page.goto(url('/orun/security-operations/'), { waitUntil: 'networkidle' });
+  assert.match(await page.locator('.hero-visual figcaption').innerText(), /imgix.*Unsplash/i);
+  await page.screenshot({ path: `${output}/security-operations-desktop.png`, fullPage: true });
   await page.goto(url('/orun/applications/'), { waitUntil: 'networkidle' });
   assert.match(await page.locator('main h1').innerText(), /industr/i);
   await page.screenshot({ path: `${output}/applications-desktop.png`, fullPage: true });
@@ -99,6 +110,11 @@ try {
   await page.goto(url('/orun/why/'), { waitUntil: 'networkidle' });
   const attachment = await page.locator('.parallax-section').evaluate(el => getComputedStyle(el).backgroundAttachment);
   assert.equal(attachment, 'scroll');
+  const fadeDuration = await page.evaluate(() =>
+    getComputedStyle(document.documentElement, '::view-transition-new(root)').animationDuration);
+  const fadeMilliseconds = Number.parseFloat(fadeDuration) * (fadeDuration.includes('ms') ? 1 : 1000);
+  assert.ok(fadeMilliseconds <= 1,
+    `Site-wide page transition ignores reduced motion: ${fadeDuration}`);
   await page.goto(base, { waitUntil: 'networkidle' });
   const accordionTransition = await page.locator('.image-accordion-item').first()
     .evaluate(el => getComputedStyle(el).transitionDuration);
@@ -125,10 +141,20 @@ try {
   await mobile.waitForFunction(() => document.querySelector('.mobile-nav > summary')?.getAttribute('aria-expanded') === 'false');
   assert.equal(await menu.getAttribute('aria-expanded'), 'false');
   assert.equal(await menu.evaluate(el => el === document.activeElement), true);
+  await menu.click();
+  await mobile.waitForFunction(() => document.querySelector('.mobile-nav > summary')?.getAttribute('aria-expanded') === 'true');
+  await mobile.locator('#mobile-menu a[href="/orun/applications/"]').click();
+  await mobile.waitForURL('**/orun/applications/');
+  assert.equal(await mobile.locator('.mobile-nav').evaluate(el => el.open), false);
 
   await mobile.goto(url('/orun/applications/'), { waitUntil: 'networkidle' });
   await noHorizontalOverflow(mobile, 'mobile applications directory');
   await mobile.screenshot({ path: `${output}/applications-mobile.png`, fullPage: true });
+  await mobile.goto(url('/orun/why/'), { waitUntil: 'networkidle' });
+  const mobileParallax = await mobile.locator('.parallax-section')
+    .evaluate(el => getComputedStyle(el).backgroundAttachment);
+  assert.equal(mobileParallax, 'scroll');
+  await mobile.screenshot({ path: `${output}/why-mobile.png`, fullPage: true });
   await mobile.goto(base, { waitUntil: 'networkidle' });
   const mobileItems = mobile.locator('[data-image-accordion] .image-accordion-item');
   await mobileItems.nth(1).locator('.image-accordion-toggle').click();
@@ -150,7 +176,7 @@ try {
       'reduced-motion parallax and accordion behaviour',
       'browser runtime error collection',
     ],
-    screenshots: 7,
+    screenshots: 9,
   }, null, 2));
 } finally {
   await browser.close();
