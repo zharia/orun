@@ -1,6 +1,6 @@
 # Execution status
 
-**As of:** 2026-12-19 16:30 UTC  
+**As of:** 2026-12-19 16:36 UTC  
 **Branch:** `main`  
 **Governing rule:** reuse the accepted Redox image. Do not rebuild it without an explicit OS-image change and a manual Build Redox dispatch with a task-specific reason.
 
@@ -49,7 +49,7 @@ The verifier correction on current `main` now:
 - runs `pkg --yes install orun-sftp-daemon` from the test repository;
 - confirms package metadata and executable presence before continuing.
 
-The next sentinel run must pass this package lifecycle, wrong-host-key rejection, valid authentication, scheme registration/listing, root confinement, symlink and dangling-link behaviour, stat/lstat, host-to-guest read, guest write/read-back, absolute and relative rename, truncate, append ordering, unlink, mkdir and rmdir. Preserve per-operation JSON and host/guest diagnostics. WS-10 remains open until this complete live matrix passes.
+Fresh guest run [#50511873855](https://github.com/zharia/orun/actions/runs/50511873855) is now running on commit `60bc82fc`; its compact-cache restore passed and prerequisite installation is in progress. Basic [#50511873887](https://github.com/zharia/orun/actions/runs/50511873887) and Integration [#50511873932](https://github.com/zharia/orun/actions/runs/50511873932) passed on the same commit. This run must pass the package lifecycle, wrong-host-key rejection, valid authentication, scheme registration/listing, root confinement, symlink and dangling-link behaviour, stat/lstat, host-to-guest read, guest write/read-back, absolute and relative rename, truncate, append ordering, unlink, mkdir and rmdir. Preserve per-operation JSON and host/guest diagnostics. WS-10 remains open until this complete live matrix passes.
 
 ## TD-012 — compact cache
 
