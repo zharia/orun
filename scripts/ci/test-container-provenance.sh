@@ -35,7 +35,7 @@ case "$1 $2" in
   "image inspect")
     printf 'image_id=sha256:fixture\nrootfs_layers=[sha256:layer]\n'
     ;;
-  "run")
+  "run --rm")
     cat <<'MANIFEST'
 PRETTY_NAME=Debian GNU/Linux 12 (bookworm)
 
