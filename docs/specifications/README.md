@@ -16,3 +16,4 @@ Specifications define required behaviour and externally observable contracts. Wh
 | Redox SFTP client scheme | [storage/REDOX_SFTP_CLIENT_SCHEME.md](storage/REDOX_SFTP_CLIENT_SCHEME.md) | Implementation; guest acceptance pending |
 
 A draft is not an approved specification. Each specification must identify status, scope, invariants, interfaces, errors, security implications and conformance tests. Drafts require review and explicit acceptance before they become normative.
+- [Redox image build and reuse policy](runtime/REDOX_IMAGE_REUSE_POLICY.md) — explicit authorisation, cached-image selection and CI enforcement.
