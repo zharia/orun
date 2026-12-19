@@ -81,7 +81,7 @@ jobs:
               "image_included": False,
               "image_composition_performed": False,
           }
-          (root / "candidate-manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\\n")
+          (root / "candidate-manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + chr(10))
           print(json.dumps(manifest, sort_keys=True))
           PY
       - name: Publish disposable branding candidate
