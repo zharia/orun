@@ -565,6 +565,10 @@ grep -Fq 'sha256sum "$(basename "$image_archive")" > "$(basename "$image_archive
 
 # WS-10 package publication is an independently executable stage.
 bash -n scripts/redox/build-sftp-package-repository.sh
+bash -n scripts/redox/start-ws10-host-sftp-fixture.sh
+grep -Fq 'scripts/redox/start-ws10-host-sftp-fixture.sh' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'host-sftp:' .github/workflows/ws10-redox-sftp-guest.yml
+! grep -Fq 'Exercise host OpenSSH transport contract' <(sed -n '/  guest-sftp:/,$p' .github/workflows/ws10-redox-sftp-guest.yml)
 grep -Fq 'scripts/redox/build-sftp-package-repository.sh .cache/redox .cache/orun-sftp-package-repo' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'make "r.orun-sftp-daemon,--with-package-deps"' scripts/redox/build-sftp-package-repository.sh
 grep -Fq 'Validated ' scripts/redox/build-sftp-package-repository.sh

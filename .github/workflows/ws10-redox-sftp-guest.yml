@@ -23,6 +23,51 @@ concurrency:
   group: ws10-redox-guest-sftp
   cancel-in-progress: true
 jobs:
+  host-sftp:
+    name: Host OpenSSH SFTP transport acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out WS-10
+        uses: actions/checkout@v4
+      - name: Install OpenSSH server
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v sshd >/dev/null 2>&1; then
+            sudo apt-get -o Acquire::Retries=3 update
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends openssh-server
+          fi
+          command -v sshd
+          command -v ssh-keygen
+      - name: Start isolated chrooted OpenSSH SFTP fixture
+        shell: bash
+        run: bash scripts/redox/start-ws10-host-sftp-fixture.sh
+      - name: Exercise host OpenSSH transport contract
+        shell: bash
+        env:
+          ORUN_SFTP_TEST_HOST: 127.0.0.1
+          ORUN_SFTP_TEST_PORT: "2222"
+          ORUN_SFTP_TEST_USERNAME: runner
+        run: |
+          set -euo pipefail
+          python3 engineering/acceptance/run.py --stage host-integration --evidence .orun/evidence/host-integration
+      - name: Normalise host protocol diagnostics
+        if: always()
+        shell: bash
+        run: |
+          if [[ -s .orun/evidence/host-integration/openssh-protocol.log ]]; then
+            python3 engineering/diagnostics/normalise_sftp.py .orun/evidence/host-integration/openssh-protocol.log --output .orun/evidence/diagnostics/host-sftp-events.jsonl
+          fi
+          python3 engineering/diagnostics/collect.py --output .orun/evidence/diagnostics --input host-integration=.orun/evidence/host-integration --input sshd=/tmp/orun-ws10-sshd.log
+      - name: Upload host transport evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws10-redox-sftp-host-evidence-${{ github.run_id }}
+          path: .orun/evidence/
+          if-no-files-found: warn
+          retention-days: 14
   guest-sftp:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.conclusion == 'success' }}
     name: Publish package repository and install it in an unmodified Redox guest
@@ -373,67 +418,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
-      - name: Prepare the chrooted OpenSSH SFTP server
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo mkdir -p /var/lib/orun-sftp-root/home/runner /var/lib/orun-sftp-root/outside /run/sshd
-          sudo chown root:root /var/lib/orun-sftp-root /var/lib/orun-sftp-root/home /var/lib/orun-sftp-root/outside
-          sudo chmod 755 /var/lib/orun-sftp-root /var/lib/orun-sftp-root/home /var/lib/orun-sftp-root/outside
-          sudo chown runner:runner /var/lib/orun-sftp-root/home/runner
-          sudo chmod 755 /var/lib/orun-sftp-root/home/runner
-          printf 'ORUN_FROM_HOST\n' | sudo tee /var/lib/orun-sftp-root/home/runner/from-host.txt >/dev/null
-          sudo chown runner:runner /var/lib/orun-sftp-root/home/runner/from-host.txt
-          sudo chmod 644 /var/lib/orun-sftp-root/home/runner/from-host.txt
-          printf 'OUTSIDE_REMOTE_ROOT\n' | sudo tee /var/lib/orun-sftp-root/outside/secret.txt >/dev/null
-          sudo chmod 644 /var/lib/orun-sftp-root/outside/secret.txt
-          sudo ln -s /outside/secret.txt /var/lib/orun-sftp-root/home/runner/outside-link
-          sudo ln -s /home/runner/does-not-exist /var/lib/orun-sftp-root/home/runner/dangling-link
-          sudo ssh-keygen -q -t ed25519 -N "" -f /tmp/orun-ws10-host-key
-          sudo ssh-keygen -q -t ed25519 -N "" -f /tmp/orun-ws10-wrong-host-key
-          echo "runner:ws10-integration-password" | sudo chpasswd
-          cat > /tmp/orun-ws10-sshd_config <<'EOF'
-          Port 2222
-          LogLevel DEBUG3
-          HostKey /tmp/orun-ws10-host-key
-          PidFile /run/sshd-orun-ws10.pid
-          PasswordAuthentication yes
-          PubkeyAuthentication no
-          KbdInteractiveAuthentication no
-          UsePAM no
-          PermitRootLogin no
-          AllowUsers runner
-          StrictModes yes
-          Subsystem sftp internal-sftp
-          Match User runner
-              ChrootDirectory /var/lib/orun-sftp-root
-              ForceCommand internal-sftp
-              AllowTcpForwarding no
-              X11Forwarding no
-              PermitTunnel no
-              AllowAgentForwarding no
-          EOF
-          sudo /usr/sbin/sshd -t -f /tmp/orun-ws10-sshd_config
-          sudo /usr/sbin/sshd -f /tmp/orun-ws10-sshd_config -E /tmp/orun-ws10-sshd.log
-          for attempt in $(seq 1 30); do
-            if timeout 1 bash -c '</dev/tcp/127.0.0.1/2222' 2>/dev/null; then break; fi
-            sleep 1
-          done
-          timeout 1 bash -c '</dev/tcp/127.0.0.1/2222'
-          {
-            echo "ORUN_SFTP_TEST_HOST_KEY=$(sudo cat /tmp/orun-ws10-host-key.pub)"
-            echo "ORUN_SFTP_TEST_WRONG_HOST_KEY=$(sudo cat /tmp/orun-ws10-wrong-host-key.pub)"
-            echo "ORUN_SFTP_TEST_PASSWORD=ws10-integration-password"
-          } >> "$GITHUB_ENV"
-      - name: Exercise host OpenSSH transport contract
-        shell: bash
-        env:
-          ORUN_SFTP_TEST_HOST: 127.0.0.1
-          ORUN_SFTP_TEST_PORT: "2222"
-          ORUN_SFTP_TEST_USERNAME: runner
-        run: |
-          set -euo pipefail
-          python3 engineering/acceptance/run.py --stage host-integration --evidence .orun/evidence/host-integration
       - name: Serve the published package repository to the guest
         shell: bash
         run: |
