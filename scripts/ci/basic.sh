@@ -23,8 +23,10 @@ assignment = next(
 )
 pattern = ast.literal_eval(assignment.value.args[0])
 prompt = re.compile(pattern)
-assert prompt.search("user: /# "), "plain Redox shell prompt is not recognised"
-assert prompt.search("\x1b[1;32muser: /home/user# \x1b[0m"), "ANSI-coloured Redox prompt is not recognised"
+assert prompt.search("user: /# "), "plain Redox root-style shell prompt is not recognised"
+assert prompt.search("\x1b[1;32muser: /home/user# \x1b[0m"), "ANSI-coloured Redox root-style prompt is not recognised"
+assert prompt.search("user:~$ "), "plain Redox user shell prompt is not recognised"
+assert prompt.search("\x1b]0;user: /home/user\x07\x1b[1;38;5;85muser\x1b[39m:\x1b[38;5;75m~\x1b[39m$ \x1b[0m"), "actual ANSI Redox user prompt is not recognised"
 assert not prompt.search(">>>"), "obsolete prompt must not be accepted"
 PY
 grep -q 'qemu-system-x86_64' scripts/redox/verify-boot.py
