@@ -36,6 +36,19 @@ jobs:
       - name: Validate shell automation
         run: bash scripts/ci/basic.sh
 
+      - name: Guard isolated OrbUtils package build boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n scripts/redox/build-orbutils-package.sh
+          grep -Fq 'make -C "$REDOX_CHECKOUT" "r.orbutils"' scripts/redox/build-orbutils-package.sh
+          ! grep -Eq 'scripts/redox/build\.sh|make all|harddrive\.img|make image' scripts/redox/build-orbutils-package.sh
+          grep -Fq 'ORUN_PACKAGE_BUILD_REASON' scripts/redox/build-orbutils-package.sh
+          grep -Fq 'workflow_dispatch:' .github/workflows/build-orbutils-package.yml
+          grep -Fq 'bash scripts/redox/build-orbutils-package.sh' .github/workflows/build-orbutils-package.yml
+          grep -Fq '!.cache/redox/build/x86_64/desktop/harddrive.img' .github/workflows/build-orbutils-package.yml
+          grep -Fq 'package-archives.sha256' scripts/redox/build-orbutils-package.sh
+
       - name: Rust formatting and focused unit tests
         shell: bash
         run: |
