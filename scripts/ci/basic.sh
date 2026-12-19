@@ -53,7 +53,7 @@ grep -Fq 'REDOX_CACHE_FINGERPRINT:' .github/workflows/build-redox.yml
 grep -Fq "patches/redox/*.patch', 'scripts/redox/build.sh'" .github/workflows/build-redox.yml
 grep -Fq 'key: redox-build-' .github/workflows/build-redox.yml
 grep -Fq 'LEGACY_REDOX_CACHE_FINGERPRINT:' .github/workflows/build-redox.yml
-test "$(grep -Fc '!.cache/redox/build/podman' .github/workflows/build-redox.yml)" -eq 2
+test "$(grep -Fc '!.cache/redox/build/podman/.cache/sccache' .github/workflows/build-redox.yml)" -eq 2
 grep -Fq "hashFiles('config/redox.env')" .github/workflows/build-redox.yml
 grep -q 'kernel_source_revision=' scripts/redox/build.sh
 grep -Fq 'capture-container-provenance.sh' scripts/redox/build.sh
