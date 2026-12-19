@@ -14,15 +14,15 @@ mkdir -p "$out"
   printf 'dirty_entries=%s\n' "$(git -C "$redox_checkout" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
 } > "$out/source-revision.txt"
 git -C "$redox_checkout" submodule status --recursive > "$out/git-submodules.txt" 2>&1 || true
-find "$redox_checkout" \\( -type d -name .git -prune -print0 \\) -o \\( -type f -name .git -print0 \\) |
+find "$redox_checkout" \( -type d -name .git -prune -print0 \) -o \( -type f -name .git -print0 \) |
   while IFS= read -r -d '' git_marker; do
     repo_dir="$(dirname "$git_marker")"
     remote="$(git -C "$repo_dir" remote get-url origin 2>/dev/null || echo unknown)"
     revision="$(git -C "$repo_dir" rev-parse HEAD 2>/dev/null || echo unknown)"
     dirty="$(git -C "$repo_dir" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
-    printf '%s\\t%s\\t%s\\t%s\\n' "$repo_dir" "$remote" "$revision" "$dirty"
+    printf '%s\t%s\t%s\t%s\\n' "$repo_dir" "$remote" "$revision" "$dirty"
   done | sort > "$out/nested-checkouts.tsv"
-find "$redox_checkout" -type f \\( -name recipe.toml -o -name Cargo.lock \\) -print0 |
+find "$redox_checkout" -type f \( -name recipe.toml -o -name Cargo.lock \) -print0 |
   sort -z | xargs -0 -r sha256sum > "$out/recipe-and-lockfile-sha256.txt"
 
 printf 'captured_at_utc=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$out/capture-status.txt"
