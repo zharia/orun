@@ -244,20 +244,10 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             run_command(child, "mkdir -p /etc/pkg.d")
             run_command(child, f"echo {repo_url} > /etc/pkg.d/50_orun")
             run_command(child, "pkg test", timeout=90)
-            baseline_digest_output = run_command(
-                child, "sha256sum /usr/bin/orun-sftp-daemon", timeout=30
-            )
-            baseline_digest = re.search(r"(?m)^([0-9a-f]{64})\s+", baseline_digest_output)
-            if baseline_digest is None:
-                raise RuntimeError(
-                    "could not capture the image-provided SFTP daemon digest: "
-                    f"{baseline_digest_output[-1500:]!r}"
-                )
-            # The pinned pkgutils Ureq backend fails resolving the archive
-            # download in this Redox guest even though metadata requests succeed.
-            # Force pkgutils' supported cURL backend for the package transaction.
-            # pkg-cli currently reports some download errors but exits zero, so
-            # inspect its output as well as the executable digest below.
+            # The executable may be byte-for-byte identical to the image
+            # build even when the repository package has a newer package hash.
+            # Validate the package manager's authoritative installed BLAKE3
+            # state against the signed repository package metadata instead.
             update_output = run_command(
                 child, "pkg --curl --yes update orun-sftp-daemon", timeout=240
             )
@@ -267,22 +257,40 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                     "despite its zero exit status: "
                     f"{update_output[-4000:]!r}"
                 )
-            installed = run_command(child, "pkg list", timeout=30)
-            if "orun-sftp-daemon" not in installed:
-                raise RuntimeError("pkg update removed orun-sftp-daemon from the installed package list")
-            updated_digest_output = run_command(
-                child, "sha256sum /usr/bin/orun-sftp-daemon", timeout=30
+            target = os.environ.get("REDOX_ARCH", "x86_64") + "-unknown-redox"
+            metadata_url = f"{repo_url}/{target}/orun-sftp-daemon.toml"
+            metadata_output = run_command(
+                child,
+                "curl -fsSL " + shlex.quote(metadata_url)
+                + " -o /tmp/orun-sftp-daemon.toml && cat /tmp/orun-sftp-daemon.toml",
+                timeout=60,
             )
-            updated_digest = re.search(r"(?m)^([0-9a-f]{64})\s+", updated_digest_output)
-            if updated_digest is None:
+            remote_hash = re.search(
+                r'(?m)^blake3 = "([0-9a-f]{64})"$', metadata_output
+            )
+            if remote_hash is None:
                 raise RuntimeError(
-                    "could not capture the repository-updated SFTP daemon digest: "
-                    f"{updated_digest_output[-1500:]!r}"
+                    "signed repository metadata did not expose the daemon BLAKE3 hash: "
+                    f"{metadata_output[-2000:]!r}"
                 )
-            if baseline_digest.group(1) == updated_digest.group(1):
+            package_state = run_command(child, "cat /etc/pkg/packages.toml", timeout=30)
+            installed_section = re.search(
+                r"(?ms)^\\[installed\\.orun-sftp-daemon\\]\\s*(.*?)(?=^\\[|\\Z)",
+                package_state,
+            )
+            if installed_section is None:
                 raise RuntimeError(
-                    "repository update did not replace the image-provided SFTP daemon "
-                    f"(digest unchanged: {baseline_digest.group(1)})"
+                    "pkgutils installed package state has no orun-sftp-daemon entry"
+                )
+            installed_hash = re.search(
+                r'(?m)^blake3 = "([0-9a-f]{64})"$',
+                installed_section.group(1),
+            )
+            if installed_hash is None or installed_hash.group(1) != remote_hash.group(1):
+                raise RuntimeError(
+                    "installed package database hash does not match signed repository "
+                    f"metadata: installed={installed_hash.group(1) if installed_hash else None}, "
+                    f"repository={remote_hash.group(1)}"
                 )
             output = run_command(child, "pkg info orun-sftp-daemon", timeout=30)
             if "orun-sftp-daemon" not in output:
