@@ -35,3 +35,15 @@ The earlier Engineering acceptance run (#50536946475) also reported a failure in
 2. Dispatch **Build OrbUtils package** with a task-specific reason; inspect the produced archive, build log, package manifest and hashes.
 3. If compilation passes, integrate the package into a disposable candidate image only under an explicitly authorised image-build task, then perform QEMU visual and functional acceptance.
 4. Do not promote or replace the accepted image until the M8 acceptance matrix passes.
+
+
+## Package-only preparation hardening (follow-up)
+
+A review of the actual preparation path identified two hidden prerequisites that would have undermined the claimed package-only isolation:
+
+1. `prepare.sh` originally required host `/dev/fuse` and `fusermount` even though a Cookbook package build does not mount or assemble a disk image.
+2. The first package script bootstrapped the container toolchain only when the `redox-base` image was already present. A cold cache therefore had no explicit container-image bootstrap path.
+
+Both are corrected. `prepare.sh` now applies host FUSE checks only to normal image-building preparation; the package script sets `ORUN_PACKAGE_ONLY=1`. The package script explicitly invokes the Redox build system's documented `build/container.tag` target on a cold cache, or `container_touch` for a restored image, then validates/bootstraps the persistent container toolchain before running `make r.orbutils`. This preserves the boundary: container preparation and a single recipe build, not filesystem mounting, image assembly or OS-image replacement. The package workflow cache key now includes the preparation script, and Basic CI guards both conditions.
+
+The Redox build-system reference documents `build/container.tag` as the container bootstrap target and `make r.recipe` as the isolated recipe build. The manual workflow still has not been dispatched; these changes improve the executable path but do not constitute a successful compilation. Basic Testing and Engineering acceptance passed on the preceding revision; fresh runs triggered by these follow-up commits are pending.
