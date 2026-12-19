@@ -705,14 +705,28 @@ impl RemoteFileSystem for Libssh2Backend {
     }
     fn create_directory(&mut self, path: &str, mode: u32) -> Result<(), BackendError> {
         let canonical = self.canonical_new_path(path)?;
+        eprintln!(
+            "orun-sftp-libssh2: MKDIR request path={canonical:?} mode=0o{:o}",
+            mode & 0o7777
+        );
         if self.path_exists(&canonical)? {
+            eprintln!("orun-sftp-libssh2: MKDIR rejected existing path={canonical:?}");
             return Err(BackendError::AlreadyExists);
         }
         retry_ssh(self.request_timeout, || {
             self.sftp
                 .mkdir(Path::new(&canonical), (mode & 0o7777) as i32)
         })
-        .map_err(map_ssh_error)
+        .map_err(|error| {
+            eprintln!(
+                "orun-sftp-libssh2: MKDIR failed path={canonical:?} code={:?} message={}",
+                error.code(),
+                error.message()
+            );
+            map_ssh_error(error)
+        })?;
+        eprintln!("orun-sftp-libssh2: MKDIR succeeded path={canonical:?}");
+        Ok(())
     }
     fn remove_directory(&mut self, path: &str) -> Result<(), BackendError> {
         let canonical = self.canonical_entry_path(path)?;
