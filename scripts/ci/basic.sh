@@ -298,7 +298,7 @@ assert lines[index:index + 3] == ['  push:', '    paths:', "      - 'tests/redox
 assert 'timeout-minutes: 120' in workflow
 prerequisites = Path('scripts/ci/install-redox-guest-prerequisites.sh').read_text()
 assert 'timeout 8m sudo apt-get' in prerequisites and 'timeout 20m sudo env DEBIAN_FRONTEND=noninteractive apt-get install' in prerequisites
-assert 'dpkg-query -W' in workflow and 'missing[@]' in workflow
+assert 'dpkg-query -W' in prerequisites and 'missing[@]' in prerequisites
 assert 'cache-matched-key' in workflow and 'redox_cache_hit=' in workflow
 assert 'Largest cached paths' in workflow and 'find .cache/redox/recipes' in workflow
 producer = Path('.github/workflows/build-redox.yml').read_text()
