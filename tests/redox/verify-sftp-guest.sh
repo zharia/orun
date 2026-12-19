@@ -94,6 +94,8 @@ python3 tests/redox/verify-sftp-guest.py \
 
 test "$(cat /var/lib/orun-sftp-root/home/runner/rename-absolute-target.txt)" = "ORUN_RENAME_ABSOLUTE"
 test "$(cat /var/lib/orun-sftp-root/home/runner/rename-relative-target.txt)" = "ORUN_RENAME_RELATIVE"
+test ! -e /var/lib/orun-sftp-root/home/runner/rename-absolute-source.txt
+test ! -e /var/lib/orun-sftp-root/home/runner/rename-relative-source.txt
 test ! -e /var/lib/orun-sftp-root/home/runner/delete-me.txt
 mkdir -p .orun/evidence
 cp -a "$evidence/." .orun/evidence/
