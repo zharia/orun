@@ -320,18 +320,6 @@ jobs:
           (cd repo && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           rm -rf "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
           cp -a repo "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
-      - name: Save reusable Redox source and compiled-package cache
-        if: always() && steps.package-build.outcome == 'success'
-        uses: actions/cache/save@v4
-        with:
-          # Match the producer/consumer path manifest exactly.
-          path: |
-            .cache/redox
-            !.cache/redox/recipes/**/source
-            !.cache/redox/recipes/**/source.tar.gz
-            !.cache/redox/build/podman/.cache/sccache
-            !.cache/redox/build/x86_64/desktop/harddrive.img
-          key: ws10-redox-build-${{ runner.os }}-${{ github.sha }}
       - name: Verify patched libssh2 source flags
         shell: bash
         run: |
@@ -354,6 +342,7 @@ jobs:
           printf 'Verified libssh2 receive flags: %s\n' "$recv_flags"
           printf 'Verified libssh2 send flags: %s\n' "$send_flags"
       - name: Record Redox build fingerprint for resumable cache
+        id: cache-fingerprint
         if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
         shell: bash
         env:
@@ -361,6 +350,18 @@ jobs:
         run: |
           printf '%s\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
           printf '%s\n' "$GITHUB_SHA" > .cache/redox/.orun-cache-source-revision
+      - name: Save reusable Redox source and compiled-package cache
+        if: always() && steps.package-build.outcome == 'success' && steps.cache-fingerprint.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          # Match the producer/consumer path manifest exactly.
+          path: |
+            .cache/redox
+            !.cache/redox/recipes/**/source
+            !.cache/redox/recipes/**/source.tar.gz
+            !.cache/redox/build/podman/.cache/sccache
+            !.cache/redox/build/x86_64/desktop/harddrive.img
+          key: ws10-redox-build-${{ runner.os }}-${{ github.sha }}
       - name: Upload signed Redox package repository
         uses: actions/upload-artifact@v4
         with:
