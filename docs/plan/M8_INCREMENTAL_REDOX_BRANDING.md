@@ -204,3 +204,12 @@ L2 is a staged overlay artefact only. It is not yet merged into a Redox filesyst
 M8 is complete only when the staged pipeline can build the branded Redox image from pinned inputs, reuse verified caches across repeated runs, rebuild only layers affected by a change, pass all existing operational/security acceptance gates, demonstrate the actual rendered guest identity, leave the host development environment untouched, and retain a tested rollback to the accepted baseline.
 
 A design document, a successful compilation, a wallpaper screenshot or a cache restore alone does not complete M8.
+
+
+## L3 — OrbUtils source pin and visual patch
+
+The pinned Redox build-system revision's OrbUtils recipe named the upstream Git URL but omitted an immutable source revision. The preparation step now patches that recipe to OrbUtils commit `380995d3e29453dbc6e8a30b39fccf085b07f6ee` and injects a narrow source patch into the Cookbook build before Cargo compilation. This is a future-build pin; it is not claimed to be the source revision embedded in the accepted image.
+
+The source patch changes the launcher bar to Ink Black, its highlight to Steel Azure, foreground text to white, and login button colours to Steel Azure, Cool Horizon and Ink Black. It also makes the background service prefer the staged PNG while retaining the JPEG fallback. L1 now emits `login.png` at the path consumed by the login application, and L2 stages it.
+
+The recipe patch is fail-closed on unexpected source context and idempotent for already-patched files. This closes the floating-source and wallpaper activation code gaps, but it is not package or guest acceptance evidence. A Cookbook package build and QEMU visual/functional acceptance remain required. The accepted image was not rebuilt or modified.
