@@ -1,8 +1,8 @@
 # M8 — Incremental Ọ̀run branding for the Redox operating system
 
 **Status:** Implementation underway; no branded image or visual layer has been accepted.
-**Target:** the pinned Redox x86-64 guest image built by this repository.  
-**Design authority:** [Ọ̀run Design Identity](../design/IDENTITY.md) and [Redox guest branding implementation specification](../design/REDOX_GUEST_BRANDING.md).  
+**Target:** the pinned Redox x86-64 guest image built by this repository.
+**Design authority:** [Ọ̀run Design Identity](../design/IDENTITY.md) and [Redox guest branding implementation specification](../design/REDOX_GUEST_BRANDING.md).
 **Baseline:** the currently accepted, unbranded Redox image remains the rollback image and the reference for behavioural equivalence.
 
 ## Objective
@@ -258,7 +258,7 @@ A security review found that L2 checked only the final L1 asset path for symlink
 The first fresh CI run confirmed that the symlinked L1 manifest was rejected, but the diagnostic was generic (“not a regular file”), causing the regression assertion and the shared Engineering acceptance suite to fail. The composer now distinguishes a final-component symlink explicitly. A second audit found that calling `Path.resolve()` on the bundle root before checking it followed a caller-supplied symlink and defeated the root check; the output root had the analogous write-through risk. The composer now preserves the lexical L1 bundle path until checking it and rejects a symlinked output root before resolving it. Regression tests cover symlinked manifest, intermediate directory, bundle root and output root, as well as duplicate overlay destinations.
 
 Pre-correction evidence: Basic Testing [#50553805049](https://github.com/zharia/orun/actions/runs/50553805049) failed only on the manifest diagnostic assertion; Engineering acceptance [#50553805173](https://github.com/zharia/orun/actions/runs/50553805173) failed on that same suite; WS-10 host adapter acceptance [#50553775196](https://github.com/zharia/orun/actions/runs/50553775196) passed. Composer and regression changes are committed as `0a83eab420133f7faf4a55f2c8dbd09d3898bf93` and `65f1b61fba267bf4a8dd9f9dbf55172f99c7e94b`. Fresh Basic and Engineering acceptance on the corrected revision remain required. No image composition, OS rebuild or accepted-image modification was performed.
- 
+
 ### L2 ancestor-path confinement and mapping schema — 2026-12-20
 
 The composer now rejects symlinks in every component of the lexical absolute L1 bundle path and L2 output path, not merely the final component or paths beneath the bundle. This closes redirection through a symlinked parent directory. It also validates the overlay mapping before creating the output tree: the mapping must be a non-empty files array; every record must be an object with non-empty source, target, mode, owner, group and purpose fields; source and target paths must be safe relative paths; and the only currently approved mode is 0644. L1 manifest JSON must be an object before schema fields are accessed.
@@ -266,3 +266,8 @@ The composer now rejects symlinks in every component of the lexical absolute L1 
 Added regression tests for symlinked bundle ancestors, symlinked output ancestors (asserting no redirected output is created), and malformed mapping records. Implementation: `65879a348878da105496617d21a43d4f40e1941e`. Tests: `15e6ba73f502fa58277da3a25d811d867e3e5e19`.
 
 Integration Testing [#50554284011](https://github.com/zharia/orun/actions/runs/50554284011) passed on the test commit. Basic Testing [#50554283962](https://github.com/zharia/orun/actions/runs/50554283962) was still running; patch hygiene passed, shell automation validation was in progress. Do not regard the additional tests as accepted until that run completes successfully. No image composition or OS rebuild was performed; the accepted Redox image remains unchanged.
+
+
+### M8 ancestor-path acceptance correction — 2026-12-20
+
+The first Basic Testing run on the ancestor-path/schema-validation change was cancelled when a subsequent documentation commit arrived. The replacement run exposed two stale diagnostic assertions: bundle-root and output-root tests still expected the pre-component-walk error wording. The composer correctly rejected both symlinks before access; the tests now assert the shared component-walk diagnostic. The same run found trailing whitespace in this plan, now removed. The Engineering acceptance artifact for run [#50554367680](https://github.com/zharia/orun/actions/runs/50554367680) confirms 31 of 33 acceptance tests passed; the two failures were these stale assertions. Documentation-link validation passed. Fresh Basic and Engineering acceptance runs are required after this correction. Integration Testing [#50554284011](https://github.com/zharia/orun/actions/runs/50554284011) and WS-10 host acceptance [#50554269579](https://github.com/zharia/orun/actions/runs/50554269579) passed on the implementation/test lineage. No OS image build or accepted-image modification was performed; baseline SHA-256 remains `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`.
