@@ -92,3 +92,20 @@ This slice does not prepare the Redox checkout, invoke Podman/Make/QEMU, change 
 ## WS-10 decomposition — host acceptance extracted (2026-12-19)
 
 The host OpenSSH transport contract now runs in an independent GitHub Actions job, concurrently with the package-publication/guest workflow. Fixture provisioning moved to scripts/redox/start-ws10-host-sftp-fixture.sh, with explicit prerequisite and runner-account checks, root-owned chroot boundaries, test-only credentials, generated host keys, a validated sshd configuration and a bounded readiness probe. The job runs only the manifest's host-integration stage, normalises protocol evidence and uploads a separate host evidence artifact. The former in-job host fixture and acceptance steps were removed, eliminating duplicated runner state and preventing guest acceptance from depending on host-job processes. Basic CI now checks the script syntax and workflow boundary. This is the second decomposition increment; guest acceptance and diagnostics remain coupled to package publication and are the next boundary. The existing accepted Redox image remains immutable and is not rebuilt.
+
+
+## M8 — L1 asset bundle and L2 overlay composition (2026-12-19)
+
+**State: implemented as isolated host-side build stages; no branded image accepted.**
+
+- `scripts/redox/generate-wallpaper.py` creates original deterministic 1920×1080 RGB PNG artwork using only the Python standard library. The artwork uses dark figured walnut with a restrained Azure horizon; no external image licence is involved.
+- `scripts/redox/branding.py build-assets --output <directory>` builds an L1 bundle outside the source checkout. It emits the wallpaper, canonical `brand.json` and `asset-manifest.json` with SHA-256 hashes, dimensions, generator version and generator/input provenance. It refuses non-empty output directories.
+- `config/branding/overlay/overlay.json` defines the only permitted L2 payload paths, intended owner/group and restrictive 0644 mode.
+- `scripts/redox/compose-branding-overlay.py` verifies every L1 asset against its manifest and composes a separate L2 tree. It rejects symlinks, unsafe paths, undeclared sources and unsafe modes. It records hashes, sizes, owner/group/mode and source manifest identity. It does not chown, write to host system paths or merge into a Redox image.
+- The L1/L2 dependency graph now fingerprints the generator, overlay mapping and composition code. Tests cover deterministic output, dimensions, provenance, staged paths/modes, checksum tampering and refusal to overwrite non-empty destinations.
+
+**Activation limitation:** OrbUtils currently uses `/usr/share/ui/background.jpg` as its system fallback. The generated PNG is staged at `/usr/share/ui/background.png`; this alone does not activate it as the desktop default. A pinned OrbUtils change must explicitly support that PNG fallback or install a correctly encoded JPEG at the existing fallback path. The documentation now states this limitation rather than claiming the wallpaper is visible.
+
+**Safety:** no Redox checkout preparation, Podman/Make/QEMU invocation, OS-image rebuild, host configuration change or accepted-image mutation was performed.
+
+**Validation:** Basic Testing for commit `200c74f588f7b5d4f80229ee8510817cf71276ab` was still running at the time of this update. Earlier M8 foundation Basic Testing and Engineering acceptance passed; the new L1/L2 test suite is awaiting its own completed CI result.
