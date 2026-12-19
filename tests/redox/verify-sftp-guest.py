@@ -275,7 +275,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 )
             package_state = run_command(child, "cat /etc/pkg/packages.toml", timeout=30)
             installed_section = re.search(
-                r"(?ms)^\\[installed\\.orun-sftp-daemon\\]\\s*(.*?)(?=^\\[|\\Z)",
+                r"(?ms)^\[installed\.orun-sftp-daemon\]\s*(.*?)(?=^\[|\Z)",
                 package_state,
             )
             if installed_section is None:
