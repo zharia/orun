@@ -13,7 +13,7 @@ The workstreams organise delivery. Their current status is evidence-based; detai
 | WS-07 | Security & assurance | Threat models, authorisation, isolation, tests | Threat model and controls documented; owner/security review and residual-risk disposition remain open. |
 | WS-08 | Operations & observability | Logs, diagnostics, metrics, runbooks | CI evidence and diagnostic collection are in place; provenance gaps and operational hardening remain open. |
 | WS-09 | Documentation & governance | Specifications, ADRs, ontology, policies, licence | Core documentation is maintained; licence/contribution governance still requires owner approval. |
-| WS-10 | Redox SFTP client scheme | Mount remote SFTP filesystems locally through Redox's native scheme interface | **Live guest acceptance passed** [#50527179252](https://github.com/zharia/orun/actions/runs/50527179252): 22/22 checks, including absolute/relative rename and readback. Final package-pin host acceptance is running; Basic Testing passed [#50528342649](https://github.com/zharia/orun/actions/runs/50528342649).
+| WS-10 | Redox SFTP client scheme | Mount remote SFTP filesystems locally through Redox's native scheme interface | **Live guest acceptance passed** [#50527179252](https://github.com/zharia/orun/actions/runs/50527179252): 22/22 checks, including absolute/relative rename and readback. Final package-pin host acceptance passed [#50528342641](https://github.com/zharia/orun/actions/runs/50528342641); Basic Testing passed [#50528342649](https://github.com/zharia/orun/actions/runs/50528342649).
 
 ## Coordination and operating boundaries
 
