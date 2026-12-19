@@ -5,6 +5,12 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 [[ -n "${ORUN_PACKAGE_BUILD_REASON:-}" && -n "${ORUN_PACKAGE_BUILD_REASON//[[:space:]]/}" ]] ||
   die "refusing OrbUtils package build without explicit ORUN_PACKAGE_BUILD_REASON"
 validate_pin
+evidence="$ORUN_EVIDENCE_DIR/orbutils-package"
+mkdir -p "$evidence"
+log="$evidence/build.log"
+# Preserve the complete bootstrap, toolchain and recipe transcript, including
+# failures before the final make invocation. The CI artifact always uploads it.
+exec > >(tee -a "$log") 2>&1
 need podman
 need make
 need git
@@ -25,9 +31,6 @@ rootless="$(podman info --format '{{.Host.Security.Rootless}}' 2>/dev/null)" ||
 ORUN_PACKAGE_ONLY=1 bash "$ORUN_ROOT/scripts/redox/prepare.sh"
 
 mkdir -p "$REDOX_CHECKOUT/build/podman"
-evidence="$ORUN_EVIDENCE_DIR/orbutils-package"
-mkdir -p "$evidence"
-log="$evidence/build.log"
 container_reused=false
 podman image exists redox-base && container_reused=true
 make_args=("ARCH=$REDOX_ARCH" "CONFIG_NAME=$REDOX_CONFIG" PODMAN_BUILD=1
@@ -57,7 +60,7 @@ bash "$ORUN_ROOT/scripts/redox/ensure-container-toolchain.sh" "$REDOX_CHECKOUT"
   make -C "$REDOX_CHECKOUT" "r.orbutils" "ARCH=$REDOX_ARCH" "CONFIG_NAME=$REDOX_CONFIG" PODMAN_BUILD=1 \
     "PREFIX_BINARY=$REDOX_PREFIX_BINARY" "PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER" \
     "REPO_BINARY=$REDOX_REPO_BINARY" "USE_SELINUX=$REDOX_USE_SELINUX"
-} 2>&1 | tee "$log"
+}
 
 # Cookbook emits the recipe-local stage.pkgar under target/$TARGET and may
 # also publish the built archive into the selected filesystem config's pkg/.
