@@ -1,1 +1,1 @@
-WS-10 guest acceptance rerun: clean disposable sysroot package install via pkg --curl; verify signed repository BLAKE3 and installed binary; leave accepted image and dependency graph untouched; no OS rebuild.
+WS-10 guest acceptance rerun: isolate pkgutils to the signed local test repository, update only orun-sftp-daemon with the cURL backend, verify signed repository BLAKE3 against installed package state, restore the default repository configuration, then exercise the complete SFTP guest contract. Reuse the accepted image; no OS rebuild.
