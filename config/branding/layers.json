@@ -7,15 +7,21 @@
       "inputs": [
         "config/branding/brand.json",
         "docs/design/IDENTITY.md",
-        "docs/design/REDOX_GUEST_BRANDING.md"
+        "docs/design/REDOX_GUEST_BRANDING.md",
+        "scripts/redox/generate-wallpaper.py",
+        "config/branding/assets/README.md"
       ],
       "outputs": []
     },
     "L2": {
       "name": "guest-filesystem-overlay",
-      "dependencies": ["L1"],
+      "dependencies": [
+        "L1"
+      ],
       "inputs": [
-        "config/branding/overlay/README.md"
+        "config/branding/overlay/README.md",
+        "config/branding/overlay/overlay.json",
+        "scripts/redox/compose-branding-overlay.py"
       ],
       "outputs": []
     }
