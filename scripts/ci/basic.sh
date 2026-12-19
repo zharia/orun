@@ -258,7 +258,7 @@ assert 'actions: write' in consumer
 assert 'Discard legacy cached package-signing key' in consumer
 assert 'rm -f .cache/redox/build/id_ed25519.toml .cache/redox/build/id_ed25519.pub.toml' in consumer
 assert 'Purge legacy broad caches containing package-signing keys' in consumer
-assert 'gh api --paginate' in consumer and 'gh api --method DELETE' in consumer
+assert 'bash scripts/redox/purge-legacy-redox-caches.sh' in consumer
 purger = Path('scripts/redox/purge-legacy-redox-caches.sh').read_text()
 assert 'startswith("ws10-redox-build-")' in purger and 'startswith("redox-build-Linux-")' in purger
 assert 'gh api --paginate' in purger and 'gh api --method DELETE' in purger
