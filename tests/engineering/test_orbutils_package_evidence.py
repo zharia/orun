@@ -29,6 +29,7 @@ class OrbutilsPackageEvidenceTests(unittest.TestCase):
         save = workflow.split("      - name: Save reusable Redox build cache", 1)[1].split("      - name:", 1)[0]
         self.assertIn("key: redox-build-v2-", restore)
         self.assertIn("hashFiles(", restore)
+        self.assertIn("podman/redox-base-containerfile", restore)
         self.assertNotIn("github.run_id", restore)
         self.assertNotIn("github.run_attempt", restore)
         self.assertIn("steps.cache.outputs.cache-hit != 'true'", save)
