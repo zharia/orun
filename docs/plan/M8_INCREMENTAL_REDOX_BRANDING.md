@@ -213,3 +213,12 @@ The pinned Redox build-system revision's OrbUtils recipe named the upstream Git 
 The source patch changes the launcher bar to Ink Black, its highlight to Steel Azure, foreground text to white, and login button colours to Steel Azure, Cool Horizon and Ink Black. It also makes the background service prefer the staged PNG while retaining the JPEG fallback. L1 now emits `login.png` at the path consumed by the login application, and L2 stages it.
 
 The recipe patch is fail-closed on unexpected source context and idempotent for already-patched files. This closes the floating-source and wallpaper activation code gaps, but it is not package or guest acceptance evidence. A Cookbook package build and QEMU visual/functional acceptance remain required. The accepted image was not rebuilt or modified.
+
+
+## L3 cache and regression hardening
+
+The L3 fingerprint is independently addressable and includes the recipe patcher and its
+regression test; L1 and L2 remain transitive dependencies. The Redox build cache key also
+includes the OrbUtils recipe patcher. Regression coverage parses the patched TOML, checks
+the exact pinned source revision, executes the embedded transformation against fixtures
+for all three upstream source files, and proves the transformation is idempotent.
