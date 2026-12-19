@@ -29,8 +29,8 @@ if [[ ! -d /usr/share/OVMF && ! -d /usr/share/ovmf ]]; then
 fi
 
 if (("${#missing[@]}" > 0)); then
-  mapfile -t missing < <(printf '%s\\n' "${missing[@]}" | sort -u)
-  printf 'Installing missing guest prerequisites: %s\\n' "${missing[*]}"
+  mapfile -t missing < <(printf '%s\n' "${missing[@]}" | sort -u)
+  printf 'Installing missing guest prerequisites: %s\n' "${missing[*]}"
   timeout 8m sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
   timeout 20m sudo env DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends "${missing[@]}"
 else
