@@ -587,6 +587,13 @@ python3 tests/engineering/test_orbutils_recipe_patch.py
 ! grep -Eq 'scripts/redox/build\.sh|make all|podman|qemu' scripts/redox/branding.py
 
 
+# OrbUtils package archives are Cookbook build outputs, not recipe source files.
+grep -Fq 'recipes/gui/orbutils/target' scripts/redox/build-orbutils-package.sh
+grep -Fq 'build/$REDOX_ARCH/$REDOX_CONFIG/pkg' scripts/redox/build-orbutils-package.sh
+grep -Fq 'package-archives.list' scripts/redox/build-orbutils-package.sh
+! grep -Fq 'find "$recipe_dir"' scripts/redox/build-orbutils-package.sh
+bash -n scripts/redox/build-orbutils-package.sh
+
 # WS-10 package publication and guest acceptance are separate jobs. The
 # consumer must verify the repository artifact and provision its own SSH fixture.
 bash -n scripts/ci/install-ws10-guest-runtime-prerequisites.sh
