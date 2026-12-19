@@ -14,7 +14,7 @@ Record completed outcomes with commit/issue/test links; incomplete work and reas
 |---|---|---|---|
 | S00 | Repository inception | Charter, policies, ontology, planning and initial development scaffold | Complete — repository structure, policies, planning and initial platform baseline are established |
 | S01 | Architecture baseline | Machine/host/runtime model, lifecycle and state boundaries, threat model | Active — ADR-0001/0002 accepted; threat model and baseline specifications drafted; owner/security review and licence approval remain open |
-| S02 | Running Redox OS golden path | Reproducibly obtain/build, boot and operate Redox under QEMU; capture provenance and evidence | Active — image build #50349038770 failed in the upstream installer GUI Cargo workspace boundary; local patch and cache-resume correction are prepared for one consolidated rebuild; automated userspace and restart-persistence acceptance pending |
+| S02 | Running Redox OS golden path | Reproducibly obtain/build, boot and operate Redox under QEMU; capture provenance and evidence | Active — #50349038770 exposed the installer GUI Cargo workspace defect. The explicit GUI workspace patch and patch-hash invalidation of only cached `build/fstools` are committed; #50415412713 is running from the earlier patch commit, and #50416027051 is queued with the targeted cache correction. Automated userspace and restart-persistence acceptance pending |
 | S03 | Ọ̀run machine foundation | Define machine identity, lifecycle and authoritative state boundaries on top of the running guest | Planned |
 | S04 | Persistence and recovery | Demonstrate controlled stop/restart and recovery of authoritative machine state | Planned |
 
