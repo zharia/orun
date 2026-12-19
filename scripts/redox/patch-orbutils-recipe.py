@@ -41,6 +41,8 @@ root = Path(sys.argv[1])
 def replace(rel, old, new):
     path = root / rel
     text = path.read_text(encoding="utf-8")
+    if rel == "orbutils/src/background/main.rs" and 'for name in &["/usr/share/ui/background.png"' in text:
+        return
     if old not in text:
         if new in text:
             return
