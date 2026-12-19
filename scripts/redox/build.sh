@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ -z "${ORUN_BUILD_REASON:-}" ]]; then
+if [[ -z "${ORUN_BUILD_REASON:-}" || -z "${ORUN_BUILD_REASON//[[:space:]]/}" ]]; then
   echo "Refusing to build Redox OS image without explicit task authorization (ORUN_BUILD_REASON)." >&2
   exit 64
 fi
