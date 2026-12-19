@@ -562,3 +562,11 @@ grep -Fq 'podman load --input' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'redox-base.oci.tar' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'sha256sum "$(basename "$image_archive")" > "$(basename "$image_archive").sha256"' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -Fq 'bash scripts/redox/build.sh' .github/workflows/ws10-redox-sftp-guest.yml
+
+# WS-10 package publication is an independently executable stage.
+bash -n scripts/redox/build-sftp-package-repository.sh
+grep -Fq 'scripts/redox/build-sftp-package-repository.sh .cache/redox .cache/orun-sftp-package-repo' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'make "r.orun-sftp-daemon,--with-package-deps"' scripts/redox/build-sftp-package-repository.sh
+grep -Fq 'Validated ' scripts/redox/build-sftp-package-repository.sh
+grep -Fq 'SHA256SUMS' scripts/redox/build-sftp-package-repository.sh
+! grep -Eq 'scripts/redox/build\.sh|make all|harddrive\.img' scripts/redox/build-sftp-package-repository.sh
