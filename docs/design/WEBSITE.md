@@ -107,6 +107,21 @@ The Pages workflow is the release gate for the public website. It must run Astro
 
 Browser-level visual review is a separate task from CI. Do not claim visual QA unless the rendered site has actually been inspected at desktop and mobile widths, with keyboard navigation and reduced-motion behaviour checked.
 
+### Automated browser acceptance
+
+The Pages workflow now runs `tests/website/visual-smoke.mjs` against Astro's built static preview before deployment. It installs the pinned Playwright 1.66.1 runtime and Chromium, then checks:
+
+- desktop and mobile layout overflow on the homepage and applications directory;
+- desktop Explore and mobile Menu disclosures, ARIA state, Escape dismissal and focus restoration;
+- internal Astro navigation and reinitialisation of navigation/accordion behaviour after page swaps;
+- the six-item homepage accordion's exclusive state, `aria-expanded`, `aria-hidden` and `inert` behaviour;
+- actual loading of the homepage hero and six industry photographs;
+- reduced-motion behaviour for parallax and accordion transitions;
+- uncaught browser runtime errors.
+
+The workflow uploads desktop/mobile screenshots as `website-browser-qa-<run-id>`, including the homepage, Why, Applications, Roadmap and mobile accordion states. A failed browser assertion blocks the Pages deployment. This automated suite is not a substitute for human visual judgement of typography, composition, crop quality or subtle rendering defects; screenshot inspection remains a separately recorded review.
+
+
 The latest verified deployment before this documentation update was Pages workflow run `50042243958`, associated with commit `16ce6a3a67a2cbc65c648200a2117c4c7fb0109d`. That run completed Astro validation, static build, artifact upload and deployment successfully. Subsequent commits require their own deployment verification.
 
 ## 7. Change checklist
@@ -123,3 +138,8 @@ Before committing a website visual change:
 - [ ] Run `npm run check` and `npm run build` through the Pages workflow.
 - [ ] Verify the latest Pages run before claiming deployment.
 - [ ] Record browser visual QA separately and only when it has actually been performed.
+
+
+## Browser acceptance implementation — 2026-12-19
+
+Responsive, navigation, accessibility-state, reduced-motion, image-loading and runtime checks are automated in `tests/website/visual-smoke.mjs` and enforced before Pages deployment. Screenshot artifacts are retained for review. The manual screenshot review must only be marked complete after the corresponding Pages run passes and its desktop/mobile screenshots have actually been inspected.
