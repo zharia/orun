@@ -331,12 +331,29 @@ impl SftpScheme {
                 return Err(Error::new(ENOENT));
             }
             if flags & O_DIRECTORY != 0 {
+                let mode = (flags & O_MODE_MASK) as u32;
+                eprintln!(
+                    "orun-sftp-redox: MKDIR request path={:?} mode=0o{mode:o}",
+                    resolved.remote_path
+                );
                 backend
-                    .create_directory(&resolved.remote_path, (flags & O_MODE_MASK) as u32)
-                    .map_err(map_backend_error)?;
+                    .create_directory(&resolved.remote_path, mode)
+                    .map_err(|error| {
+                        eprintln!(
+                            "orun-sftp-redox: backend MKDIR failed path={:?} error={error:?}",
+                            resolved.remote_path
+                        );
+                        map_backend_error(error)
+                    })?;
                 let entries = backend
                     .read_directory(&resolved.remote_path)
-                    .map_err(map_backend_error)?;
+                    .map_err(|error| {
+                        eprintln!(
+                            "orun-sftp-redox: MKDIR listing failed path={:?} error={error:?}",
+                            resolved.remote_path
+                        );
+                        map_backend_error(error)
+                    })?;
                 let snapshot = DirectorySnapshot::new(entries).map_err(map_backend_error)?;
                 let handle = self
                     .handles
@@ -644,6 +661,11 @@ impl SchemeSync for SftpScheme {
             OpenResourceRecord::Directory(record) => (record.profile, record.path),
             OpenResourceRecord::Stat(record) => (record.profile, record.path),
         };
+        eprintln!(
+            "orun-sftp-redox: FRENAME request id={id} source_profile={} source_path={:?} destination={path:?}",
+            profile.as_str(),
+            source_path
+        );
         let source = SchemePath::from_parts(profile.clone(), source_path);
         let destination = self.resolve_at(0, path)?;
         let source_resolved = self.resolved(&source)?;
