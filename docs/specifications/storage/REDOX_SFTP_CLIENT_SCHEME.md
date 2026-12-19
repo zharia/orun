@@ -1,6 +1,6 @@
 # Redox SFTP Client Scheme
 
-- Status: Implemented; host and Redox-target gates pass; live guest filesystem acceptance is running against the published, checksum-verified image
+- Status: Host implementation and Redox-target acceptance pass; live guest acceptance remains open. The active guest job is rebuilding the prefix toolchain against the published, checksum-verified image.
 - Workstream: WS-10
 - Scope: outbound SFTP client and local Redox scheme only
 
@@ -99,14 +99,15 @@ The daemon is optional and must not be part of the minimum Redox boot dependency
 
 ## 9. Testing and acceptance
 
-1. Unit-test path normalization, root confinement, SFTP status mapping, handle lifecycle and directory iteration.
-2. Protocol-test against a deterministic SFTP test server for open/read/write/create/truncate/stat/readdir/rename/remove and failure cases.
+1. Unit-test path normalization, root confinement, SFTP status mapping, handle lifecycle, directory iteration, stat/lstat mapping and errno distinctions.
+2. Protocol-test against a deterministic SFTP test server for open/read/write/create/truncate/stat/lstat/readdir/absolute rename/relative rename/remove and failure cases.
 3. Test host-key acceptance, unknown-key rejection and changed-key rejection.
-4. Inject terminal transport failure during reads/writes; assert deterministic disconnection and no replay of possibly-partial non-idempotent writes. In-process reconnect-generation tests are deferred until reconnect is implemented.
+4. Inject short writes and terminal transport failures during reads/writes; assert short-write counts are preserved and possibly-partial non-idempotent writes are never replayed. In-process reconnect-generation tests are deferred until reconnect is implemented.
 5. Cross-compile the daemon and dependencies for the pinned Redox target.
-6. In a Redox guest, start the daemon, access a test server through the local SFTP scheme, and demonstrate read/write/list/stat/rename/remove from ordinary Redox tools or a small client.
+6. In one unmodified Redox guest, install/start the package and demonstrate authentication, scheme registration/listing, confinement, symlink handling, stat/lstat, host-to-guest read, guest-to-host write/read-back, independent absolute and relative rename with read-back/source-removal checks, truncate, ordered append, unlink, mkdir and rmdir.
 7. Verify no inbound SSH listener is created and no local filesystem is exposed remotely.
 8. Verify the normal Redox build/boot path works with the SFTP component omitted.
+9. Preserve per-operation guest results and host/guest diagnostics; the complete gate passes only when every assertion succeeds in the same guest run.
 
 ## 10. Explicit non-goals
 
@@ -120,19 +121,13 @@ The daemon is optional and must not be part of the minimum Redox boot dependency
 
 ## 11. Current validation and open acceptance gates
 
-Host-side OpenSSH interoperability, adapter filesystem tests, Cookbook patch validation, Redox-target compilation and daemon configuration/secret tests pass. A prior guest run demonstrated package installation, wrong-host-key rejection, TCP reachability, SSH authentication, SFTP initialisation, scheme registration, directory listing, symlink confinement, dangling-link handling, host-file reading and guest write/read-back. Those results predate the currently published kernel-compatible baseline and do not substitute for the current consolidated guest acceptance. The first complete guest run failed at rename because the embedded kernel did not define Frenameat/Flinkat; this is an image/kernel ABI defect, not an adapter handler failure.
+Host-side OpenSSH interoperability, scheme-adapter integration, Cookbook patch validation, Redox-target compilation, daemon configuration/secret handling and lockfile publication passed in [host acceptance #50499771925](https://github.com/zharia/orun/actions/runs/50499771925). Basic Testing [#50499823415](https://github.com/zharia/orun/actions/runs/50499823415) and Engineering Acceptance [#50499823447](https://github.com/zharia/orun/actions/runs/50499823447) passed. The host contract explicitly preserves short-write counts and does not replay ambiguous, potentially partial non-idempotent writes. The initial release uses one synchronous SSH/SFTP session per profile; terminal transport loss leaves handles unusable and recovery requires daemon restart. Automatic reconnect is not implemented.
 
-The guest verifier now retains per-operation JSON and continues after failures. The next consolidated run against the provenance-verified kernel image must pass:
-- absolute and relative remote rename, followed by read-back;
-- truncate of an existing file;
-- append with preserved write order;
-- unlink with absence verification;
-- mkdir and rmdir with absence verification;
-- all previously passing installation, authentication, listing, read/write and confinement checks.
+The existing Redox image from Build Redox [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823) is checksum- and kernel-verified and is the required guest baseline. Independent Boot Verification [#50483152360](https://github.com/zharia/orun/actions/runs/50483152360) proved usable userspace and restart persistence. No new OS image is required or authorised for WS-10.
 
-The image build must succeed and its evidence must record kernel revision `24b4775f12f23b2fe3b86c31085fa1cc8edec52a` before the guest workflow may select it. WS-10 remains open until every assertion passes in one unmodified guest run.
+Current guest run [#50498222175](https://github.com/zharia/orun/actions/runs/50498222175) passed prerequisites, source validation, image resolution/download, checksum/kernel verification, pinned checkout preparation and lockfile checks. Its cache restore missed because the available producer cache used an older path manifest that included recipe source trees/archives; the current producer and consumer definitions now align. The job is cold-building the Redox prefix toolchain, with current logs showing `host:binutils-gdb`/`binutils-install`. It has not yet compiled the SFTP daemon package or started the guest filesystem matrix. Its source commit predates the latest transport and verifier changes, so even a successful result can seed the cache but cannot close current-main guest acceptance.
 
-
+The next guest run against current main must pass all operations in §9 in one unmodified guest. In particular, it must prove remote stat/lstat, both rename modes independently, short-write preservation and no replay after ambiguous transport failure. WS-10 remains open until the package is installed and every guest assertion passes with retained evidence.
 
 ## 12. Implementation inventory and operational contract
 
@@ -162,10 +157,8 @@ Operational references:
 
 ## 13. Current execution status
 
-The canonical, continuously reconciled status is [docs/EXECUTION_STATUS.md](../../EXECUTION_STATUS.md). The published Redox image from Build Redox [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823) is the required baseline (SHA-256 `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`; kernel revision `24b4775f12f23b2fe3b86c31085fa1cc8edec52a`). Independent Boot Verification [#50483152360](https://github.com/zharia/orun/actions/runs/50483152360) proved login, filesystem write/read and persistence across QEMU restart. No OS rebuild is required for WS-10.
+The canonical, continuously reconciled status is [docs/EXECUTION_STATUS.md](../../EXECUTION_STATUS.md). The published Redox image from Build Redox [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823) is the required baseline (SHA-256 `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`; kernel revision `24b4775f12f23b2fe3b86c31085fa1cc8edec52a`). Independent Boot Verification [#50483152360](https://github.com/zharia/orun/actions/runs/50483152360) proved userspace, filesystem write/read and restart persistence. No OS rebuild is required for WS-10.
 
-Host adapter/libssh2 acceptance has passed. Current guest run [#50498222175](https://github.com/zharia/orun/actions/runs/50498222175) consumes the published image, validates its checksum/kernel ABI, and is compiling the SFTP package and recursive dependencies with a 300-minute cold-bootstrap allowance. It does not invoke the full Redox OS build. The source/build cache is independent of the disk image; the guest workflow records its fingerprint and saves it only after successful package compilation.
+Host acceptance passed in [#50499771925](https://github.com/zharia/orun/actions/runs/50499771925). Current guest run [#50498222175](https://github.com/zharia/orun/actions/runs/50498222175) has verified the existing image but is rebuilding the prefix toolchain after a cache-manifest mismatch; the SFTP package and guest matrix have not started. The run predates the latest verifier/transport changes. A subsequent current-main guest run must pass §9 before WS-10 can be accepted.
 
-The guest verifier has been strengthened to exercise absolute and relative remote rename independently, explicit remote stat/lstat, and host-side read-back/source-removal checks. Guest evidence records the exact package source commit. The current run began before these verifier/evidence changes; a subsequent cached-image sentinel run must pass the revised matrix before WS-10 is accepted. Basic and Integration CI guard these tests.
-
-The implementation deliberately has no in-process reconnect. Terminal transport errors are not replayed for non-idempotent writes; the libssh2 retry helper now has unit tests for short-write count preservation and no replay after connection reset. Reconnect-generation semantics remain deferred until reconnect is introduced.
+The cache producer/consumer manifests now align. The active guest can seed a matching cache after package compilation; the corrected archive size and a subsequent restore hit remain to be verified. Neither package compilation nor cache maintenance may invoke a Redox OS image build.
