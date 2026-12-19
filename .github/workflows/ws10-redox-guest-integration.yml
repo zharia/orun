@@ -32,8 +32,11 @@ jobs:
         id: redox-cache
         uses: actions/cache/restore@v4
         with:
+          # Match the canonical Build Redox cache manifest exactly.
           path: |
             .cache/redox
+            !.cache/redox/recipes/**/source
+            !.cache/redox/recipes/**/source.tar.gz
             !.cache/redox/build/podman/.cache/sccache
             !.cache/redox/build/x86_64/desktop/harddrive.img
           key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-ws10-guest-${{ github.run_id }}
