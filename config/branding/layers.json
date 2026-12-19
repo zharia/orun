@@ -12,7 +12,7 @@
         "config/branding/assets/README.md"
       ],
       "outputs": [
-        "L1 identity bundle: brand.json, asset-manifest.json, usr/share/ui/background.png"
+        "L1 identity bundle: brand.json, asset-manifest.json, usr/share/ui/background.png, usr/share/ui/login.png"
       ]
     },
     "L2": {
