@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       base_run_id:
-        description: Optional successful Build Redox run ID (defaults to latest compatible main image)
+        description: Successful Build Redox run ID; blank selects the latest compatible published image
         required: false
         type: string
 
