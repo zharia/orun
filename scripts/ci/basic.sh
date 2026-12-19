@@ -297,13 +297,13 @@ grep -q 'make "r.orun-sftp-daemon,--with-package-deps"' .github/workflows/ws10-r
 grep -q 'make container_touch' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'orun-sftp-package-repo-' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'pkg test' tests/redox/verify-sftp-guest.py
-grep -Fq 'pkg --curl --yes update orun-sftp-daemon' tests/redox/verify-sftp-guest.py
+grep -Fq 'pkg --curl --yes install orun-sftp-daemon' tests/redox/verify-sftp-guest.py
 grep -q 'ion: pipeline execution error:' tests/redox/verify-sftp-guest.py
 grep -q '__ORUN_EXIT_STATUS__' tests/redox/verify-sftp-guest.py
 grep -Fq 'r"(\d+)"' tests/redox/verify-sftp-guest.py
 grep -q 'status != expected_status' tests/redox/verify-sftp-guest.py
 grep -q 'expected_status: int = 0' tests/redox/verify-sftp-guest.py
-grep -q 'sha256sum /usr/bin/orun-sftp-daemon' tests/redox/verify-sftp-guest.py
+grep -q 'packages.toml' tests/redox/verify-sftp-guest.py
 grep -q 'expected_status=1' tests/redox/verify-sftp-guest.py
 grep -q 'expected_status=56' tests/redox/verify-sftp-guest.py
 grep -q 'status_match = re.search' tests/redox/verify-sftp-guest.py
