@@ -330,6 +330,7 @@ assert lines[index + 3] == '  workflow_run:'
 PY
 python3 - <<'PY'
 from pathlib import Path
+
 workflow = Path('.github/workflows/ws10-redox-sftp-guest.yml').read_text()
 assert "github.event_name == 'push'" in workflow, 'explicit WS-10 cached-image rerun is not enabled'
 lines = workflow.splitlines()
@@ -339,15 +340,25 @@ assert 'timeout-minutes: 300' in workflow
 prerequisites = Path('scripts/ci/install-redox-guest-prerequisites.sh').read_text()
 assert 'timeout 8m sudo apt-get' in prerequisites and 'timeout 20m sudo env DEBIAN_FRONTEND=noninteractive apt-get install' in prerequisites
 assert 'require_command cargo cargo' in prerequisites and 'missing[@]' in prerequisites
-assert 'cache-matched-key' in workflow and 'redox_cache_hit=' in workflow
-assert 'Largest cached paths' in workflow and 'find .cache/redox/recipes' in workflow
+assert 'cache-matched-key' in workflow and 'sftp_cache_hit=' in workflow
+assert 'scripts/redox/emit-sftp-cache-paths.sh' in workflow
+assert 'Save compact SFTP toolchain and dependency cache' in workflow
+assert 'rm -f build/container.tag' in workflow
 producer = Path('.github/workflows/build-redox.yml').read_text()
+legacy = Path('.github/workflows/ws10-redox-guest-integration.yml').read_text()
 def cache_manifest(source, step_name):
     section = source.split(step_name, 1)[1].split('key:', 1)[0]
     return [line.strip() for line in section.split('path: |', 1)[1].splitlines() if line.strip()]
-assert cache_manifest(producer, 'Restore Redox source and build cache') == cache_manifest(workflow, 'Restore compatible Redox build cache'), 'guest restore exclusions must exactly match producer cache path manifest'
-legacy = Path('.github/workflows/ws10-redox-guest-integration.yml').read_text()
-assert cache_manifest(producer, 'Restore Redox source and build cache') == cache_manifest(legacy, 'Restore compatible Redox build cache'), 'legacy guest restore exclusions must exactly match producer cache path manifest'
+producer_manifest = cache_manifest(producer, 'Restore Redox source and build cache')
+assert producer_manifest == cache_manifest(workflow, 'Restore legacy broad Redox cache for migration'), 'legacy cache migration must use the exact producer manifest'
+assert producer_manifest == cache_manifest(legacy, 'Restore compatible Redox build cache'), 'legacy guest workflow must remain compatible with the producer cache'
+compact_manifest = Path('scripts/redox/sftp-cache-paths.txt').read_text().splitlines()
+assert compact_manifest and '.cache/redox/.git' in compact_manifest and '.cache/redox/.config' in compact_manifest
+assert '!.cache/redox/build/podman/.cache/sccache' in compact_manifest
+assert '.cache/redox/prefix/x86_64-unknown-redox' in compact_manifest
+assert '.cache/redox/recipes/libs/libssh2/target' in compact_manifest
+assert '.cache/redox/recipes/core/orun-sftp-daemon/target' in compact_manifest
+assert '.cache/redox/build/x86_64/desktop/harddrive.img' not in compact_manifest
 PY
 ! grep -q '^  push:' .github/workflows/ws10-redox-guest-integration.yml
 grep -A5 '^  workflow_dispatch:' .github/workflows/build-redox.yml | grep -Fq 'build_reason:'
