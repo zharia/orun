@@ -260,3 +260,13 @@ Basic Testing [#50553805049](https://github.com/zharia/orun/actions/runs/5055380
 Corrected the composer to report final-component symlinks distinctly. A further root-boundary audit found that resolving the L1 bundle before checking it erased evidence of a caller-supplied bundle-root symlink; resolving the output root first could similarly write through a symlink. The composer now preserves the lexical bundle path until root validation and rejects a symlinked output root before resolving it. Added regressions for both root cases.
 
 Implementation commits: `0a83eab420133f7faf4a55f2c8dbd09d3898bf93` (composer) and `65f1b61fba267bf4a8dd9f9dbf55172f99c7e94b` (tests). Documentation commits follow. Fresh Basic and Engineering acceptance runs on the corrected revision are required; earlier failures are not validation of the correction. No OS image build or accepted-image modification was performed. Accepted image SHA-256 remains `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`.
+ 
+### M8 L2 ancestor-path and mapping validation — 2026-12-20
+
+A follow-on boundary audit identified that checking only the final bundle/output component still permitted an ancestor directory symlink to redirect filesystem access. The L2 composer now checks every component of each lexical absolute bundle and output path before creating or reading anything. It also validates the overlay mapping as a non-empty array of well-formed records, requiring explicit source, destination, mode, owner, group and purpose fields and the approved 0644 mode. L1 manifest top-level type is checked before field access.
+
+Regression coverage added for symlinked bundle ancestors, symlinked output ancestors (including proof that no destination directory is created), and malformed mapping records. Implementation commit: `65879a348878da105496617d21a43d4f40e1941e`; tests commit: `15e6ba73f502fa58277da3a25d811d867e3e5e19`.
+
+Validation on the test commit: Integration Testing [#50554284011](https://github.com/zharia/orun/actions/runs/50554284011) passed. Basic Testing [#50554283962](https://github.com/zharia/orun/actions/runs/50554283962) was still in progress at documentation update; patch hygiene passed and shell automation validation was running. The preceding corrected L2 root-symlink implementation had Basic Testing and Engineering acceptance pass on `03f1cf1691ca50327eebaf3ec8361989b3e15064`. The new ancestor/mapping regressions require the Basic run to complete successfully before this additional hardening is called fully validated.
+
+No guest image was composed, no OS build was run, and the accepted image remains unchanged at SHA-256 `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`.
