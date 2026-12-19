@@ -170,6 +170,19 @@ As of 2026-12-19, the first host-only foundation is implemented on `main`:
 
 These are primitives, not completed L1/L2 build stages: no branded asset bundle has yet been packaged, no overlay has been applied, and no cache has yet been saved/restored by a workflow. The next stage is to package real, licensed identity assets and then apply them to a disposable composition root with path/ownership/mode validation. OrbUtils package work remains separate from the filesystem overlay.
 
+
+### L1/L2 implementation record — 2026-12-19
+
+The next two stages now have executable host-side implementations:
+
+- L1: `scripts/redox/generate-wallpaper.py` generates original deterministic 1920×1080 RGB PNG artwork (dark figured walnut and restrained Azure horizon). `scripts/redox/branding.py build-assets --output DIR` packages it with the canonical token manifest and a provenance/checksum manifest. The output directory must be empty and outside the source checkout.
+- L2: `config/branding/overlay/overlay.json` is an explicit allowlist. `scripts/redox/compose-branding-overlay.py --bundle L1 --output DIR` verifies the L1 checksums, rejects unsafe paths/symlinks/undeclared files and modes, and stages a data-only overlay plus a composition manifest. Intended ownership is recorded but host ownership is never changed.
+- Layer fingerprints now include the generator, overlay mapping and composition code. Basic CI runs tests for deterministic generation, dimensions, provenance, output isolation, staged paths/modes and tamper rejection.
+
+**Known integration gap:** the generated PNG is staged at `/usr/share/ui/background.png`, while the pinned OrbUtils system fallback is `/usr/share/ui/background.jpg`. PNG is supported for user-selected backgrounds, but the staged file is not yet the automatic system default. The next OrbUtils package stage must implement a pinned PNG fallback or deliver a real JPEG at the existing fallback path, then verify the displayed result in QEMU.
+
+L2 is a staged overlay artefact only. It is not yet merged into a Redox filesystem image. No full OS build was run and the accepted image remains the rollback baseline.
+
 ## Out of scope
 
 - Replacing Orbital with COSMIC or creating a new desktop shell.
