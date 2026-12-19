@@ -59,7 +59,7 @@ Do not substitute host tests, cross-compilation, package publication or an early
 
 ### Cache hand-off
 
-The old Build Redox cache [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823) was created with a path manifest that included recipe source trees and archives. The current producer/guest definitions exclude those paths; because GitHub cache versioning includes the path manifest, the old cache is incompatible with the current consumer. The manifests now align. The active guest can seed the matching cache after successful package compilation. Measure the corrected archive and verify a subsequent restore hit before closing TD-012. The historical 14.9 GB archive is a quota risk, not the proven cause of the current miss.
+The old Build Redox cache [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823) was created with a broad path manifest that included recipe sources and archives; it is not compatible with the current guest cache. The guest workflow now emits `scripts/redox/sftp-cache-paths.txt` and uses that exact compact path list for both restore and save. It retains the Redox prefix, container `/root` toolchain, host build tools and only the SFTP dependency target trees, excluding unrelated desktop package outputs, mutable sccache and the disk image. A one-time fallback can restore the previous broad guest cache from run #50498222175 if it was saved, then seed the compact cache. Basic and Integration Testing passed on #50501067491 and #50501067426. Measure the compact archive and verify a later restore hit before closing TD-012; the historical 14.9 GB archive is a quota risk, not the proven cause of the miss.
 
 ## Cross-workstream dependencies
 
