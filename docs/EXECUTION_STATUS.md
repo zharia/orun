@@ -1,8 +1,8 @@
 # Execution status
 
-**As of:** 2026-12-19 12:03 UTC
+**As of:** 2026-12-19 12:05 UTC
 **Canonical branch:** `main`
-**Last fully evidenced source commit:** `75e6c519b8d129a265fd24c66d2952193bd08e6a`
+**Last fully evidenced source commit:** `2978ecf343b7acb978acbb7d6a053d2c4afbc13a`
 
 This is the canonical current execution record. Older run notes below are historical chronology; the table here supersedes stale run-state summaries. **The Redox OS image must not be rebuilt unless a task expressly requires an OS-image change.** Current boot and guest acceptance consume the existing published image artifact.
 
@@ -18,7 +18,7 @@ This is the canonical current execution record. Older run notes below are histor
 | Redox build cache | **Restore and save verified; image reuse policy enforced** | Build [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823) restored 14,877,738,546 bytes from a compatible cache and saved a new 14,878,510,430-byte cache. The build completed in 483 seconds. This is source/build-output cache evidence, not proof that the OCI build container itself was reused (`container_image_reused=false`). The separate published disk image is the canonical guest base. |
 | Redox image build policy | **Implemented; CI regression guards in place** | Build Redox is manual-dispatch-only and requires `build_reason`. Ordinary pushes cannot start an OS build. QEMU acceptance may be explicitly invoked by the single sentinel `tests/redox/boot-verification-trigger`; it downloads and verifies the published image and never builds Redox. Guest SFTP acceptance likewise consumes the published image. |
 | Public website browser acceptance | **Passed; deployed; manual visual review complete** | Pages [#50420799641](https://github.com/zharia/orun/actions/runs/50420799641) passed the expanded desktop/mobile browser suite and screenshot review. |
-| Host CI | **Latest provenance fixture run pending** | Basic Testing [#50484038573](https://github.com/zharia/orun/actions/runs/50484038573), Engineering Acceptance [#50484038471](https://github.com/zharia/orun/actions/runs/50484038471), and Integration Testing [#50484019061](https://github.com/zharia/orun/actions/runs/50484019061) passed. WS-10 host acceptance [#50483902405](https://github.com/zharia/orun/actions/runs/50483902405) passed. |
+| Host CI | **Latest provenance fixture run pending** | Basic Testing [#50485053560](https://github.com/zharia/orun/actions/runs/50485053560) and Engineering Acceptance [#50485053609](https://github.com/zharia/orun/actions/runs/50485053609) passed on the latest documentation/workflow commit; Integration Testing [#50484386615](https://github.com/zharia/orun/actions/runs/50484386615) passed after the guest sentinel was added. WS-10 host acceptance [#50483902405](https://github.com/zharia/orun/actions/runs/50483902405) passed. |
 
 ## Immediate remaining technical acceptance
 
