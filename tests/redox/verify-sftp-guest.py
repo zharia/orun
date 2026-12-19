@@ -647,6 +647,7 @@ def main() -> int:
                 "schema_version": 1,
                 "result": "failed",
                 "redox_revision": os.environ.get("REDOX_REVISION", "unknown"),
+                "package_source_revision": os.environ.get("GITHUB_SHA", "unknown"),
                 "image_sha256": digest,
                 "started_epoch": started,
                 "finished_epoch": time.time(),
@@ -684,6 +685,7 @@ def main() -> int:
             "schema_version": 1,
             "result": "passed",
             "redox_revision": os.environ.get("REDOX_REVISION", "unknown"),
+            "package_source_revision": os.environ.get("GITHUB_SHA", "unknown"),
             "image_sha256": digest,
             "started_epoch": started,
             "finished_epoch": finished,
@@ -695,6 +697,7 @@ def main() -> int:
         "\n".join(
             [
                 f"redox_revision={os.environ.get('REDOX_REVISION', 'unknown')}",
+                f"package_source_revision={os.environ.get('GITHUB_SHA', 'unknown')}",
                 f"image_path={image}",
                 f"image_sha256={digest}",
                 "qemu_network=user-mode-e1000",
