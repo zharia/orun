@@ -305,8 +305,12 @@ impl SftpScheme {
                 return Err(Error::new(EEXIST));
             }
             if metadata.kind == RemoteObjectKind::Directory {
+                // Redox relibc opens parent directories for renameat2 with
+                // O_DIRECTORY | O_CLOEXEC and no O_ACCMODE bits. Treat that
+                // valid directory-open form as read-only, matching the root
+                // scheme and preserving write rejection for directories.
                 let access = match flags & O_ACCMODE {
-                    O_RDONLY => AccessMode::ReadOnly,
+                    0 | O_RDONLY => AccessMode::ReadOnly,
                     O_WRONLY => AccessMode::WriteOnly,
                     O_RDWR => AccessMode::ReadWrite,
                     _ => return Err(Error::new(EINVAL)),
@@ -1376,6 +1380,21 @@ mod tests {
             })
             .collect();
         assert_eq!(entries, vec!["file.txt"]);
+    }
+
+    #[test]
+    fn directory_open_without_access_mode_is_read_only() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let directory = opened_id(
+            scheme
+                .openat(0, "archive/sub", O_DIRECTORY | O_CLOEXEC, 0, &ctx)
+                .unwrap(),
+        );
+        let page = scheme.directory_snapshot(directory).unwrap().page(0, 8).unwrap();
+        assert_eq!(page.entries.len(), 1);
+        assert_eq!(page.entries[0].name, "file.txt");
+        scheme.on_close(directory);
     }
 
     #[test]
