@@ -92,6 +92,15 @@ class OrbutilsRecipePatchTests(unittest.TestCase):
             self.assertIn("Color::rgb(2, 10, 19)", login)
             self.assertIn("/usr/share/ui/background.png", background)
             self.assertIn("/usr/share/ui/background.jpg", background)
+            before = {rel: (source / rel).read_bytes() for rel in files}
+            repeated = subprocess.run(
+                [sys.executable, "-", str(source)],
+                input=patch_script,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(repeated.returncode, 0, repeated.stderr)
+            self.assertEqual(before, {rel: (source / rel).read_bytes() for rel in files})
 
 
 if __name__ == "__main__":
