@@ -56,7 +56,7 @@ jobs:
           if [[ -d .cache/redox ]]; then
             echo '--- Redox cache components (uncompressed) ---'
             du -sh .cache/redox .cache/redox/* .cache/redox/build/* 2>/dev/null | sort -h || true
-            find .cache/redox/recipes -mindepth 2 -maxdepth 4 -type d \\( -name source -o -name target \\) -exec du -sh {} + 2>/dev/null | sort -h | tail -n 40 || true
+            find .cache/redox/recipes -mindepth 2 -maxdepth 4 -type d \( -name source -o -name target \) -exec du -sh {} + 2>/dev/null | sort -h | tail -n 40 || true
             echo '--- Largest cached paths ---'
             du -sh .cache/redox/build/* .cache/redox/build/podman/.cache/* 2>/dev/null | sort -h | tail -20 || true
           else
