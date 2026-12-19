@@ -1,6 +1,6 @@
 # Execution status
 
-**As of:** 2026-12-19 17:24 UTC  
+**As of:** 2026-12-19 17:33 UTC  
 **Branch:** `main`  
 **Governing rule:** reuse the accepted Redox image. Do not rebuild it without an explicit OS-image change and a manual Build Redox dispatch with a task-specific reason.
 
@@ -12,7 +12,7 @@
 | QEMU userspace and persistence | **Accepted** | Boot Verification [#50483152360](https://github.com/zharia/orun/actions/runs/50483152360). |
 | Website build, browser QA and deployment | **Accepted** | Pages [#50420799641](https://github.com/zharia/orun/actions/runs/50420799641). |
 | WS-10 host adapter / libssh2 | **Accepted** | Host acceptance [#50503235869](https://github.com/zharia/orun/actions/runs/50503235869); host OpenSSH, adapter, package patch and Redox target checks passed. |
-| WS-10 live Redox guest | **Open — package-update verifier under validation** | Guest [#50511873855](https://github.com/zharia/orun/actions/runs/50511873855) built/published the package, verified the libssh2 patch and passed host OpenSSH. Guest evidence exposed a bad removal test: pkgutils planned a reverse-dependency cascade, then aborted on DNS resolution while returning exit status zero. The verifier now updates only the daemon from the signed test repository and requires its executable SHA-256 to change. The next live run must validate this replacement before SFTP traffic. |
+| WS-10 live Redox guest | **Open — isolated package installation running** | Guest [#50517633491](https://github.com/zharia/orun/actions/runs/50517633491) is running against the accepted image after compact-cache restoration. The verifier installs the package into a clean `/tmp` sysroot with pkgutils cURL, verifies repository BLAKE3 against installed package state and checks the installed binary. Basic [#50517683629](https://github.com/zharia/orun/actions/runs/50517683629) and Integration [#50517683581](https://github.com/zharia/orun/actions/runs/50517683581) passed. The guest package-install and full SFTP filesystem gates remain open. |
 | Compact guest cache (TD-012) | **Migrated and restored; exact-key hit pending** | Migration [#50509069762](https://github.com/zharia/orun/actions/runs/50509069762) saved a ~2.9 GB compressed compact cache, removed signing-key files and purged one legacy broad cache. Guest [#50509361411](https://github.com/zharia/orun/actions/runs/50509361411) restored it successfully by migration restore key; uncompressed restored tree was ~7.8 GB. This was a restore-key match, not an exact-key cache hit. |
 | Signing-key cache mitigation (TD-013) | **Legacy cache purge completed; owner disposition open** | Migration [#50509069762](https://github.com/zharia/orun/actions/runs/50509069762) removed both private and public key files before compact save and purged one legacy broad cache. Historical copies remain potentially exposed; owner/security review must decide trust-root rotation. |
 | Build provenance (TD-010) | **Partially complete** | Image checksum, Redox/kernel revisions and core toolchain provenance are verified; complete package/container manifest, provider runner identity and transitive Cookbook SBOM remain open. |
@@ -27,31 +27,22 @@
 - SHA-256: `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`.
 - Boot/persistence proof: [#50483152360](https://github.com/zharia/orun/actions/runs/50483152360).
 
-**Important image fact:** the Build Redox log records `orun-sftp-daemon` in the image package manifest and shows it extracted into the desktop image. The package is part of the accepted image's dependency graph. Do not uninstall it in the disposable guest: pinned pkgutils resolves reverse dependencies and may plan to remove a large part of the desktop. The verifier instead updates only the daemon from the signed test repository and compares pre/post executable SHA-256 digests. This exercises repository delivery without mutating or rebuilding the canonical OS image.
+**Important image fact:** the Build Redox log records `orun-sftp-daemon` in the image package manifest and shows it extracted into the desktop image. The package is part of the accepted image's dependency graph. Do not uninstall it in the disposable guest: pinned pkgutils resolves reverse dependencies and may plan to remove a large part of the desktop. The verifier now installs the daemon into a clean disposable sysroot under `/tmp` using pkgutils' cURL backend, then compares the isolated package-state BLAKE3 with the signed repository metadata. This tests repository delivery without uninstalling, updating or otherwise mutating the canonical image's daemon or dependency graph.
 
 ## WS-10 — live guest acceptance
 
-The latest compact-cache guest run [#50509361411](https://github.com/zharia/orun/actions/runs/50509361411) passed:
+The previous guest [#50513377799](https://github.com/zharia/orun/actions/runs/50513377799) passed compact-cache restore, accepted-image verification, package build/publication, libssh2 source-flag verification and host OpenSSH transport acceptance. It failed during package archive retrieval: Ureq fetched repository metadata but failed on the archive request; pinned pkg-cli returned zero despite aborting. This led to the cURL-backed isolated sysroot installation test.
 
-1. compact cache restore and cache provenance validation;
-2. package/dependency build and signed repository publication;
-3. patched libssh2 source-flag verification;
-4. host OpenSSH transport contract;
-5. repository serving and SSH packet-capture setup.
-
-It failed at the verifier's initial `ls /usr/bin/orun-sftp-daemon` assertion. The console proved the binary was present, and Build Redox evidence independently proves the image intentionally contains the package. No package removal/reinstall, guest SSH handshake, scheme registration or filesystem operation was reached.
-
-The verifier correction on current `main` now:
-- confirms the image package database lists `orun-sftp-daemon`;
+The current verifier:
+- confirms the accepted image already contains the daemon package;
 - configures and tests the signed test repository;
-- captures the image-provided daemon executable SHA-256;
-- runs `pkg --yes update orun-sftp-daemon`, avoiding the reverse-dependency removal cascade;
-- confirms the package remains registered and the executable digest changes;
-- checks package metadata and executable presence before continuing.
+- creates a clean disposable sysroot under `/tmp/orun-sftp-package-install` with the correct Redox target;
+- runs `pkg --curl --yes install orun-sftp-daemon` inside that sysroot, leaving the image's dependency graph untouched;
+- rejects explicit transaction errors even when pkg-cli returns zero;
+- compares the isolated installed package BLAKE3 with the signed repository package TOML;
+- verifies package registration and the installed binary.
 
-Guest [#50513377799](https://github.com/zharia/orun/actions/runs/50513377799) completed cache restore, accepted-image verification, package build/publication, libssh2 source-flag verification and host OpenSSH protocol acceptance. It failed during package archive retrieval: Ureq fetched repository metadata but failed on the archive request, while pkg-cli returned zero despite aborting. The verifier now performs a clean package install in a disposable `/tmp` sysroot using pkgutils' cURL backend. It rejects explicit transaction errors, compares the isolated package-state BLAKE3 with signed repository metadata, and verifies the installed package list and binary. The accepted image's existing daemon and dependency graph are not modified.
-
-Guest rerun [#50517633491](https://github.com/zharia/orun/actions/runs/50517633491) is active after compact-cache restoration and will reuse the accepted image. Basic Testing [#50517683629](https://github.com/zharia/orun/actions/runs/50517683629) and Integration Testing [#50517683581](https://github.com/zharia/orun/actions/runs/50517683581) passed. The earlier Basic failure [#50517633510](https://github.com/zharia/orun/actions/runs/50517633510) was a stale grep for the superseded `pkg update` command; corrected on `main`. The package-install gate and full live guest filesystem matrix remain unverified. No OS image rebuild has been initiated.
+Guest rerun [#50517633491](https://github.com/zharia/orun/actions/runs/50517633491) is active after compact-cache restoration. Basic Testing [#50517683629](https://github.com/zharia/orun/actions/runs/50517683629) and Integration Testing [#50517683581](https://github.com/zharia/orun/actions/runs/50517683581) passed. The isolated package installation, wrong-host-key rejection, authenticated scheme registration and full filesystem matrix remain unverified. The accepted OS image has not been rebuilt.
 
 ## TD-012 — compact cache
 
