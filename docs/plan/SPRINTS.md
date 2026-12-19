@@ -19,3 +19,8 @@ Record completed outcomes with commit/issue/test links; incomplete work and reas
 | S04 | Persistence and recovery | Demonstrate controlled stop/restart and recovery of authoritative machine state | Planned |
 
 Add dated records under docs/plan/sprints/ when actually scheduled. Do not fabricate dates or completion status.
+
+
+## Execution update — 2026-12-19 00:35 UTC
+
+The previous Redox cache upload was 11,815,989,905 bytes, above GitHub's default 10 GB repository allowance; the next run missed the cache. The cache now excludes the base OCI archive, final disk image, host Cargo registries and sccache. Build Redox is the only writer; WS-10 guest workflows use the canonical broad restore prefix. The compact cache has not yet been measured/restored, so this is a mitigation awaiting verification, not a closed issue. The public website browser gate caught an initial navigation `aria-expanded` initialisation defect; the layout now binds initial and swapped DOM, and Pages run #50419148458 is exercising the correction. See [execution status](../EXECUTION_STATUS.md).
