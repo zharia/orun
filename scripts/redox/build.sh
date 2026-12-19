@@ -62,8 +62,9 @@ fi
 # A successful image is not publishable without a complete provenance record.
 # Failed builds still attempt best-effort capture so their diagnostics survive.
 if [[ "$build_status" -eq 0 ]]; then
-  bash "$ORUN_ROOT/scripts/redox/capture-container-provenance.sh" "$evidence" "$REDOX_CHECKOUT" \\
-    || die "refusing to publish a successful Redox image without complete container provenance"
+  if ! bash "$ORUN_ROOT/scripts/redox/capture-container-provenance.sh" "$evidence" "$REDOX_CHECKOUT"; then
+    die "refusing to publish a successful Redox image without complete container provenance"
+  fi
 else
   bash "$ORUN_ROOT/scripts/redox/capture-container-provenance.sh" "$evidence" "$REDOX_CHECKOUT" || true
 fi
