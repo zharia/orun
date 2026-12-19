@@ -272,7 +272,9 @@ impl SftpScheme {
         let exclusive = flags & O_EXCL != 0;
         let truncate = flags & O_TRUNC != 0;
         let append = flags & O_APPEND != 0 || fcntl_flags as usize & O_APPEND != 0;
-        if exclusive && !create || truncate && !access.can_write() {
+        if exclusive && !create
+            || truncate && !matches!(flags & O_ACCMODE, O_WRONLY | O_RDWR)
+        {
             return Err(Error::new(EINVAL));
         }
 
