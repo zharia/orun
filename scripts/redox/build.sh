@@ -23,7 +23,7 @@ fi
 command_text="make container_touch (when cached redox-base exists), then make all ARCH=$REDOX_ARCH CONFIG_NAME=$REDOX_CONFIG PODMAN_BUILD=1 PREFIX_BINARY=$REDOX_PREFIX_BINARY PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER REPO_BINARY=$REDOX_REPO_BINARY USE_SELINUX=$REDOX_USE_SELINUX"
 kernel_revision="$(grep -oE "[0-9a-f]{40}" "$ORUN_ROOT/patches/redox/0004-pin-kernel-source.patch" | head -n1)"
 workspace_patch_sha="$(sha256sum "$ORUN_ROOT/patches/redox/0003-fstools-cargo-workspace-boundary.patch" | awk '{print $1}')"
-ca_patch_sha="$(sha256sum "$ORUN_ROOT/patches/redox/0006-mount-host-ca-bundle.patch" | awk '{print $1}')"
+ca_patch_sha="$(sha256sum "$ORUN_ROOT/patches/redox/0006-mount-host-ca-bundle.patch" | awk '{print $1}')"\nhost_ca_bundle_sha="$(sha256sum /etc/ssl/certs/ca-certificates.crt | awk '{print $1}')"
 [[ "$kernel_revision" =~ ^[0-9a-f]{40}$ ]] || die "kernel source revision is missing from the Redox pin patch"
 
 printf 'Building Redox %s (%s)\n' "$REDOX_REVISION" "$REDOX_CONFIG"
