@@ -307,6 +307,15 @@ grep -q 'flags |= OpenFlags::APPEND' crates/orun-sftp-libssh2/src/lib.rs
 grep -Fq 'dependencies = ["libssh2", "openssl3"]' patches/redox/0002-orun-sftp-daemon-package.patch
 grep -q 'LIBSSH2_SYS_USE_PKG_CONFIG=1' patches/redox/0002-orun-sftp-daemon-package.patch
 grep -q 'libssh2_guest_transport' tests/redox/verify-sftp-guest.py
+grep -Fq 'Verify patched libssh2 source flags' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'status=unavailable' .github/workflows/ws10-redox-sftp-guest.yml
+python3 - <<'PY'
+from pathlib import Path
+workflow = Path('.github/workflows/ws10-redox-sftp-guest.yml').read_text()
+block = workflow.split('      - name: Preserve integration diagnostics', 1)[1].split('      - name: Upload guest integration evidence', 1)[0]
+assert 'exit 1' not in block, 'best-effort diagnostics must not mask the original guest/package failure'
+assert 'Verify patched libssh2 source flags' in workflow
+PY
 grep -Fq 'key: ws10-redox-build-' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq '${{ github.sha }}' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -Fq 'github.run_attempt' .github/workflows/ws10-redox-sftp-guest.yml
