@@ -281,7 +281,7 @@ Basic Testing [#50554367647](https://github.com/zharia/orun/actions/runs/5055436
 The isolated OrbUtils package workflow previously appended the GitHub run ID and attempt to its cache key. That made an exact-key hit impossible on a later run, even when every build input was unchanged. It also published the cache under `always()`, allowing an unsuccessful package build to publish an incomplete cache.
 
 Corrected `.github/workflows/build-orbutils-package.yml`:
-- Cache key is now deterministic from runner OS and the complete declared package-build input fingerprint; run ID/attempt are excluded.
+- Cache key is now deterministic from runner OS and the complete declared package-build input fingerprint, including the pinned Redox build-container definition; run ID/attempt are excluded.
 - Cache publication occurs only after a successful package build and only when the restore was not an exact cache hit.
 - The existing broad restore prefix remains a fallback cache source, not proof of an exact-key hit.
 - Added a regression test asserting stable key construction and success-only cache publication.
