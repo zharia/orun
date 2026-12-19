@@ -34,6 +34,13 @@ When instructions conflict, follow this order: explicit task/owner direction; se
 - Do not create extra branches for trivial documentation/administrative edits. For such narrow changes, use the current operator-directed workflow and keep the change isolated.
 - Do not merge unfinished work or silently discard/rewrite another contributor's changes.
 
+## WS-10 guest syscall-dispatch investigation
+
+- Treat a successful host adapter test and Redox cross-compile as compile/API evidence only; they do not prove that the live Redox syscall path invokes a given `SchemeSync` callback.
+- For every guest filesystem operation under acceptance, correlate the guest syscall result with daemon callback-entry diagnostics and the resulting SFTP protocol request. If the syscall returns an error and no callback-entry diagnostic exists, investigate the pinned kernel/relibc/redox-scheme dispatch path and the installed package source revision before changing transport/backend code.
+- Preserve callback-entry diagnostics at the earliest adapter boundary. A test that only observes an errno cannot establish which layer generated it.
+- The WS-10 guest run [#50520925226](https://github.com/zharia/orun/actions/runs/50520925226) is the reference failure: 25 filesystem checks passed and six failed (rename EINVAL, mkdir EINVAL, dependent rmdir ENOENT); the expected rename/mkdir callback diagnostics were absent. See [execution status](docs/EXECUTION_STATUS.md) and [issue #5](https://github.com/zharia/orun/issues/5).
+
 ## 3. Redox image and cache SOP — mandatory
 
 **Never build or rebuild the Redox OS image merely because code, package recipes, tests, CI, documentation or the cache changed.**
