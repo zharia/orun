@@ -37,22 +37,16 @@ jobs:
             .cache/redox
             !.cache/redox/recipes/**/source
             !.cache/redox/recipes/**/source.tar.gz
-            !.cache/redox/build/podman/.cache/sccache
+            !.cache/redox/build/podman
             !.cache/redox/build/x86_64/desktop/harddrive.img
           key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-ws10-guest-${{ github.run_id }}
           restore-keys: |
             redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
             redox-build-${{ runner.os }}-
 
-      - name: Install CI build and guest-test prerequisites
+      - name: Install missing CI build and guest-test prerequisites
         shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install --yes \
-            cargo rustc pkg-config libfuse3-dev fuse3 fuse-overlayfs \
-            slirp4netns podman make git qemu-system-x86 python3-pexpect \
-            openssh-server jq curl ovmf
+        run: bash scripts/ci/install-redox-guest-prerequisites.sh
 
       - name: Validate cached Redox source and build configuration
         shell: bash
