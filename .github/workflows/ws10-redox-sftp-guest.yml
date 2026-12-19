@@ -35,17 +35,17 @@ jobs:
         id: redox-cache
         uses: actions/cache/restore@v4
         with:
-          # These exclusions must match the Build Redox producer exactly;
-          # Actions cache versioning includes the path manifest.
+          # This manifest must remain byte-for-byte equivalent to Build Redox.
+          # Cache versioning includes paths, so differing exclusions cause a miss.
           path: |
             .cache/redox
             !.cache/redox/recipes/**/source
             !.cache/redox/recipes/**/source.tar.gz
-            !.cache/redox/build/podman
+            !.cache/redox/build/podman/.cache/sccache
             !.cache/redox/build/x86_64/desktop/harddrive.img
-          key: ws10-redox-build-${{ runner.os }}-${{ github.sha }}
+          # Build Redox is the sole cache writer; consumers only restore.
+          key: redox-build-${{ runner.os }}-ws10-consumer-${{ github.run_id }}
           restore-keys: |
-            ws10-redox-build-${{ runner.os }}-
             redox-build-${{ runner.os }}-
       - name: Report restored Redox cache selection and footprint
         if: always()
@@ -319,18 +319,6 @@ jobs:
           (cd repo && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           rm -rf "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
           cp -a repo "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
-      - name: Save reusable Redox source and compiled-package cache
-        if: always() && steps.package-build.outcome == 'success'
-        uses: actions/cache/save@v4
-        with:
-          # Must match the Build Redox restore/save manifest exactly.
-          path: |
-            .cache/redox
-            !.cache/redox/recipes/**/source
-            !.cache/redox/recipes/**/source.tar.gz
-            !.cache/redox/build/podman
-            !.cache/redox/build/x86_64/desktop/harddrive.img
-          key: ws10-redox-build-${{ runner.os }}-${{ github.sha }}
       - name: Verify patched libssh2 source flags
         shell: bash
         run: |
