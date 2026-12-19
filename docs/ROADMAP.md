@@ -105,11 +105,15 @@ The authoritative status, current CI evidence and acceptance boundary are mainta
 M0 remains blocked on explicit owner/security approval of the proposed Apache-2.0/DCO model and residual-risk dispositions. No licence or risk acceptance is inferred.
 
 
-## Current execution record — 2026-12-19 11:50 UTC
+## Current execution record — 2026-12-19 13:58 UTC
 
-- **Phase 0:** architecture and threat-model documentation are prepared. Licence selection and explicit owner/security disposition of residual risks remain open.
-- **Phase 1:** independent CI acceptance passed. Build Redox [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823) produced the pinned x86_64 image; Boot Verification [#50483152360](https://github.com/zharia/orun/actions/runs/50483152360) proved login, ordinary commands, filesystem write/read and persistence across QEMU restart. The verifier's prompt matcher now accepts Redox's actual non-root `$` prompt.
-- **Build provenance:** the current image's checksum and core revision/toolchain evidence are verified, but its package manifest was absent because the old nested-Git collector aborted on root-owned worktrees. The collector is corrected and a synthetic fixture is in Basic CI. TD-010 remains open; no image rebuild is authorised merely to regenerate metadata.
-- **Cache:** build run #50477156823 restored a 14,877,738,546-byte cache and saved a 14,878,510,430-byte archive, but WS-10 guest run #50482122384 reported a cache miss for every restore key. The 14.8 GB archive was not reliably retained/available to consumers; TD-012 tracks cache compaction. The producer now excludes pinned recipe source checkouts and reports source/target sizes, but a smaller retained archive and guest cache hit remain unverified until a future explicitly authorised image build. The disk image itself is a separate published artifact and is downloaded/checksum-verified.
-- **WS-10:** host adapter/libssh2 acceptance [#50483214071](https://github.com/zharia/orun/actions/runs/50483214071) passed. Live guest acceptance [#50482122384](https://github.com/zharia/orun/actions/runs/50482122384) has verified the existing image and is building the signed SFTP package repository. It remains open until the guest filesystem/security matrix passes.
-- **Rebuild constraint:** Build Redox is manual-only with a required task-specific reason. Boot verification can be explicitly rerun by changing only `tests/redox/boot-verification-trigger`; it consumes the published image and cannot rebuild Redox.
+- **M0:** architecture and threat-model drafts are complete. Licence/governance approval and explicit residual-risk dispositions remain owner decisions.
+- **M1:** accepted. Published image [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823) passed independent userspace and restart-persistence verification [#50483152360](https://github.com/zharia/orun/actions/runs/50483152360).
+- **WS-10 host:** accepted in [#50485393006](https://github.com/zharia/orun/actions/runs/50485393006). **WS-10 guest:** open; package installation and the full filesystem/security matrix remain unverified.
+- **Image policy:** Build Redox is manual-only with a required task-specific reason. All guest/boot workflows consume the published image and are statically guarded against invoking the OS build.
+- **Cache:** the previous 14.8 GB archive included a 7.9 GB Podman graphroot and was not restored by the guest. Producer/consumer manifests now exclude the entire graphroot, recipe sources and final image. Guest cache seeding after successful package compilation is enabled; compact size and a real consumer hit remain unverified.
+- **Provenance:** the existing image lacks its package/container manifest. The collector and fixture are corrected, but real-container output remains open; no rebuild is permitted solely to regenerate metadata.
+- **Website:** browser QA, screenshot inspection and Pages deployment passed in [#50420799641](https://github.com/zharia/orun/actions/runs/50420799641).
+- **S03–S06:** machine identity, authoritative state/recovery, host admission and migration remain future implementation phases, not completed work.
+
+See [the canonical execution status](EXECUTION_STATUS.md) and [the technical-debt register](technical-debt/REGISTER.md).
