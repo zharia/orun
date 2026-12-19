@@ -79,7 +79,7 @@ ca_patch_sha="$(sha256sum "$ca_patch" | awk '{print $1}')"
 ca_bundle=/etc/ssl/certs/ca-certificates.crt
 [[ -s "$ca_bundle" ]] || die "host CA bundle is missing: $ca_bundle"
 ca_bundle_sha="$(sha256sum "$ca_bundle" | awk '{print $1}')"
-ca_input_sha="$(printf '%s\\n%s\\n' "$ca_patch_sha" "$ca_bundle_sha" | sha256sum | awk '{print $1}')"
+ca_input_sha="$(printf '%s\n%s\n' "$ca_patch_sha" "$ca_bundle_sha" | sha256sum | awk '{print $1}')"
 ca_marker="$REDOX_CHECKOUT/build/.orun-host-ca-patch"
 if [[ ! -f "$ca_marker" || "$(cat "$ca_marker")" != "$ca_input_sha" ]]; then
   printf 'Invalidating cached Redox base image for host CA mount patch %s.\n' "$ca_patch_sha"
