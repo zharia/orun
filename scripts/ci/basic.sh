@@ -189,6 +189,10 @@ grep -q '24b4775f12f23b2fe3b86c31085fa1cc8edec52a' patches/redox/0004-pin-kernel
 grep -q 'kernel_source_revision=' scripts/redox/build.sh
 grep -q 'Base image kernel ABI mismatch' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'timeout-minutes: 300' .github/workflows/build-redox.yml
+grep -Fq 'http://snapshot.debian.org/archive/debian/20261218T000000Z' patches/redox/0005-pin-debian-build-container.patch
+grep -Fq 'ca-certificates \\' patches/redox/0005-pin-debian-build-container.patch
+grep -Fq 'Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp' patches/redox/0005-pin-debian-build-container.patch
+! grep -Eqi 'trusted=yes|AllowUnauthenticated|AllowInsecureRepositories' patches/redox/0005-pin-debian-build-container.patch
 grep -q 'patches/redox/\*\*' .github/workflows/build-redox.yml
 grep -q 'frenameat_noreplace_preserves_an_existing_destination' crates/orun-sftp-redox/src/lib.rs
 grep -q 'frenameat_replaces_existing_destination_without_noreplace_flag' crates/orun-sftp-redox/src/lib.rs
