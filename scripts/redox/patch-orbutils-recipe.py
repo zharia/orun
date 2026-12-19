@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 import sys
 
-ORBUTILS_REVISION = "380995d3e29453dbc6e8a30b39fccf085b07f6ee"
+ORBUTILS_REVISION = "8ac499e054924b3445effe2c26ef4245b91e99cb"
 MARKER = "ORUN_BRANDING_PATCH_V1"
 
 
