@@ -10,6 +10,14 @@
       "purpose": "Orun desktop wallpaper asset; activation depends on the pinned OrbUtils background consumer"
     },
     {
+      "source": "usr/share/ui/login.png",
+      "target": "usr/share/ui/login.png",
+      "owner": "root",
+      "group": "root",
+      "mode": "0644",
+      "purpose": "Orun login artwork consumed by the pinned OrbUtils login application"
+    },
+    {
       "source": "brand.json",
       "target": "usr/share/orun/brand.json",
       "owner": "root",
