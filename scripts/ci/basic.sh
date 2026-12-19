@@ -185,32 +185,59 @@ grep -Fq 'All guest prerequisites are already available' scripts/ci/install-redo
 grep -Fq 'timeout 8m sudo apt-get' scripts/ci/install-redox-guest-prerequisites.sh
 python3 - <<'PY'
 from pathlib import Path
+
 producer = Path('.github/workflows/build-redox.yml').read_text()
 consumer = Path('.github/workflows/ws10-redox-sftp-guest.yml').read_text()
 legacy = Path('.github/workflows/ws10-redox-guest-integration.yml').read_text()
-manifest = [
+broad_manifest = [
     '            .cache/redox',
     '            !.cache/redox/recipes/**/source',
     '            !.cache/redox/recipes/**/source.tar.gz',
     '            !.cache/redox/build/podman/.cache/sccache',
     '            !.cache/redox/build/x86_64/desktop/harddrive.img',
 ]
-for label, workflow, expected_count in [('producer', producer, 2), ('consumer', consumer, 2), ('legacy consumer', legacy, 1)]:
+for label, workflow, expected_count in [('producer', producer, 2), ('consumer legacy fallback', consumer, 1), ('legacy consumer', legacy, 1)]:
     lines = workflow.splitlines()
     starts = [i for i, line in enumerate(lines) if line.strip() == '.cache/redox']
-    assert len(starts) >= expected_count, f'{label} cache manifest missing'
+    assert len(starts) >= expected_count, f'{label} broad cache manifest missing'
     for start in starts:
-        block = lines[start:start + len(manifest)]
-        assert block == manifest, f'{label} cache manifest differs: {block!r}'
-assert 'cancel-in-progress: true' in consumer, 'new explicit guest run must supersede a stale guest run'
-assert 'actions/cache/save@v4' in consumer, 'guest package build must seed the compatible source/build cache'
-assert 'steps.package-build.outcome == \'success\'' in consumer, 'guest cache save must require a successful package build'
-assert 'steps.cache-fingerprint.outcome == \'success\'' in consumer, 'guest cache save must require provenance fingerprint capture'
-assert consumer.index('Record Redox build fingerprint for resumable cache') < consumer.index('Save reusable Redox source and compiled-package cache'), 'guest cache must be saved after its fingerprint is recorded'
-assert 'scripts/ci/install-redox-guest-prerequisites.sh' in consumer
+        block = lines[start:start + len(broad_manifest)]
+        assert block == broad_manifest, f'{label} broad cache manifest differs: {block!r}'
 
-PY
-grep -Fq 'redox-build-${{ runner.os }}-' .github/workflows/ws10-redox-sftp-guest.yml
+compact = Path('scripts/redox/sftp-cache-paths.txt').read_text().splitlines()
+required = [
+    '.cache/redox/.git',
+    '.cache/redox/.config',
+    '.cache/redox/.orun-cache-fingerprint',
+    '.cache/redox/.orun-cache-source-revision',
+    '.cache/redox/build/podman',
+    '!.cache/redox/build/podman/.cache/sccache',
+    '.cache/redox/build/build',
+    '.cache/redox/build/fstools',
+    '.cache/redox/build/fstools.tag',
+    '.cache/redox/build/.orun-fstools-workspace-patch',
+    '.cache/redox/target',
+    '.cache/redox/prefix/x86_64-unknown-redox',
+    '.cache/redox/recipes/core/orun-sftp-daemon/target',
+    '.cache/redox/recipes/libs/libssh2/target',
+    '.cache/redox/recipes/libs/openssl3/target',
+    '.cache/redox/recipes/libs/zlib/target',
+    '.cache/redox/recipes/archives/zstd/target',
+]
+assert compact == required, f'compact SFTP cache manifest differs: {compact!r}'
+assert 'scripts/redox/emit-sftp-cache-paths.sh' in consumer
+assert 'path: ${{ steps.sftp-cache-paths.outputs.paths }}' in consumer
+assert consumer.count('path: ${{ steps.sftp-cache-paths.outputs.paths }}') == 2
+assert 'key: ws10-redox-sftp-${{ runner.os }}-${{ github.sha }}' in consumer
+assert 'steps.sftp-cache.outputs.cache-matched-key == \'\'' in consumer
+assert 'rm -f build/container.tag' in consumer, 'legacy cache must not leave a stale container stamp without its OCI image'
+assert 'cancel-in-progress: true' in consumer
+assert 'actions/cache/save@v4' in consumer
+assert 'steps.package-build.outcome == \'success\'' in consumer
+assert 'steps.cache-fingerprint.outcome == \'success\'' in consumer
+assert consumer.index('Record Redox build fingerprint for resumable cache') < consumer.index('Save compact SFTP toolchain and dependency cache')
+assert 'scripts/ci/install-redox-guest-prerequisites.sh' in consumer
+PYgrep -Fq 'redox-build-${{ runner.os }}-' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'github.run_id' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -Fq 'podman save --format oci-archive' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'upload-artifact@v4' .github/workflows/build-redox.yml
