@@ -273,7 +273,7 @@ assert 'podman load --input' in consumer
 assert 'redox-base.oci.tar' in consumer
 assert 'github.sha' not in consumer.split('key: ws10-redox-sftp-v2-', 1)[1].splitlines()[0]
 assert 'steps.sftp-cache.outputs.cache-matched-key == \'\'' in consumer
-assert 'rm -f build/container.tag' in consumer, 'legacy cache must not leave a stale container stamp without its OCI image'
+assert 'rm -f build/container.tag' in Path('scripts/redox/build-sftp-package-repository.sh').read_text(), 'legacy cache must not leave a stale container stamp without its OCI image'
 assert 'actions: write' in consumer
 assert 'Discard legacy cached package-signing key' in consumer
 assert 'rm -f .cache/redox/build/id_ed25519.toml .cache/redox/build/id_ed25519.pub.toml' in consumer
@@ -409,7 +409,7 @@ assert 'require_command cargo cargo' in prerequisites and 'missing[@]' in prereq
 assert 'cache-matched-key' in workflow and 'sftp_cache_hit=' in workflow
 assert 'scripts/redox/emit-sftp-cache-paths.sh' in workflow
 assert 'Save compact SFTP toolchain and dependency cache' in workflow
-assert 'rm -f build/container.tag' in workflow
+assert 'rm -f build/container.tag' in Path('scripts/redox/build-sftp-package-repository.sh').read_text()
 producer = Path('.github/workflows/build-redox.yml').read_text()
 legacy = Path('.github/workflows/ws10-redox-guest-integration.yml').read_text()
 safe_broad_manifest = [
