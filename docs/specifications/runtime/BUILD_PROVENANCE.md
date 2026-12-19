@@ -33,6 +33,7 @@ After the build command returns (including a failed build, when the base image e
 
 - resulting `redox-base` image ID, digest, repository digests, creation metadata and root filesystem layer hashes;
 - the exact `FROM` references and SHA-256 of the patched Containerfile;
+- the pinned Redox source revision, recursive submodule status, nested Git checkout URLs/revisions/dirty counts, and SHA-256 hashes for cookbook `recipe.toml` and `Cargo.lock` files;
 - the parent image inspection when it remains in the local Podman store;
 - `/etc/os-release`, APT source configuration and a sorted `dpkg-query` package/version manifest;
 - installed compiler/build-tool versions;
@@ -53,7 +54,7 @@ The helper runs the metadata collection container with `--network=none`, redacts
 **Not yet fully hermetic:**
 
 - the GitHub-hosted `ubuntu-24.04` runner image and its host-side Podman/tool versions remain provider-managed; their observed versions are recorded but not immutable;
-- every transitive Redox cookbook source and external download is not yet emitted as a unified source SBOM;
+- non-Git external downloads and every transitive cookbook source are not yet emitted as a single standards-based SBOM; nested Git checkouts, recipe hashes and lockfile hashes are captured, but this is not a complete source inventory;
 - provenance artifacts have finite retention (build evidence 14 days; disk image 7 days).
 
 These remaining limitations must not be described as a fully hermetic or reproducible build. The current mitigation closes the mutable Debian base-tag and unrecorded container-package-manifest gaps; complete host-runner and transitive-source provenance remains tracked in TD-010.
