@@ -29,3 +29,15 @@ An accepted decision adds exact licence text, copyright notice, SPDX metadata, t
 ## Required owner decision
 
 Accept Apache-2.0 and DCO, select another licence/governance model, or defer public distribution. Until the decision is Accepted and LICENSE is present, M0 remains open.
+
+## Current review packet — 2026-12-19
+
+This ADR remains **Proposed — owner approval required**. The recommendation is Apache-2.0 for project-authored material with DCO sign-off; neither is effective until explicitly approved. The implementation workstream must not create a LICENSE, NOTICE, SPDX grant or contribution-signoff requirement by implication.
+
+The owner decision is one of:
+
+1. **Approve** the proposed Apache-2.0/DCO model. This authorises the follow-up licence/notice/contribution-policy changes and compatibility checks.
+2. **Choose an alternative** (MIT, GPL-3.0, dual licensing or another specified model) and record the rationale and exact terms.
+3. **Defer public distribution** and record the restrictions that apply until a licence is selected.
+
+The decision record must include the approving authority, date, selected licence, contribution model and the permitted scope of project/third-party materials. Until then, the legal status remains unresolved.
