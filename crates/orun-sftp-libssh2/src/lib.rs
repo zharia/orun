@@ -1068,6 +1068,30 @@ mod tests {
         assert_eq!(result.unwrap(), 7);
         assert_eq!(attempts, 3);
     }
+
+    #[test]
+    fn nonblocking_io_retry_preserves_short_write_count() {
+        let mut attempts = 0;
+        let written = retry_io(Duration::from_secs(1), || {
+            attempts += 1;
+            Ok::<usize, io::Error>(2)
+        })
+        .unwrap();
+        assert_eq!(written, 2);
+        assert_eq!(attempts, 1, "a short write is returned, not replayed");
+    }
+
+    #[test]
+    fn nonblocking_io_retry_does_not_replay_ambiguous_connection_failure() {
+        let mut attempts = 0;
+        let error = retry_io(Duration::from_secs(1), || {
+            attempts += 1;
+            Err::<usize, _>(io::Error::from(io::ErrorKind::ConnectionReset))
+        })
+        .unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::ConnectionReset);
+        assert_eq!(attempts, 1, "a possibly-partial write must not be replayed");
+    }
     #[test]
     fn root_check_uses_component_boundaries() {
         assert!(ensure_within_root("/srv/root", "/srv/root").is_ok());
