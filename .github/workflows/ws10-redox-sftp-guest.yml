@@ -31,13 +31,25 @@ jobs:
     steps:
       - name: Check out WS-10
         uses: actions/checkout@v4
-      - name: Restore compatible Redox build cache
-        id: redox-cache
+      - name: Emit compact SFTP cache path manifest
+        id: sftp-cache-paths
+        shell: bash
+        run: bash scripts/redox/emit-sftp-cache-paths.sh
+      - name: Restore compact SFTP build cache
+        id: sftp-cache
         uses: actions/cache/restore@v4
         with:
-          # This manifest must remain byte-for-byte equivalent to Build Redox.
-          # Cache versioning includes paths, so differing exclusions cause a miss.
-          # Guest runs may seed this compact cache after successful package compilation.
+          path: ${{ steps.sftp-cache-paths.outputs.paths }}
+          key: ws10-redox-sftp-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            ws10-redox-sftp-${{ runner.os }}-
+      # One-time migration path: consume the broad cache written by the previous
+      # guest workflow, then publish the compact manifest after a successful build.
+      - name: Restore legacy broad Redox cache for migration
+        id: legacy-redox-cache
+        if: steps.sftp-cache.outputs.cache-matched-key == ''
+        uses: actions/cache/restore@v4
+        with:
           path: |
             .cache/redox
             !.cache/redox/recipes/**/source
@@ -52,20 +64,23 @@ jobs:
         if: always()
         shell: bash
         env:
-          CACHE_HIT: ${{ steps.redox-cache.outputs.cache-hit }}
-          CACHE_MATCHED_KEY: ${{ steps.redox-cache.outputs.cache-matched-key }}
+          SFTP_CACHE_HIT: ${{ steps.sftp-cache.outputs.cache-hit }}
+          SFTP_CACHE_MATCHED_KEY: ${{ steps.sftp-cache.outputs.cache-matched-key }}
+          LEGACY_CACHE_MATCHED_KEY: ${{ steps.legacy-redox-cache.outputs.cache-matched-key }}
         run: |
           set -euo pipefail
-          printf 'redox_cache_hit=%s\n' "${CACHE_HIT:-unknown}"
-          printf 'redox_cache_matched_key=%s\n' "${CACHE_MATCHED_KEY:-none}"
+          printf 'sftp_cache_hit=%s\\n' "${SFTP_CACHE_HIT:-unknown}"
+          printf 'sftp_cache_matched_key=%s\\n' "${SFTP_CACHE_MATCHED_KEY:-none}"
+          printf 'legacy_cache_matched_key=%s\\n' "${LEGACY_CACHE_MATCHED_KEY:-none}"
           if [[ -d .cache/redox ]]; then
-            echo '--- Redox cache components (uncompressed) ---'
-            du -sh .cache/redox .cache/redox/* .cache/redox/build/* 2>/dev/null | sort -h || true
-            find .cache/redox/recipes -mindepth 2 -maxdepth 4 -type d \( -name source -o -name target \) -exec du -sh {} + 2>/dev/null | sort -h | tail -n 40 || true
-            echo '--- Largest cached paths ---'
-            du -sh .cache/redox/build/* .cache/redox/build/podman/.cache/* 2>/dev/null | sort -h | tail -20 || true
+            echo '--- Restored Redox cache components (uncompressed) ---'
+            du -sh .cache/redox .cache/redox/build/* .cache/redox/prefix/x86_64-unknown-redox 2>/dev/null | sort -h || true
+            echo '--- Restored SFTP dependency target trees ---'
+            for path in .cache/redox/recipes/core/orun-sftp-daemon/target .cache/redox/recipes/libs/libssh2/target .cache/redox/recipes/libs/openssl3/target .cache/redox/recipes/libs/zlib/target .cache/redox/recipes/archives/zstd/target; do
+              [[ -e "$path" ]] && du -sh "$path"
+            done
           else
-            echo 'No Redox source/build cache restored.'
+            echo 'No Redox toolchain/package cache restored.'
           fi
       - name: Install missing CI build and guest-test prerequisites
         shell: bash
@@ -285,6 +300,9 @@ jobs:
             cd .cache/redox
           else
             echo "No restored redox-base image; package build will need to bootstrap it." >&2
+            # A legacy broad cache can contain the make stamp without the OCI
+            # image itself. Remove that stale stamp so Make rebuilds redox-base.
+            rm -f build/container.tag
           fi
           make "r.orun-sftp-daemon,--with-package-deps" \
             "ARCH=$REDOX_ARCH" \
@@ -348,20 +366,19 @@ jobs:
         env:
           REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/**/Cargo.lock') }}
         run: |
-          printf '%s\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
-          printf '%s\n' "$GITHUB_SHA" > .cache/redox/.orun-cache-source-revision
-      - name: Save reusable Redox source and compiled-package cache
+          set -euo pipefail
+          printf '%s\\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
+          printf '%s\\n' "$GITHUB_SHA" > .cache/redox/.orun-cache-source-revision
+          workspace_patch_sha="$(sha256sum patches/redox/0003-fstools-cargo-workspace-boundary.patch | awk '{print $1}')"
+          if [[ -d .cache/redox/build/fstools ]]; then
+            printf '%s\\n' "$workspace_patch_sha" > .cache/redox/build/.orun-fstools-workspace-patch
+          fi
+      - name: Save compact SFTP toolchain and dependency cache
         if: always() && steps.package-build.outcome == 'success' && steps.cache-fingerprint.outcome == 'success'
         uses: actions/cache/save@v4
         with:
-          # Match the producer/consumer path manifest exactly.
-          path: |
-            .cache/redox
-            !.cache/redox/recipes/**/source
-            !.cache/redox/recipes/**/source.tar.gz
-            !.cache/redox/build/podman/.cache/sccache
-            !.cache/redox/build/x86_64/desktop/harddrive.img
-          key: ws10-redox-build-${{ runner.os }}-${{ github.sha }}
+          path: ${{ steps.sftp-cache-paths.outputs.paths }}
+          key: ws10-redox-sftp-${{ runner.os }}-${{ github.sha }}
       - name: Upload signed Redox package repository
         uses: actions/upload-artifact@v4
         with:
