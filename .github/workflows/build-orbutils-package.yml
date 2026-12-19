@@ -19,7 +19,7 @@ jobs:
   package:
     name: Bootstrap pinned toolchain and compile branded OrbUtils
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 360
     steps:
       - name: Check out Ọ̀run
         uses: actions/checkout@v4
