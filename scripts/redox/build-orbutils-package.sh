@@ -54,10 +54,21 @@ bash "$ORUN_ROOT/scripts/redox/ensure-container-toolchain.sh" "$REDOX_CHECKOUT"
     "REPO_BINARY=$REDOX_REPO_BINARY" "USE_SELINUX=$REDOX_USE_SELINUX"
 } 2>&1 | tee "$log"
 
-recipe_dir="$REDOX_CHECKOUT/recipes/gui/orbutils"
-if ! find "$recipe_dir" -type f \( -name '*.pkgar' -o -name '*.tar.gz' \) -print -quit | grep -q .; then
-  die "OrbUtils recipe command returned success but produced no package archive"
-fi
-find "$recipe_dir" -type f \( -name '*.pkgar' -o -name '*.tar.gz' \) -print0 |
-  sort -z | xargs -0 sha256sum > "$evidence/package-archives.sha256"
+# Cookbook emits the recipe-local stage.pkgar under target/$TARGET and may
+# also publish the built archive into the selected filesystem config's pkg/.
+# Search build outputs, not the recipe source tree.
+recipe_target="$REDOX_CHECKOUT/recipes/gui/orbutils/target"
+config_packages="$REDOX_CHECKOUT/build/$REDOX_ARCH/$REDOX_CONFIG/pkg"
+archive_list="$evidence/package-archives.list"
+: > "$archive_list"
+for output_dir in "$recipe_target" "$config_packages"; do
+  if [[ -d "$output_dir" ]]; then
+    find "$output_dir" -type f \\( -name '*.pkgar' -o -name '*.tar.gz' \\) -print >> "$archive_list"
+  fi
+done
+sort -u -o "$archive_list" "$archive_list"
+[[ -s "$archive_list" ]] || die "OrbUtils recipe command returned success but produced no package archive in target/ or build/$REDOX_ARCH/$REDOX_CONFIG/pkg/"
+while IFS= read -r archive; do
+  sha256sum "$archive"
+done < "$archive_list" > "$evidence/package-archives.sha256"
 printf 'OrbUtils package build completed; evidence: %s\n' "$evidence"
