@@ -110,3 +110,8 @@ The latest corrected source has a new Build Redox run queued/running after the p
 The signed-HTTP snapshot correction is now in [Build Redox #50466219358](https://github.com/zharia/orun/actions/runs/50466219358), currently executing the image-build step on commit `0303197a1f276f2bc351b08f95c27a00eb16073c`. The patch preflight itself passed in Basic Testing #50466297739 before that run reached a later independent assertion; it verified that all three HTTP snapshot Release endpoints were retrievable and the pinned Containerfile patch applied. The Basic CI failure was solely an over-specific grep expecting two literal backslashes for the `ca-certificates` line; the assertion has been simplified to check the package token. Basic Testing #50466414862 is now past shell automation and is running its Rust formatting/unit-test stage. Integration Testing #50466414881 passed on commit `a2d3fb05657310de7470c23bf4481b79789b5e0c`.
 
 No build conclusion, image artifact, QEMU boot, persistence proof or live guest SFTP result exists yet. The latest image build remains the gating run.
+
+
+## Host checks completed — 2026-12-19 08:41 UTC
+
+Basic Testing [#50466414862](https://github.com/zharia/orun/actions/runs/50466414862) has now passed in full, including the pinned Debian patch preflight, shell automation, Rust formatting and focused unit tests. Integration Testing [#50466414881](https://github.com/zharia/orun/actions/runs/50466414881) passed. The image build [#50466219358](https://github.com/zharia/orun/actions/runs/50466219358) remains in the image-build step. The image, build provenance, cache restoration, QEMU persistence and guest SFTP gates remain open until their respective artifacts and passing results exist.
