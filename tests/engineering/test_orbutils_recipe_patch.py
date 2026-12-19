@@ -1,67 +1,76 @@
 from __future__ import annotations
 
 import importlib.util
-import tempfile
-import unittest
+import subprocess
 import sys
+import tempfile
+import tomllib
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PATCHER = ROOT / "scripts/redox/patch-orbutils-recipe.py"
 
 
+def load_patcher():
+    spec = importlib.util.spec_from_file_location("patch_orbutils_recipe", PATCHER)
+    module = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(module)
+    return module
+
+
+def fixture_recipe():
+    # Cookbook recipes use TOML multiline basic strings. Shell variables are
+    # literal; TOML does not permit a backslash before '$'.
+    return "\n".join([
+        '[package]',
+        'description = "Orbital utilities"',
+        '',
+        '[source]',
+        'git = "https://gitlab.redox-os.org/redox-os/orbutils.git"',
+        '',
+        '[build]',
+        'template = "custom"',
+        'script = """',
+        'DYNAMIC_INIT',
+        'mkdir -pv "${COOKBOOK_STAGE}/usr/share/ui"',
+        'COOKBOOK_CARGO_PATH="orbutils" cookbook_cargo',
+        'COOKBOOK_CARGO_PATH="launcher" cookbook_cargo',
+        '"""',
+        '',
+    ])
+
+
 class OrbutilsRecipePatchTests(unittest.TestCase):
     def test_pins_source_and_injects_theme_after_dynamic_init_idempotently(self):
-        spec = importlib.util.spec_from_file_location("patch_orbutils_recipe", PATCHER)
-        module = importlib.util.module_from_spec(spec)
-        assert spec and spec.loader
-        spec.loader.exec_module(module)
-        recipe = (
-            '[package]\ndescription = "Orbital utilities"\n\n'
-            '[source]\ngit = "https://gitlab.redox-os.org/redox-os/orbutils.git"\n\n'
-            '[build]\ntemplate = "custom"\nscript = """\n'
-            'DYNAMIC_INIT\nmkdir -pv "${COOKBOOK_STAGE}/usr/share/ui"\n'
-            'COOKBOOK_CARGO_PATH="orbutils" cookbook_cargo\n"""\n'
-        )
+        module = load_patcher()
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "recipe.toml"
-            path.write_text(recipe, encoding="utf-8")
+            path.write_text(fixture_recipe(), encoding="utf-8")
             module.patch_recipe(path)
             first = path.read_text(encoding="utf-8")
             self.assertIn(f'rev = "{module.ORBUTILS_REVISION}"', first)
             self.assertLess(first.index("DYNAMIC_INIT"), first.index(module.MARKER))
-            self.assertLess(first.index(module.MARKER), first.index('mkdir -pv'))
+            self.assertLess(first.index(module.MARKER), first.index("mkdir -pv"))
             self.assertIn("launcher/src/theme.rs", first)
             self.assertIn("background.png", first)
+            parsed = tomllib.loads(first)
+            self.assertEqual(parsed["source"]["rev"], module.ORBUTILS_REVISION)
             module.patch_recipe(path)
             self.assertEqual(path.read_text(encoding="utf-8"), first)
 
-
     def test_embedded_source_patch_modifies_exact_pinned_source_context(self):
-        import subprocess
-        import tomllib
-
-        spec = importlib.util.spec_from_file_location("patch_orbutils_recipe", PATCHER)
-        module = importlib.util.module_from_spec(spec)
-        assert spec and spec.loader
-        spec.loader.exec_module(module)
-        recipe = (
-            '[package]\ndescription = "Orbital utilities"\n\n'
-            '[source]\ngit = "https://gitlab.redox-os.org/redox-os/orbutils.git"\n\n'
-            '[build]\ntemplate = "custom"\nscript = """\n'
-            'DYNAMIC_INIT\nmkdir -pv "${COOKBOOK_STAGE}/usr/share/ui"\n'
-            'COOKBOOK_CARGO_PATH="orbutils" cookbook_cargo\n'
-            'COOKBOOK_CARGO_PATH="launcher" cookbook_cargo\n"""\n'
-        )
+        module = load_patcher()
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
             recipe_path = base / "recipe.toml"
-            recipe_path.write_text(recipe, encoding="utf-8")
+            recipe_path.write_text(fixture_recipe(), encoding="utf-8")
             module.patch_recipe(recipe_path)
             parsed = tomllib.loads(recipe_path.read_text(encoding="utf-8"))
             self.assertEqual(parsed["source"]["rev"], module.ORBUTILS_REVISION)
             build_script = parsed["build"]["script"]
-            delimiter = "python3 - \"$COOKBOOK_SOURCE\" <<'PY'\n"
+            delimiter = 'python3 - "$COOKBOOK_SOURCE" <<\'PY\'\n'
             start = build_script.index(delimiter) + len(delimiter)
             end = build_script.index("\nPY\n", start)
             patch_script = build_script[start:end]
