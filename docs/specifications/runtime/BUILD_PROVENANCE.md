@@ -75,3 +75,19 @@ TD-010 can be reduced only after a successful Build Redox run demonstrates:
 The pinned Debian snapshot is accessed over HTTP during the minimal base-container bootstrap. Debian's archive security model authenticates the signed Release metadata and package hashes independently of the transport; the source stanzas explicitly pin `Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp`, and APT signature verification remains enabled. This avoids requiring a CA bundle before the first package installation. The build dependency list installs `ca-certificates` from that authenticated snapshot so subsequent HTTPS source/tool downloads inside the build container have the normal system trust store.
 
 The preflight fetches the exact pinned snapshot Release files and verifies that the upstream Containerfile patch selects the same immutable timestamp for Debian, updates and security. It also rejects APT trust bypasses such as `trusted=yes`, `AllowUnauthenticated` or `AllowInsecureRepositories`. Do not revert to HTTPS for the bootstrap unless the minimal image is independently provisioned with a verified CA bundle; do not disable TLS verification or APT signature checks.
+
+## Mandatory image build and reuse policy
+
+**Default rule: do not build or rebuild the Redox operating-system image.** A new full image build is permitted only when the task explicitly requires a changed guest OS image, such as a change to the pinned Redox source/configuration, kernel, base-container/toolchain, OS-level patch or image composition. A task involving Ọ̀run host code, SFTP application code, package recipes, tests, documentation, CI, website content or workflow maintenance does not by itself authorise a full OS rebuild.
+
+Enforcement:
+
+- `.github/workflows/build-redox.yml` is `workflow_dispatch` only. It has no `push`, `pull_request`, schedule or `workflow_run` trigger. Every dispatch requires a task-specific `build_reason`; the operator must deliberately choose to run it.
+- Boot and guest acceptance workflows may run after an explicitly dispatched successful image build, or by explicit manual dispatch. Ordinary source pushes cannot start them.
+- Guest acceptance resolves the latest successful, unexpired image artifact whose Redox configuration and pinned kernel ABI match the current checkout. It downloads that image and verifies its SHA-256 against the build evidence before booting or modifying a test copy.
+- The canonical image is the `redox-x86_64-desktop-<build-run-id>` workflow artifact, retained for 30 days. Build evidence is retained separately. Consumers must use the resolver and checksum verification; they must not invoke `scripts/redox/build.sh` or `make all`.
+- The resumable Actions cache is for Redox source/build-tool state and package compilation only. It is not authority to rebuild the OS. Guest jobs may restore it to build the Ọ̀run SFTP package; they must use the published disk-image artifact as their guest base.
+- If no compatible, unexpired image artifact exists, acceptance must fail with a clear missing-image diagnostic. It must not silently fall back to a full OS build. A new image requires a separate, explicit Build Redox dispatch with a stated reason.
+- A failed QEMU or SFTP test is not grounds to rebuild the OS. Re-run the test against the same image unless the failure is demonstrated to arise from an OS-image defect and the task explicitly authorises an image change.
+
+Basic CI statically enforces the absence of push triggers on the image-build and guest-acceptance workflows, the required build reason, the artifact-download path and the prohibition on invoking the full image-build script from guest workflows. This is a release-control rule, not merely a performance preference.
