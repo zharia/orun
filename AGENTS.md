@@ -45,6 +45,9 @@ When instructions conflict, follow this order: explicit task/owner direction; se
 - Guest workflows may compile Ọ̀run's package and recursive dependencies against the pinned Redox toolchain/cache. They must not invoke `scripts/redox/build.sh`, `make all` or any full OS-image build.
 - Cache keys are not integrity evidence. Keep restore/save path manifests identical within a cache namespace; preserve the container `/root` toolchain home; exclude mutable sccache, pinned recipe source archives/checkouts and the separately published disk image as specified by [the reuse policy](docs/specifications/runtime/REDOX_IMAGE_REUSE_POLICY.md). Claim a cache hit or archive size only when completed logs prove it.
 
+- **WS-10 guest cache:** use `scripts/redox/sftp-cache-paths.txt` through `scripts/redox/emit-sftp-cache-paths.sh`; restore and save MUST consume the same emitted path list. It deliberately retains the Redox Git metadata/configuration, provenance markers, container `/root` toolchain, installed `prefix`, host build tools and only the SFTP dependency target trees. Do not broaden it to the desktop package tree, OCI image, final disk image, mutable sccache or package-signing keys.
+- The WS-10 workflow's broad-cache restore is migration-only. After a successful package build, save only the compact SFTP cache. If a legacy broad cache is restored without its OCI image, remove the stale `build/container.tag` before invoking Make so the container is rebuilt. Preserve `.config` and the root Cookbook `target` tree: the former is required by cache validation, and the latter backs the cached `build/fstools.tag`.
+
 ## 4. WS-10 product and security contract
 
 WS-10 is an **outbound SFTP client scheme for Redox**: Redox applications access a remote SFTP filesystem through a locally mounted Redox scheme.
