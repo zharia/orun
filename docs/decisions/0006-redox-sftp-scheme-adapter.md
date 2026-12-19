@@ -58,3 +58,7 @@ The workstream is not complete until one consolidated run against the provenance
 - unlink, mkdir and rmdir, including post-operation absence checks.
 
 All assertions must pass. The evidence artifact must retain the per-operation JSON and daemon diagnostics. A host-only test or a successful image build does not satisfy this gate.
+
+## Current execution status — 2026-12-19 00:47 UTC
+
+The historical run IDs above document diagnosis and prior attempts; the current live state is maintained in [docs/EXECUTION_STATUS.md](../EXECUTION_STATUS.md). Build Redox [#50415412713](https://github.com/zharia/orun/actions/runs/50415412713) is active after a cold-cache miss. The installer-GUI workspace boundary is corrected. The prior cache archive was 11.8 GB, above GitHub's default 10 GB repository allowance; the compact cache policy excludes the base OCI archive, final disk image, host Cargo registries and sccache, and makes Build Redox the sole cache writer. Validation build [#50418977306](https://github.com/zharia/orun/actions/runs/50418977306) is queued. Basic [#50420180435](https://github.com/zharia/orun/actions/runs/50420180435), Engineering [#50420180419](https://github.com/zharia/orun/actions/runs/50420180419) and Integration [#50420063248](https://github.com/zharia/orun/actions/runs/50420063248) passed. The QEMU boot/persistence and full SFTP guest gates remain open until a provenance-verified image exists.
