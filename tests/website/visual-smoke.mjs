@@ -95,6 +95,8 @@ try {
   await page.waitForFunction(() => performance.getEntriesByType('resource')
     .some(entry => entry.name.includes('photo-1757612568240-365fc4c4834f')));
   await page.screenshot({ path: `${output}/why-desktop.png`, fullPage: true });
+  await page.locator('.parallax-section').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${output}/why-parallax-viewport.png` });
   await page.goto(url('/orun/security-operations/'), { waitUntil: 'networkidle' });
   assert.match(await page.locator('.hero-visual figcaption').innerText(), /imgix.*Unsplash/i);
   await page.screenshot({ path: `${output}/security-operations-desktop.png`, fullPage: true });
@@ -176,7 +178,7 @@ try {
       'reduced-motion parallax and accordion behaviour',
       'browser runtime error collection',
     ],
-    screenshots: 9,
+    screenshots: 10,
   }, null, 2));
 } finally {
   await browser.close();
