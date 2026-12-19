@@ -379,8 +379,11 @@ jobs:
           if [[ -d .cache/redox/build/fstools ]]; then
             printf '%s\n' "$workspace_patch_sha" > .cache/redox/build/.orun-fstools-workspace-patch
           fi
+      # Preserve successful intermediate toolchain/package work even if a
+      # later build or guest-acceptance step fails. The cache manifest excludes
+      # signing keys, package repositories and the final OS image.
       - name: Save compact SFTP toolchain and dependency cache
-        if: always() && steps.package-build.outcome == 'success' && steps.cache-fingerprint.outcome == 'success'
+        if: always() && steps.cache-fingerprint.outcome == 'success'
         uses: actions/cache/save@v4
         with:
           path: ${{ steps.sftp-cache-paths.outputs.paths }}
