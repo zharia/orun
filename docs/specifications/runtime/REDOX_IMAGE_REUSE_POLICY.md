@@ -2,6 +2,10 @@
 
 **Normative rule:** Do not build or rebuild the Redox operating-system image unless the task explicitly requires a changed OS image.
 
+## Grandfathered baseline image
+
+The currently reused image from Build Redox run `50477156823` predates this manual-only enforcement and was produced by the former push-triggered workflow. It is retained as a read-only, checksum- and kernel-verified baseline for the current QEMU and WS-10 acceptance work. Its historical trigger is not precedent for future builds. Every image created after this policy takes effect must come from `workflow_dispatch` and carry a non-empty `build_authorization_reason` in its evidence.
+
 ## What does not authorise a rebuild
 
 None of the following, alone, authorises a full Redox image build:
