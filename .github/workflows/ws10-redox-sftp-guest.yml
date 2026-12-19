@@ -47,11 +47,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install --yes \
-            cargo rustc pkg-config libfuse3-dev fuse3 fuse-overlayfs \
-            slirp4netns podman make git qemu-system-x86 python3-pexpect \
+          packages=(
+            cargo rustc pkg-config libfuse3-dev fuse3 fuse-overlayfs
+            slirp4netns podman make git qemu-system-x86 python3-pexpect
             openssh-server jq curl ovmf tcpdump
+          )
+          missing=()
+          for package in "${packages[@]}"; do
+            if [[ "$(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true)" != "install ok installed" ]]; then
+              missing+=("$package")
+            fi
+          done
+          if (("${#missing[@]}" > 0)); then
+            echo "Installing missing guest-test prerequisites: ${missing[*]}"
+            timeout 8m sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+            timeout 20m sudo env DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends "${missing[@]}"
+          else
+            echo "All guest-test prerequisites are already present on the runner."
+          fi
       - name: Validate cached Redox source and build configuration
         shell: bash
         env:
