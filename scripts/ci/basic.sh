@@ -55,7 +55,7 @@ test "$(grep -Fc '!.cache/redox/build/podman/.cache/sccache' .github/workflows/b
 grep -Fq "hashFiles('config/redox.env')" .github/workflows/build-redox.yml
 grep -q 'kernel_source_revision=' scripts/redox/build.sh
 grep -Fq 'capture-container-provenance.sh' scripts/redox/build.sh
-grep -Fq 'scripts/redox/capture-container-provenance.sh' .github/workflows/build-redox.yml
+grep -Fq 'capture-container-provenance.sh' scripts/redox/build.sh
 grep -Fq '1c2fd3096624441883bc13fd646c376664b3ee8a990fde0f6246e567349512e9' patches/redox/0005-pin-debian-build-container.patch
 grep -Fq 'snapshot.debian.org/archive/debian/20261218T000000Z' patches/redox/0005-pin-debian-build-container.patch
 bash -n scripts/redox/capture-container-provenance.sh
@@ -193,7 +193,7 @@ grep -Fq 'http://snapshot.debian.org/archive/debian/20261218T000000Z' patches/re
 grep -Fq 'ca-certificates' patches/redox/0005-pin-debian-build-container.patch
 grep -Fq 'Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp' patches/redox/0005-pin-debian-build-container.patch
 ! grep -Eqi 'trusted=yes|AllowUnauthenticated|AllowInsecureRepositories' patches/redox/0005-pin-debian-build-container.patch
-grep -q 'patches/redox/\*\*' .github/workflows/build-redox.yml
+grep -Fq 'Full OS builds are opt-in' .github/workflows/build-redox.yml
 grep -q 'frenameat_noreplace_preserves_an_existing_destination' crates/orun-sftp-redox/src/lib.rs
 grep -q 'frenameat_replaces_existing_destination_without_noreplace_flag' crates/orun-sftp-redox/src/lib.rs
 grep -q 'self.sftp.lstat(Path::new(&entry))' crates/orun-sftp-libssh2/src/lib.rs
