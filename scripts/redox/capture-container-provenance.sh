@@ -71,7 +71,9 @@ podman run --rm --network=none --entrypoint /bin/sh redox-base -c '
   printf "\n--- APT sources ---\n"
   find /etc/apt -maxdepth 2 -type f \( -name "*.list" -o -name "*.sources" \) -print -exec cat {} \; 2>/dev/null
   printf "\n--- Installed package manifest ---\n"
-  dpkg-query -W -f="\${binary:Package}\t\${Version}\n" 2>/dev/null | sort
+  dpkg-query -W -f="\${binary:Package}\t\${Version}\n" > /tmp/orun-dpkg-manifest.txt 2>/dev/null || exit 17
+  test -s /tmp/orun-dpkg-manifest.txt || exit 18
+  sort /tmp/orun-dpkg-manifest.txt
   printf "\n--- Toolchain versions ---\n"
   for tool in rustc cargo gcc clang llvm-config cmake make python3 pkg-config nasm qemu-system-x86_64; do
     if command -v "$tool" >/dev/null 2>&1; then
