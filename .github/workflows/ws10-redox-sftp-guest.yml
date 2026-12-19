@@ -75,9 +75,9 @@ jobs:
           LEGACY_CACHE_MATCHED_KEY: ${{ steps.legacy-redox-cache.outputs.cache-matched-key }}
         run: |
           set -euo pipefail
-          printf 'sftp_cache_hit=%s\\n' "${SFTP_CACHE_HIT:-unknown}"
-          printf 'sftp_cache_matched_key=%s\\n' "${SFTP_CACHE_MATCHED_KEY:-none}"
-          printf 'legacy_cache_matched_key=%s\\n' "${LEGACY_CACHE_MATCHED_KEY:-none}"
+          printf 'sftp_cache_hit=%s\n' "${SFTP_CACHE_HIT:-unknown}"
+          printf 'sftp_cache_matched_key=%s\n' "${SFTP_CACHE_MATCHED_KEY:-none}"
+          printf 'legacy_cache_matched_key=%s\n' "${LEGACY_CACHE_MATCHED_KEY:-none}"
           if [[ -d .cache/redox ]]; then
             echo '--- Restored Redox cache components (uncompressed) ---'
             du -sh .cache/redox .cache/redox/build/* .cache/redox/prefix/x86_64-unknown-redox 2>/dev/null | sort -h || true
@@ -373,11 +373,11 @@ jobs:
           REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/**/Cargo.lock') }}
         run: |
           set -euo pipefail
-          printf '%s\\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
-          printf '%s\\n' "$GITHUB_SHA" > .cache/redox/.orun-cache-source-revision
+          printf '%s\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
+          printf '%s\n' "$GITHUB_SHA" > .cache/redox/.orun-cache-source-revision
           workspace_patch_sha="$(sha256sum patches/redox/0003-fstools-cargo-workspace-boundary.patch | awk '{print $1}')"
           if [[ -d .cache/redox/build/fstools ]]; then
-            printf '%s\\n' "$workspace_patch_sha" > .cache/redox/build/.orun-fstools-workspace-patch
+            printf '%s\n' "$workspace_patch_sha" > .cache/redox/build/.orun-fstools-workspace-patch
           fi
       - name: Save compact SFTP toolchain and dependency cache
         if: always() && steps.package-build.outcome == 'success' && steps.cache-fingerprint.outcome == 'success'
