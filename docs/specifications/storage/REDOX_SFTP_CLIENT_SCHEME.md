@@ -56,6 +56,9 @@ Remote ownership and mode bits are server-reported metadata. The client MUST NOT
 
 ## 5. Handles, concurrency and consistency
 
+Redox relibc may retain the process current working directory as an `O_STAT` (O_PATH-like) descriptor. Such a descriptor is metadata-only, but when its captured metadata identifies a directory it remains a valid directory capability for relative `*at` path resolution. The adapter MUST accept both ordinary directory handles and stat-only directory handles as `dirfd` values for `openat`, `unlinkat` and `frenameat`; it MUST reject file and non-directory stat handles with ENOTDIR. Do not conflate “metadata-only” with “not a directory capability”. Directory enumeration remains available only on a readdir-capable directory handle.
+
+
 Each open file and directory receives a monotonic opaque scheme handle bound to its remote SFTP handle and the lifetime of the profile's single SSH/SFTP session. Reject stale, closed and unknown handles. Closing a handle releases the corresponding remote handle best-effort. The initial release has no in-process reconnect: a profile session is never silently replaced, so a dropped session leaves its handles unusable and recovery requires daemon restart. If in-process reconnect is introduced later, it must add an explicit connection-generation token and reject every handle from the prior generation.
 
 Do not assume that SFTP provides POSIX local-filesystem consistency, advisory locks, atomic cross-server transactions, or durable fsync semantics. Document the actual guarantees. Rename is atomic only to the extent guaranteed by the server and protocol implementation.
