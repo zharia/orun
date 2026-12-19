@@ -48,7 +48,7 @@ class OrbutilsRecipePatchTests(unittest.TestCase):
             '[package]\ndescription = "Orbital utilities"\n\n'
             '[source]\ngit = "https://gitlab.redox-os.org/redox-os/orbutils.git"\n\n'
             '[build]\ntemplate = "custom"\nscript = """\n'
-            'DYNAMIC_INIT\nmkdir -pv "\${COOKBOOK_STAGE}/usr/share/ui"\n'
+            'DYNAMIC_INIT\nmkdir -pv "${COOKBOOK_STAGE}/usr/share/ui"\n'
             'COOKBOOK_CARGO_PATH="orbutils" cookbook_cargo\n'
             'COOKBOOK_CARGO_PATH="launcher" cookbook_cargo\n"""\n'
         )
