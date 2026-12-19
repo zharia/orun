@@ -55,7 +55,7 @@ The helper runs the metadata collection container with `--network=none`, redacts
 
 - the GitHub-hosted `ubuntu-24.04` runner image and its host-side Podman/tool versions remain provider-managed; their observed versions are recorded but not immutable;
 - non-Git external downloads and every transitive cookbook source are not yet emitted as a single standards-based SBOM; nested Git checkouts, recipe hashes and lockfile hashes are captured, but this is not a complete source inventory;
-- provenance artifacts have finite retention (build evidence 14 days; disk image 7 days).
+- provenance artifacts have finite retention (build evidence 30 days; disk image 30 days).
 
 These remaining limitations must not be described as a fully hermetic or reproducible build. The current mitigation closes the mutable Debian base-tag and unrecorded container-package-manifest gaps; complete host-runner and transitive-source provenance remains tracked in TD-010.
 
