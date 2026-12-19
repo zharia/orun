@@ -99,6 +99,30 @@ class BrandingBuildTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("symlink", result.stderr)
 
+    def test_overlay_rejects_symlinked_bundle_root(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            real_bundle, bundle_link, output = base / "real-bundle", base / "bundle-link", base / "overlay"
+            result = self.run_command(BRANDING, "build-assets", "--output", real_bundle)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            bundle_link.symlink_to(real_bundle, target_is_directory=True)
+            result = self.run_command(OVERLAY, "--bundle", bundle_link, "--output", output)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("bundle directory must not be a symlink", result.stderr)
+
+    def test_overlay_rejects_symlinked_output_root(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            bundle, output_target, output_link = base / "bundle", base / "target", base / "overlay-link"
+            result = self.run_command(BRANDING, "build-assets", "--output", bundle)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            output_target.mkdir()
+            output_link.symlink_to(output_target, target_is_directory=True)
+            result = self.run_command(OVERLAY, "--bundle", bundle, "--output", output_link)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("output must not be a symlink", result.stderr)
+            self.assertEqual(list(output_target.iterdir()), [])
+
     def test_overlay_rejects_duplicate_targets(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
@@ -109,8 +133,6 @@ class BrandingBuildTests(unittest.TestCase):
             original = json.loads(mapping.read_text())
             duplicate = dict(original["files"][0])
             original["files"].append(duplicate)
-            # Exercise the actual composer with a temporary mapping by patching
-            # its module-level constant in a small Python harness.
             temporary_mapping = base / "overlay.json"
             temporary_mapping.write_text(json.dumps(original))
             harness = (
