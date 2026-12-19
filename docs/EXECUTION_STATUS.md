@@ -67,3 +67,22 @@ The guest workflow does not invoke `scripts/redox/build.sh`; Build Redox remains
 ## WS-10 workflow decomposition
 
 The package publication stage has been extracted to `scripts/redox/build-sftp-package-repository.sh`. It consumes the prepared pinned Redox checkout, builds the SFTP package and recursive dependencies, validates the signed repository contents, creates SHA256SUMS and stages a standalone artifact directory. The workflow delegates to this script. This reduces YAML complexity and creates an independently executable boundary without changing the accepted guest image. Host acceptance, guest acceptance and diagnostics remain coupled in the current job and are the next decomposition targets. Basic CI includes shell syntax and non-OS-build regression guards. The v2 cache seed run remains independent and must complete before exact-key cache acceptance can be claimed.
+
+
+## M8 — incremental Redox branding implementation (2026-12-19)
+
+**State: implementation underway; accepted guest image unchanged.**
+
+The first host-only implementation slice is committed to `main`:
+
+- `config/branding/brand.json` defines the approved canonical palette and records Orun Navy as a proposed derived token rather than silently promoting it.
+- `config/branding/layers.json` defines the initial L1 identity-bundle and L2 filesystem-overlay dependency graph.
+- `config/branding/overlay/README.md` establishes a narrow, data-only distribution overlay boundary. It is intentionally not yet an installable guest payload.
+- `scripts/redox/branding.py` validates the machine-readable identity and layer graph and computes deterministic SHA-256 fingerprints from each layer's declared file inputs and dependency fingerprints.
+- `tests/engineering/test_branding.py` covers manifest validity, stable fingerprints, dependency-cycle rejection and host-only invocation. Basic CI now runs these checks.
+
+This slice does not prepare the Redox checkout, invoke Podman/Make/QEMU, change host configuration, write to the guest image or alter package trust. It does not yet implement verified cache storage/restoration, asset packaging, overlay application, OrbUtils patches or image composition. The L1/L2 graph is a fingerprinting foundation, not evidence that those layers have been built or cached.
+
+**Validation status:** Basic Testing and Integration Testing were triggered by commit `edbad67193ec6ed1d5b7c18b236a5aa371277fad`; both were pending/queued at the time of this record. Their results must be recorded before this slice is declared CI-verified.
+
+**Next implementation boundary:** complete manifest/cache integrity tests and an isolated L1 asset-bundle builder before introducing any guest filesystem mutation. The wallpaper must be an actual approved asset with provenance; no placeholder will be installed.
