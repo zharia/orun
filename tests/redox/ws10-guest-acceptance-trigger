@@ -13,3 +13,6 @@ Verifier compatibility correction: the TCP preflight targets the SSH service wit
 
 
 Rerun revision: the live guest evidence from run #50523494785 showed Redox rename parent-directory opens arrive as OPEN flags 0x11000000 (O_DIRECTORY|O_CLOEXEC, no access-mode bits), and the adapter rejected the existing directory before any Frenameat request. Treat zero access-mode bits as read-only for existing directories; add/run the focused regression test. This corrects absolute and relative rename's pre-dispatch failure. Reuse the checksum-verified accepted Redox image; no OS rebuild.
+
+
+Package source pin refreshed to 248174f6be223b99b0fc1ca38a3e43de5713c6f1 after the existing-directory zero-access-mode fix. Re-run Basic and full guest acceptance; require all 31 filesystem checks, including absolute and relative rename plus readback. Reuse the checksum-verified accepted image; no OS rebuild.
