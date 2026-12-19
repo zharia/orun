@@ -10,8 +10,8 @@
 .cache/redox/target
 .cache/redox/build/.orun-fstools-workspace-patch
 .cache/redox/prefix/x86_64-unknown-redox
-.cache/redox/recipes/core/orun-sftp-daemon/target/x86_64-unknown-redox
-.cache/redox/recipes/libs/libssh2/target/x86_64-unknown-redox
-.cache/redox/recipes/libs/openssl3/target/x86_64-unknown-redox
-.cache/redox/recipes/libs/zlib/target/x86_64-unknown-redox
-.cache/redox/recipes/archives/zstd/target/x86_64-unknown-redox
+.cache/redox/recipes/core/orun-sftp-daemon/target
+.cache/redox/recipes/libs/libssh2/target
+.cache/redox/recipes/libs/openssl3/target
+.cache/redox/recipes/libs/zlib/target
+.cache/redox/recipes/archives/zstd/target
