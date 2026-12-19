@@ -73,15 +73,28 @@ impl SftpScheme {
         }
 
         let handle = u64::try_from(dir_id).map_err(|_| Error::new(EBADF))?;
-        let directory = self
+        let resource = self
             .handles
-            .get_directory(orun_sftp_core::SchemeHandle::from_raw(handle))
-            .map_err(map_directory_handle_error)?;
-        let remote = directory
-            .path
-            .join(path)
-            .map_err(|_| Error::new(EINVAL))?;
-        Ok(SchemePath::from_parts(directory.profile.clone(), remote))
+            .get_resource(orun_sftp_core::SchemeHandle::from_raw(handle))
+            .map_err(map_handle_error)?;
+        // Redox relibc keeps the current working directory as an O_STAT
+        // (O_PATH-like) descriptor. Such a descriptor is a valid directory
+        // capability for *at operations even though it is not a readdir
+        // handle. Accept it only when its captured metadata identifies a
+        // directory; regular-file and non-directory descriptors remain invalid.
+        let (profile, base_path) = match resource {
+            OpenResourceRecord::Directory(directory) => (&directory.profile, &directory.path),
+            OpenResourceRecord::Stat(stat)
+                if stat.metadata.kind == RemoteObjectKind::Directory =>
+            {
+                (&stat.profile, &stat.path)
+            }
+            OpenResourceRecord::File(_) | OpenResourceRecord::Stat(_) => {
+                return Err(Error::new(ENOTDIR));
+            }
+        };
+        let remote = base_path.join(path).map_err(|_| Error::new(EINVAL))?;
+        Ok(SchemePath::from_parts(profile.clone(), remote))
     }
 
     fn resolved(&self, path: &SchemePath) -> Result<orun_sftp_core::ResolvedRemotePath> {
@@ -1395,6 +1408,67 @@ mod tests {
         assert_eq!(page.entries.len(), 1);
         assert_eq!(page.entries[0].name, "file.txt");
         scheme.on_close(directory);
+    }
+
+    #[test]
+    fn openat_resolves_paths_relative_to_o_stat_directory_handles() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let directory = opened_id(
+            scheme
+                .openat(0, "archive/sub", O_STAT | O_DIRECTORY | O_CLOEXEC, 0, &ctx)
+                .unwrap(),
+        );
+        let file = opened_id(
+            scheme
+                .openat(directory, "file.txt", O_RDONLY, 0, &ctx)
+                .unwrap(),
+        );
+
+        let mut bytes = [0u8; 4];
+        assert_eq!(scheme.read(file, &mut bytes, 1, 0, &ctx).unwrap(), 4);
+        assert_eq!(&bytes, b"ello");
+        assert_eq!(
+            scheme.resolve_at(directory, "../outside").unwrap_err().errno,
+            EINVAL
+        );
+    }
+
+    #[test]
+    fn frenameat_resolves_paths_relative_to_o_stat_directory_handles() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let directory = opened_id(
+            scheme
+                .openat(0, "archive/sub", O_STAT | O_DIRECTORY | O_CLOEXEC, 0, &ctx)
+                .unwrap(),
+        );
+
+        assert_eq!(
+            scheme
+                .frenameat(
+                    directory,
+                    "file.txt",
+                    directory,
+                    "renamed-via-stat-dirfd.txt",
+                    RENAME_NOREPLACE,
+                    &ctx,
+                )
+                .unwrap(),
+            0
+        );
+        let backend = scheme
+            .backends
+            .get_mut(&ProfileName::parse("archive").unwrap())
+            .unwrap();
+        assert_eq!(
+            backend.metadata("/srv/root/sub/renamed-via-stat-dirfd.txt").unwrap().size,
+            5
+        );
+        assert_eq!(
+            backend.metadata("/srv/root/sub/file.txt"),
+            Err(BackendError::NotFound)
+        );
     }
 
     #[test]
