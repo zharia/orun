@@ -147,3 +147,12 @@ Advance a milestone only when its exit criteria are demonstrated and evidence is
 - Engineering/test procedure: `docs/engineering/ACCEPTANCE.md` and `policies/`
 
 When a task changes status, update the canonical record(s) in the same change. Keep this file concise enough to be useful to agents; link to detailed records rather than duplicating long histories.
+
+
+## Cache and Redox image reuse invariant
+
+- The accepted Redox disk image is immutable for package/adapter work. Never invoke `scripts/redox/build.sh` or dispatch `Build Redox` unless the task explicitly changes the OS image and the owner authorises that build with a task-specific reason.
+- WS-10 guest acceptance must download the existing compatible image artifact and verify its checksum/kernel provenance. It may build/publish the SFTP package and update that package in a disposable guest; it must not build a new Redox disk image.
+- Compact guest-cache keys must be stable across ordinary commits and derive from build inputs (Redox configuration, build scripts, Cookbook recipes/patches and lockfiles), not `github.sha`. Keep the legacy compact prefix only as a migration fallback.
+- Cache the host-side `redox-base` OCI package-build container as a checksummed archive inside the compact manifest; load it only after Podman prerequisites are installed. Do not confuse this OCI build container with the Redox disk image.
+- Exclude signing keys, mutable sccache, package repository outputs and the final `harddrive.img` from the compact cache. Preserve and inspect exact cache-key/hit evidence; a restore-key match is not an exact hit.

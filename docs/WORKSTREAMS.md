@@ -51,7 +51,11 @@ The package source pin is `3bfb538851e21a7b264b95c893e79ac301365944`. Basic [#50
 
 ### Cache hand-off
 
-Migration [#50509069762](https://github.com/zharia/orun/actions/runs/50509069762) restored the legacy broad cache, removed both package-signing key files, validated and saved the compact SFTP cache, purged one legacy cache entry and queued the current guest run. The compact archive was about 2.9 GB compressed; the consuming guest restored it successfully via the migration restore key, with an uncompressed tree of about 7.8 GB. This was a restore-key match, not an exact cache hit; retain TD-012 until an exact-key restore is demonstrated.
+The first compact-cache migration [#50509069762](https://github.com/zharia/orun/actions/runs/50509069762) restored the legacy broad cache, removed package-signing key files, saved a ~2.9 GB compact archive and purged one legacy broad entry. Guest [#50509361411](https://github.com/zharia/orun/actions/runs/50509361411) restored it by migration restore key (~7.8 GB uncompressed), not an exact hit.
+
+The follow-up audit found two causes of repeated bootstrap: the compact key included `github.sha`, and the host-side Podman image store was outside the cached `/root` mount. The guest workflow now uses a v2 cache key derived from the Redox configuration, build scripts, Cookbook recipes/patches and Cargo lockfiles, so ordinary source/documentation commits no longer invalidate it. It retains the old compact prefix as a one-time restore fallback. The `redox-base` OCI image is exported as a checksummed archive under `.cache/redox/build/podman/`, restored only after Podman is installed, and included in the same compact manifest. The manifest continues to exclude signing keys, sccache, package repository output and `harddrive.img`. This OCI image is a package-build container, not the Redox OS disk image.
+
+The guest workflow downloads the existing compatible Redox image, verifies its SHA-256 and kernel provenance, and only updates/tests the SFTP package in the disposable guest. It does not invoke `scripts/redox/build.sh`; the separate Build Redox workflow remains manual-dispatch-only. TD-012 stays open until one run saves the v2 cache and a subsequent run proves `cache-hit=true` for the exact same fingerprint.
 
 ## Cross-workstream dependencies
 

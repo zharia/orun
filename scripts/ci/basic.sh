@@ -547,3 +547,13 @@ fi
 bash scripts/ci/integration.sh --ci
 
 printf 'Basic script, source-pin and non-destructive automation checks passed.\n'
+
+# WS-10 guest cache must survive ordinary source/documentation commits and
+# preserve the host package-build container without ever building the OS image.
+grep -Fq 'ws10-redox-sftp-v2-' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'hashFiles(' .github/workflows/ws10-redox-sftp-guest.yml
+! grep -Fq 'key: ws10-redox-sftp-v2-${{ runner.os }}-${{ github.sha }}' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'podman save --format oci-archive' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'podman load --input' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'redox-base.oci.tar' .github/workflows/ws10-redox-sftp-guest.yml
+! grep -Fq 'bash scripts/redox/build.sh' .github/workflows/ws10-redox-sftp-guest.yml

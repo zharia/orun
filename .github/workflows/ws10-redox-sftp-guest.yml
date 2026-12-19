@@ -40,8 +40,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ steps.sftp-cache-paths.outputs.paths }}
-          key: ws10-redox-sftp-${{ runner.os }}-${{ github.sha }}
+          key: ws10-redox-sftp-v2-${{ runner.os }}-${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/**/Cargo.lock') }}
           restore-keys: |
+            ws10-redox-sftp-v2-${{ runner.os }}-
             ws10-redox-sftp-${{ runner.os }}-
       # One-time migration path: consume the broad cache written by the previous
       # guest workflow, then publish the compact manifest after a successful build.
@@ -91,6 +92,20 @@ jobs:
       - name: Install missing CI build and guest-test prerequisites
         shell: bash
         run: bash scripts/ci/install-redox-guest-prerequisites.sh
+      - name: Restore cached Redox package-build OCI container
+        shell: bash
+        run: |
+          set -euo pipefail
+          image_archive=.cache/redox/build/podman/redox-base.oci.tar
+          checksum_file="$image_archive.sha256"
+          if [[ -s "$image_archive" && -s "$checksum_file" ]]; then
+            (cd "$(dirname "$image_archive")" && sha256sum --check "$(basename "$checksum_file")")
+            podman load --input "$image_archive"
+            podman image exists redox-base
+            echo "restored_redox_base_image=redox-base"
+          else
+            echo "No verified cached redox-base OCI image; the package workflow will bootstrap the build container (not the Redox disk image)."
+          fi
       - name: Validate cached Redox source and build configuration
         shell: bash
         env:
@@ -288,9 +303,9 @@ jobs:
           # It carries Cargo registry, Git checkouts and compiler/tool caches.
           mkdir -p build/podman
           rm -rf repo
-          # The base OCI image is intentionally not cached: it is rebuilt from
-          # the pinned Containerfile when absent. If a runner already has it,
-          # register it with Redox's build system before invoking a package target.
+          # Reuse the OCI image restored from the compact cache. The Redox disk
+          # image is a separate, immutable artifact downloaded above and is never
+          # built or modified by this workflow.
           if podman image exists redox-base; then
             mkdir -p build
             make container_touch \
@@ -305,9 +320,8 @@ jobs:
             bash scripts/redox/ensure-container-toolchain.sh .cache/redox
             cd .cache/redox
           else
-            echo "No restored redox-base image; package build will need to bootstrap it." >&2
-            # A legacy broad cache can contain the make stamp without the OCI
-            # image itself. Remove that stale stamp so Make rebuilds redox-base.
+            echo "No cached redox-base OCI image; Make will bootstrap only the package-build container." >&2
+            # Remove any stale make stamp so only the OCI package-build container is rebuilt.
             rm -f build/container.tag
           fi
           make "r.orun-sftp-daemon,--with-package-deps" \
@@ -379,15 +393,33 @@ jobs:
           if [[ -d .cache/redox/build/fstools ]]; then
             printf '%s\n' "$workspace_patch_sha" > .cache/redox/build/.orun-fstools-workspace-patch
           fi
+      # Preserve the host-side OCI image as well as /root's compiler/toolchain
+      # state. This prevents ephemeral GitHub runners rebuilding the package
+      # container on every run. This archive is not a Redox disk image.
+      - name: Save Redox package-build OCI container into compact cache
+        if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          image_archive=.cache/redox/build/podman/redox-base.oci.tar
+          if podman image exists redox-base; then
+            mkdir -p "$(dirname "$image_archive")"
+            podman save --format oci-archive --output "$image_archive" redox-base
+            test -s "$image_archive"
+            sha256sum "$image_archive" | tee "$image_archive.sha256"
+            du -h "$image_archive"
+          else
+            echo "redox-base OCI image is absent; nothing to preserve."
+          fi
       # Preserve successful intermediate toolchain/package work even if a
       # later build or guest-acceptance step fails. The cache manifest excludes
-      # signing keys, package repositories and the final OS image.
+      # signing keys, package repositories and the final Redox disk image.
       - name: Save compact SFTP toolchain and dependency cache
         if: always() && steps.cache-fingerprint.outcome == 'success'
         uses: actions/cache/save@v4
         with:
           path: ${{ steps.sftp-cache-paths.outputs.paths }}
-          key: ws10-redox-sftp-${{ runner.os }}-${{ github.sha }}
+          key: ws10-redox-sftp-v2-${{ runner.os }}-${{ hashFiles('config/redox.env', 'scripts/redox/**', 'recipes/**', 'patches/redox/**', 'Cargo.lock', 'crates/**/Cargo.lock') }}
       - name: Purge legacy broad caches containing package-signing keys
         if: always() && github.ref == 'refs/heads/main'
         env:

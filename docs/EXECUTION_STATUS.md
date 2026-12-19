@@ -1,6 +1,6 @@
 # Execution status
 
-**As of:** 2026-12-19 18:48 UTC
+**As of:** 2026-12-19 19:28 UTC
 **Branch:** `main`
 **Governing rule:** reuse the accepted Redox image. Do not rebuild it without an explicit OS-image change and a manual Build Redox dispatch with a task-specific reason.
 
@@ -13,7 +13,7 @@
 | Website build, browser QA and deployment | **Accepted** | Pages [#50420799641](https://github.com/zharia/orun/actions/runs/50420799641). |
 | WS-10 host adapter / libssh2 | **Accepted** | Host acceptance [#50503235869](https://github.com/zharia/orun/actions/runs/50503235869) and refreshed acceptance [#50520901349](https://github.com/zharia/orun/actions/runs/50520901349); host OpenSSH contract, adapter cross-compilation for Redox and daemon configuration/secret tests passed. |
 | WS-10 live Redox guest | **Accepted** | Full guest acceptance [#50527179252](https://github.com/zharia/orun/actions/runs/50527179252): 22/22 guest checks passed, including package repository signature/BLAKE3 verification, wrong-host-key rejection, authentication, symlink confinement, read/write, absolute and relative rename plus readbacks, truncate, append, unlink, mkdir and rmdir. Host OpenSSH protocol integration passed (1/1 stage; 3 Rust integration tests passed). Guest used existing image SHA-256 `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`, kernel `24b4775f12f23b2fe3b86c31085fa1cc8edec52a`; no OS rebuild. Final host acceptance [#50528342641](https://github.com/zharia/orun/actions/runs/50528342641) passed against the refreshed package pin. Post-promotion Engineering acceptance [#50528621069](https://github.com/zharia/orun/actions/runs/50528621069) exposed pre-existing rustfmt drift in the libssh2 transport and OpenSSH tests; both files were formatted in commits `03c0a3f44e2df92970e02efa4e8a97994baf2e79` and `3bfb538851e21a7b264b95c893e79ac301365944`. The package pin now targets the latter. Basic [#50528760826](https://github.com/zharia/orun/actions/runs/50528760826) and host acceptance [#50528760786](https://github.com/zharia/orun/actions/runs/50528760786) passed on the corrected revision. Basic Testing [#50528342649](https://github.com/zharia/orun/actions/runs/50528342649) passed after applying rustfmt and refreshing the immutable source pin to `3bfb538851e21a7b264b95c893e79ac301365944`. |
-| Compact guest cache (TD-012) | **Migrated and restored; exact-key hit pending** | Migration [#50509069762](https://github.com/zharia/orun/actions/runs/50509069762) saved a ~2.9 GB compressed compact cache, removed signing-key files and purged one legacy broad cache. Guest [#50509361411](https://github.com/zharia/orun/actions/runs/50509361411) restored it successfully by migration restore key; uncompressed restored tree was ~7.8 GB. This was a restore-key match, not an exact-key cache hit. |
+| Compact guest cache (TD-012) | **Stable-key and OCI-container caching implemented; exact-key proof pending** | Cache v2 is keyed by the Redox build-input fingerprint rather than commit SHA; old compact cache remains a restore-key migration fallback. The checksummed `redox-base` OCI archive is now part of the compact cache. Exact-key `cache-hit=true` still requires a save run followed by a consuming run. No OS image rebuild. |
 | Signing-key cache mitigation (TD-013) | **Legacy cache purge completed; owner disposition open** | Migration [#50509069762](https://github.com/zharia/orun/actions/runs/50509069762) removed both private and public key files before compact save and purged one legacy broad cache. Historical copies remain potentially exposed; owner/security review must decide trust-root rotation. |
 | Build provenance (TD-010) | **Partially complete** | Image checksum, Redox/kernel revisions and core toolchain provenance are verified; complete package/container manifest, provider runner identity and transitive Cookbook SBOM remain open. |
 | M0 governance/licensing | **Owner decision required** | Licence/contribution model and residual security-risk disposition remain unapproved. |
@@ -44,15 +44,11 @@ The current verifier:
 This avoids the Cloudflare challenge without weakening signature verification or changing the accepted OS image. It updates only the target SFTP package; the verifier does not remove the daemon or attempt a desktop dependency cascade. Guest [#50518735015](https://github.com/zharia/orun/actions/runs/50518735015) completed with failure at the metadata parser after the guest successfully downloaded and printed signed package TOML containing a BLAKE3 value. The parser now normalises ANSI terminal control sequences and matches `blake3` independent of prompt redraws. The package update's installed-hash comparison, wrong-host-key rejection, authenticated scheme registration and full live guest filesystem matrix remain unverified pending rerun. The accepted OS image has not been rebuilt.
 ## TD-012 — compact cache
 
-The old guest run [#50498222175](https://github.com/zharia/orun/actions/runs/50498222175) completed package compilation and wrote the legacy broad cache. Migration [#50509069762](https://github.com/zharia/orun/actions/runs/50509069762):
-- restored that cache (~5.1 GB compressed);
-- removed `.cache/redox/build/id_ed25519.toml` and its public counterpart;
-- validated the required compact-cache paths and provenance;
-- saved the compact cache under `ws10-redox-sftp-Linux-migrated-50498222175`;
-- purged one legacy broad cache entry;
-- dispatched the current guest acceptance.
+The previous migration [#50509069762](https://github.com/zharia/orun/actions/runs/50509069762) saved a ~2.9 GB compact archive; [#50509361411](https://github.com/zharia/orun/actions/runs/50509361411) restored it by restore-key, not exact key. The follow-up audit identified commit-scoped keys and an uncached host Podman image as the remaining bootstrap causes.
 
-Guest [#50509361411](https://github.com/zharia/orun/actions/runs/50509361411) restored that compact cache (~2.9 GB compressed; ~7.8 GB uncompressed) successfully through the migration restore key. Because it was a restore-key match, the action's exact `cache-hit` output was false. A later exact-key restore is still required before closing TD-012.
+The guest workflow now uses a v2 cache key derived from `config/redox.env`, Redox build scripts, Cookbook recipes/patches and Cargo lockfiles, independent of `github.sha`. The previous compact key prefix remains a one-time migration fallback. The host `redox-base` OCI image is exported to `.cache/redox/build/podman/redox-base.oci.tar`, checksummed, restored after Podman installation and included in the compact cache manifest. The final Redox disk image is excluded from the cache and remains downloaded from the accepted Build Redox artifact after SHA-256 and kernel-provenance verification.
+
+The guest workflow does not invoke `scripts/redox/build.sh`; Build Redox remains manual-dispatch-only. TD-012 remains open until a v2 cache is saved and a subsequent guest run proves `cache-hit=true` on the exact fingerprint. No OS rebuild.
 
 ## Cross-cutting open work
 
