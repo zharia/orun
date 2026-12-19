@@ -53,7 +53,7 @@ grep -Fq 'REDOX_CACHE_FINGERPRINT:' .github/workflows/build-redox.yml
 grep -Fq "patches/redox/*.patch', 'scripts/redox/build.sh'" .github/workflows/build-redox.yml
 grep -Fq 'key: redox-build-' .github/workflows/build-redox.yml
 grep -Fq 'LEGACY_REDOX_CACHE_FINGERPRINT:' .github/workflows/build-redox.yml
-test "$(grep -Fc '!.cache/redox/build/podman/.cache/sccache' .github/workflows/build-redox.yml)" -eq 2
+test "$(grep -Fc '!.cache/redox/build/podman' .github/workflows/build-redox.yml)" -eq 2
 grep -Fq "hashFiles('config/redox.env')" .github/workflows/build-redox.yml
 grep -q 'kernel_source_revision=' scripts/redox/build.sh
 grep -Fq 'capture-container-provenance.sh' scripts/redox/build.sh
@@ -167,7 +167,30 @@ grep -Fq "'Cargo.lock', 'crates/**/Cargo.lock'" .github/workflows/ws10-redox-sft
 grep -Fq 'Enforce committed Cargo lockfiles' .github/workflows/ws10-redox-sftp-guest.yml
 
 grep -q 'Record Redox build fingerprint for resumable cache' .github/workflows/build-redox.yml
-! grep -Fq 'actions/cache/save@v4' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'actions/cache/save@v4' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'steps.package-build.outcome == '\''success'\''' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'scripts/ci/install-redox-guest-prerequisites.sh' .github/workflows/ws10-redox-sftp-guest.yml
+bash -n scripts/ci/install-redox-guest-prerequisites.sh
+python3 - <<'PY'
+from pathlib import Path
+producer = Path('.github/workflows/build-redox.yml').read_text()
+consumer = Path('.github/workflows/ws10-redox-sftp-guest.yml').read_text()
+manifest = [
+    '            .cache/redox',
+    '            !.cache/redox/recipes/**/source',
+    '            !.cache/redox/recipes/**/source.tar.gz',
+    '            !.cache/redox/build/podman',
+    '            !.cache/redox/build/x86_64/desktop/harddrive.img',
+]
+for label, workflow, expected_count in [('producer', producer, 2), ('consumer', consumer, 2)]:
+    lines = workflow.splitlines()
+    starts = [i for i, line in enumerate(lines) if line.strip() == '.cache/redox']
+    assert len(starts) >= expected_count, f'{label} cache manifest missing'
+    for start in starts:
+        block = lines[start:start + len(manifest)]
+        assert block == manifest, f'{label} cache manifest differs: {block!r}'
+assert 'cancel-in-progress: true' in consumer, 'new explicit guest run must supersede a stale guest run'
+PY
 grep -Fq 'redox-build-${{ runner.os }}-' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'github.run_id' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -Fq 'podman save --format oci-archive' .github/workflows/ws10-redox-sftp-guest.yml
