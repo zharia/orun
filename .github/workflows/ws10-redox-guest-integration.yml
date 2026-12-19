@@ -46,9 +46,8 @@ jobs:
         with:
           path: |
             .cache/redox
-            .cache/redox-base.oci.tar
-            ~/.cargo/registry
-            ~/.cargo/git
+            !.cache/redox/build/podman/.cache/sccache
+            !.cache/redox/build/x86_64/desktop/harddrive.img
           key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-ws10-guest-${{ github.run_id }}
           restore-keys: |
             redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
