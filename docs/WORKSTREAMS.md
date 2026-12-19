@@ -35,7 +35,7 @@ The product boundary is strict: Redox applications access remote SFTP filesystem
 - Host OpenSSH protocol tests cover authentication, host-key rejection, file/directory operations and failure handling.
 - Short writes are returned rather than replayed; ambiguous transport failures do not retry a possibly partial non-idempotent write.
 - The initial profile lifecycle is single-session. Terminal transport loss leaves handles unusable; recovery requires daemon restart. In-process reconnect is deferred.
-- Host adapter, daemon configuration/secrets, Cookbook patch validation and Redox-target cross-compilation passed in [WS-10 host acceptance #50499771925](https://github.com/zharia/orun/actions/runs/50499771925) and [#50500625576](https://github.com/zharia/orun/actions/runs/50500625576). Basic Testing [#50501240281](https://github.com/zharia/orun/actions/runs/50501240281), Integration Testing [#50501067426](https://github.com/zharia/orun/actions/runs/50501067426) and Engineering Acceptance [#50501240338](https://github.com/zharia/orun/actions/runs/50501240338) passed on the compact-cache workflow/documentation revisions.
+- Host adapter, daemon configuration/secrets, Cookbook patch validation and Redox-target cross-compilation passed in [WS-10 host acceptance #50499771925](https://github.com/zharia/orun/actions/runs/50499771925) and [#50500625576](https://github.com/zharia/orun/actions/runs/50500625576). Basic Testing [#50502561012](https://github.com/zharia/orun/actions/runs/50502561012) and Integration Testing [#50502457569](https://github.com/zharia/orun/actions/runs/50502457569) passed the compact-cache and signing-key exclusion/migration checks.
 
 ### Live guest acceptance — active, not yet accepted
 
@@ -59,7 +59,7 @@ Do not substitute host tests, cross-compilation, package publication or an early
 
 ### Cache hand-off
 
-The old Build Redox cache [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823) was created with a broad path manifest that included recipe sources and archives; it is not compatible with the current guest cache. The guest workflow now emits `scripts/redox/sftp-cache-paths.txt` and uses that exact compact path list for both restore and save. It retains the Redox prefix, container `/root` toolchain, host build tools and only the SFTP dependency target trees, excluding unrelated desktop package outputs, mutable sccache and the disk image. A one-time fallback can restore the previous broad guest cache from run #50498222175 if it was saved, then seed the compact cache. Basic and Integration Testing passed on #50501067491 and #50501067426. Measure the compact archive and verify a later restore hit before closing TD-012; the historical 14.9 GB archive is a quota risk, not the proven cause of the miss.
+The old Build Redox cache [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823) was created with a broad path manifest that included recipe sources and archives; it is not compatible with the current guest cache. The guest workflow now emits `scripts/redox/sftp-cache-paths.txt` and uses that exact compact path list for both restore and save. It retains the Redox prefix, container `/root` toolchain, host build tools and only the SFTP dependency target trees, excluding unrelated desktop package outputs, mutable sccache and the disk image. A one-time fallback can restore the previous broad guest cache from run #50498222175 if it was saved, then seed the compact cache. Basic Testing [#50502561012](https://github.com/zharia/orun/actions/runs/50502561012) and Integration Testing [#50502457569](https://github.com/zharia/orun/actions/runs/50502457569) passed. Measure the compact archive and verify a later restore hit before closing TD-012; the historical 14.9 GB archive is a quota risk, not the proven cause of the miss.
 
 ## Cross-workstream dependencies
 
@@ -70,3 +70,8 @@ The old Build Redox cache [#50477156823](https://github.com/zharia/orun/actions/
 - M5 detachable seats depend on WS-06 and stable identity from WS-02.
 - M6 decentralised placement depends on WS-05/WS-07/WS-08.
 - M7 live-migration research depends on WS-03/WS-04/WS-05/WS-07 and requires a go/no-go decision before implementation.
+
+
+### TD-013 — package signing key and repository trust
+
+Historical broad Redox Actions caches included `.cache/redox/build/id_ed25519.toml`, the Cookbook's private `pkgar` signing key. Treat cached copies as potentially exposed. Build Redox and legacy manual cache manifests now exclude the private and public key files and use the `redox-build-v2-` namespace. The one-time guest migration deletes the key files immediately after restoring the old broad cache, then purges the old `ws10-redox-build-` and `redox-build-Linux-` cache entries. Basic Testing [#50502561012](https://github.com/zharia/orun/actions/runs/50502561012) and Integration Testing [#50502457569](https://github.com/zharia/orun/actions/runs/50502457569) passed the static checks; actual purge execution remains pending the next guest run. Owner/security review must decide whether the public trust root embedded in the accepted image needs rotation. The current guest harness fetches the remote repository public key from the same host-only HTTP origin as the packages; this is test-only TOFU, not a production trust model. See [issue #8](https://github.com/zharia/orun/issues/8).
