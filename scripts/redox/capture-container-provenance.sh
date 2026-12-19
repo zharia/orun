@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-evidence_dir="\${1:?usage: capture-container-provenance.sh EVIDENCE_DIR REDOX_CHECKOUT}"
-redox_checkout="\${2:?usage: capture-container-provenance.sh EVIDENCE_DIR REDOX_CHECKOUT}"
+evidence_dir="${1:?usage: capture-container-provenance.sh EVIDENCE_DIR REDOX_CHECKOUT}"
+redox_checkout="${2:?usage: capture-container-provenance.sh EVIDENCE_DIR REDOX_CHECKOUT}"
 out="$evidence_dir/container-provenance"
 mkdir -p "$out"
 
