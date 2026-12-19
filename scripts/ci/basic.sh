@@ -271,6 +271,10 @@ assert 'scripts/redox/emit-sftp-cache-paths.sh' in migration
 assert 'Discard legacy cached package-signing key' in migration
 assert 'Save compact SFTP cache migrated from legacy guest cache' in migration
 assert 'Purge legacy broad caches' in migration
+assert "if: steps.legacy-cache.outputs.cache-matched-key != ''" in migration
+assert 'Queue current guest acceptance from migrated cache' in migration
+assert "if: github.event_name == 'workflow_run' && steps.validate-migration.outcome == 'success'" in migration
+assert 'gh workflow run ws10-redox-sftp-guest.yml --ref main' in migration
 assert 'cancel-in-progress: true' in consumer
 assert 'actions/cache/save@v4' in consumer
 save_step = consumer.split('Save compact SFTP toolchain and dependency cache', 1)[1].split('uses: actions/cache/save@v4', 1)[0]
