@@ -29,7 +29,7 @@ Exit: a clean supported setup produces a running, operable Redox OS instance und
 
 - Redox image creation is opt-in and manual-only. Routine CI, QEMU and WS-10 acceptance must consume the existing published image; see [the normative reuse policy](specifications/runtime/REDOX_IMAGE_REUSE_POLICY.md).
 - Phase 1 hosted boot/userspace/restart-persistence acceptance is complete. TD-010 provenance is partial because the baseline image artifact lacks its container package manifest; the collector fixture passes, but real capture awaits a future explicitly authorised OS build.
-- WS-10 host adapter/libssh2 acceptance passes. Live guest installation and filesystem/security acceptance remains in progress; the active 120-minute sentinel run is [#50484386552](https://github.com/zharia/orun/actions/runs/50484386552). It uses the published image and a restored source/build cache; no full OS build is permitted.
+- WS-10 host adapter/libssh2 acceptance passes. Live guest installation and filesystem/security acceptance remains open. Sentinel run [#50484386552](https://github.com/zharia/orun/actions/runs/50484386552) was cancelled during package-toolchain compilation before the guest matrix; the next run must use the published image and demonstrate the compact cache hand-off. No full OS build is permitted.
 - Phases 2–6 are not implemented. Their detailed requirements are specified, but identity authority/key custody, durable state, compatibility admission, fencing/migration, seats and decentralised operation still require architecture decisions, implementation and conformance evidence. Do not mark a phase complete from its specification alone.
 - M0 licence and security-risk dispositions remain owner decisions, not implementation tasks.
 
