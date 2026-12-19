@@ -40,6 +40,7 @@ try {
   assert.equal(await explore.evaluate(el => el === document.activeElement), true);
   await explore.click();
   await page.locator('#explore-menu a[href=\"/orun/why/\"]').click();
+  await page.waitForURL('**/orun/why/');
   await page.locator('main h1').waitFor();
   assert.match(await page.locator('main h1').innerText(), /fragile/i);
   assert.equal(await page.locator('.nav-explore').evaluate(el => el.open), false);
@@ -48,6 +49,7 @@ try {
   assert.equal(await page.locator('.nav-explore > summary').getAttribute('aria-expanded'), 'true');
   await page.keyboard.press('Escape');
   await page.locator('.brand').first().click();
+  await page.waitForURL('**/orun/');
   await page.locator('[data-image-accordion]').waitFor();
 
   // The six image panels are mutually exclusive, and collapsed links are inert.
