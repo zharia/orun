@@ -316,7 +316,7 @@ grep -A5 'build_reason:' .github/workflows/build-redox.yml | grep -Fq 'required:
 test "$(grep -Fc 'retention-days: 30' .github/workflows/build-redox.yml)" -eq 2
 test "$(grep -Fxc '            !.cache/redox/recipes/**/source' .github/workflows/build-redox.yml)" -eq 2
 test "$(grep -Fxc '            !.cache/redox/recipes/**/source.tar.gz' .github/workflows/build-redox.yml)" -eq 2
-grep -Fq 'Record the actual archive size' .github/workflows/build-redox.yml
+grep -Fq 'Keep the cache payload measurable' .github/workflows/build-redox.yml
 grep -Fq 'du -sh .cache/redox .cache/redox/*' .github/workflows/build-redox.yml
 ! grep -Fq 'upload_image' .github/workflows/build-redox.yml
 grep -Fq 'actions/download-artifact@v4' .github/workflows/redox-boot-verification.yml
