@@ -24,6 +24,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   host-sftp:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.conclusion == 'success' }}
     name: Host OpenSSH SFTP transport acceptance
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -40,6 +41,8 @@ jobs:
           fi
           command -v sshd
           command -v ssh-keygen
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
       - name: Start isolated chrooted OpenSSH SFTP fixture
         shell: bash
         run: bash scripts/redox/start-ws10-host-sftp-fixture.sh
