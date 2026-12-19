@@ -34,6 +34,8 @@ class OrbutilsPackageEvidenceTests(unittest.TestCase):
         self.assertNotIn("github.run_attempt", restore)
         self.assertIn("steps.cache.outputs.cache-hit != 'true'", save)
         self.assertIn("if: success()", save)
+        self.assertIn("key: redox-build-v2-", save)
+        self.assertEqual(restore.split("key: ", 1)[1].splitlines()[0], save.split("key: ", 1)[1].splitlines()[0])
         self.assertNotIn("if: always()", save)
 
 
