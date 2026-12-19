@@ -102,7 +102,7 @@ if podman run --rm --network=none --entrypoint /bin/sh redox-base -c '
   printf "\n--- APT sources ---\n"
   find /etc/apt -maxdepth 2 -type f \( -name "*.list" -o -name "*.sources" \) -print -exec cat {} \; 2>/dev/null
   printf "\n--- Installed package manifest ---\n"
-  dpkg-query -W -f="${binary:Package}\t${Version}\n" | sort
+  dpkg-query -W -f="\${binary:Package}\t\${Version}\n" | sort
   printf "\n--- Toolchain versions ---\n"
   for tool in rustc cargo gcc clang llvm-config cmake make python3 pkg-config nasm qemu-system-x86_64; do
     if command -v "$tool" >/dev/null 2>&1; then
