@@ -57,6 +57,14 @@ test "$(grep -Fc '!.cache/redox/build/podman/.cache/sccache' .github/workflows/b
 grep -Fq "hashFiles('config/redox.env')" .github/workflows/build-redox.yml
 grep -q 'kernel_source_revision=' scripts/redox/build.sh
 grep -Fq 'capture-container-provenance.sh' scripts/redox/build.sh
+python3 - <<'PY'
+from pathlib import Path
+build = Path('scripts/redox/build.sh').read_text()
+assert 'if [[ "$build_status" -eq 0 ]]; then' in build
+capture = build.index('bash "$ORUN_ROOT/scripts/redox/capture-container-provenance.sh" "$evidence" "$REDOX_CHECKOUT"')
+assert '|| die "refusing to publish a successful Redox image without complete container provenance"' in build[capture:capture + 300]
+assert 'ORUN_BUILD_REASON' in build[:build.index('bash "$(dirname -- "${BASH_SOURCE[0]}")/prepare.sh"')]
+PY
 grep -Fq 'capture-container-provenance.sh' scripts/redox/build.sh
 grep -Fq '1c2fd3096624441883bc13fd646c376664b3ee8a990fde0f6246e567349512e9' patches/redox/0005-pin-debian-build-container.patch
 grep -Fq 'snapshot.debian.org/archive/debian/20261218T000000Z' patches/redox/0005-pin-debian-build-container.patch
