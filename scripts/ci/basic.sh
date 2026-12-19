@@ -267,7 +267,11 @@ with tempfile.TemporaryDirectory() as temporary_directory:
 assert 'scripts/redox/emit-sftp-cache-paths.sh' in consumer
 assert 'path: ${{ steps.sftp-cache-paths.outputs.paths }}' in consumer
 assert consumer.count('path: ${{ steps.sftp-cache-paths.outputs.paths }}') == 2
-assert 'key: ws10-redox-sftp-${{ runner.os }}-${{ github.sha }}' in consumer
+assert 'key: ws10-redox-sftp-v2-${{ runner.os }}-${{ hashFiles(' in consumer
+assert 'podman save --format oci-archive' in consumer
+assert 'podman load --input' in consumer
+assert 'redox-base.oci.tar' in consumer
+assert 'github.sha' not in consumer.split('key: ws10-redox-sftp-v2-', 1)[1].splitlines()[0]
 assert 'steps.sftp-cache.outputs.cache-matched-key == \'\'' in consumer
 assert 'rm -f build/container.tag' in consumer, 'legacy cache must not leave a stale container stamp without its OCI image'
 assert 'actions: write' in consumer
@@ -302,7 +306,7 @@ assert 'redox-build-v2-${{ runner.os }}-' in legacy
 PY
 grep -Fq 'redox-build-${{ runner.os }}-' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'github.run_id' .github/workflows/ws10-redox-sftp-guest.yml
-! grep -Fq 'podman save --format oci-archive' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'podman save --format oci-archive' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'upload-artifact@v4' .github/workflows/build-redox.yml
 grep -q 'redox-x86_64-desktop-' .github/workflows/build-redox.yml
 
