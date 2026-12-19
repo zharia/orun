@@ -11,7 +11,7 @@ const pageErrors = [];
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
 page.on('pageerror', error => pageErrors.push(error.message));
 
-const url = path => new URL(path.replace(/^\//, ''), base).toString();
+const url = path => new URL(path, base).toString();
 const noHorizontalOverflow = async (target, label) => {
   const dimensions = await target.evaluate(() => ({
     viewport: document.documentElement.clientWidth,
