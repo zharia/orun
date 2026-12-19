@@ -435,12 +435,12 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 expected_output="ORUN_FROM_REDOX",
             )
 
-            # Distinguish a global Redox renameat ABI/path-resolution failure
-            # from a scheme-specific absolute-path failure. Keep running the
-            # remaining filesystem contract even if one rename form fails.
+            # Exercise both local and remote rename paths independently.
+            # The guest-side local operation distinguishes Redox syscall ABI
+            # failures from failures specific to the SFTP scheme.
             record_command(
                 "local_rename_create",
-                "echo ORUN_LOCAL_RENAME > /home/user/.orun-local-rename-source.txt",
+                "mkdir -p /home/user && echo ORUN_LOCAL_RENAME > /home/user/.orun-local-rename-source.txt",
             )
             record_command(
                 "local_rename",
@@ -452,20 +452,33 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 expected_output="ORUN_LOCAL_RENAME",
             )
 
-            absolute_rename = record_command(
-                "remote_rename_absolute",
-                "mv /scheme/sftp/archive/from-redox.txt "
-                "/scheme/sftp/archive/renamed-from-redox.txt",
-            )
-            if absolute_rename is None:
-                record_command(
-                    "remote_rename_relative",
-                    "cd /scheme/sftp/archive && mv from-redox.txt renamed-from-redox.txt",
-                )
             record_command(
-                "remote_rename_readback",
-                "cat /scheme/sftp/archive/renamed-from-redox.txt",
-                expected_output="ORUN_FROM_REDOX",
+                "remote_rename_absolute_create",
+                "echo ORUN_RENAME_ABSOLUTE > /scheme/sftp/archive/rename-absolute-source.txt",
+            )
+            record_command(
+                "remote_rename_absolute",
+                "mv /scheme/sftp/archive/rename-absolute-source.txt "
+                "/scheme/sftp/archive/rename-absolute-target.txt",
+            )
+            record_command(
+                "remote_rename_absolute_readback",
+                "cat /scheme/sftp/archive/rename-absolute-target.txt",
+                expected_output="ORUN_RENAME_ABSOLUTE",
+            )
+
+            record_command(
+                "remote_rename_relative_create",
+                "echo ORUN_RENAME_RELATIVE > /scheme/sftp/archive/rename-relative-source.txt",
+            )
+            record_command(
+                "remote_rename_relative",
+                "cd /scheme/sftp/archive && mv rename-relative-source.txt rename-relative-target.txt && cd /home/root",
+            )
+            record_command(
+                "remote_rename_relative_readback",
+                "cat /scheme/sftp/archive/rename-relative-target.txt",
+                expected_output="ORUN_RENAME_RELATIVE",
             )
 
             record_command(
@@ -658,7 +671,8 @@ def main() -> int:
         "guest_file_write_and_readback",
         "existing_file_truncate",
         "append_preserves_write_order",
-        "remote_rename",
+        "remote_rename_absolute",
+        "remote_rename_relative",
         "remote_unlink",
         "remote_mkdir_and_rmdir",
     ]
@@ -694,7 +708,8 @@ def main() -> int:
                 "remote_file_read=passed",
                 "remote_file_write=passed",
                 "remote_file_truncate=passed",
-                "remote_rename=passed",
+                "remote_rename_absolute=passed",
+                "remote_rename_relative=passed",
                 "remote_unlink=passed",
                 "remote_directory_operations=passed",
                 f"started_epoch={started:.0f}",
