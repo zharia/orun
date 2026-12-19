@@ -298,7 +298,7 @@ assert "github.event_name == 'push'" in workflow, 'explicit WS-10 cached-image r
 lines = workflow.splitlines()
 index = lines.index('  push:')
 assert lines[index:index + 3] == ['  push:', '    paths:', "      - 'tests/redox/ws10-guest-acceptance-trigger'"], 'WS-10 guest acceptance may only be push-triggered by its explicit sentinel'
-assert 'timeout-minutes: 120' in workflow
+assert 'timeout-minutes: 300' in workflow
 prerequisites = Path('scripts/ci/install-redox-guest-prerequisites.sh').read_text()
 assert 'timeout 8m sudo apt-get' in prerequisites and 'timeout 20m sudo env DEBIAN_FRONTEND=noninteractive apt-get install' in prerequisites
 assert 'require_command cargo cargo' in prerequisites and 'missing[@]' in prerequisites
