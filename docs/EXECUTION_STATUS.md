@@ -83,6 +83,6 @@ The first host-only implementation slice is committed to `main`:
 
 This slice does not prepare the Redox checkout, invoke Podman/Make/QEMU, change host configuration, write to the guest image or alter package trust. It does not yet implement verified cache storage/restoration, asset packaging, overlay application, OrbUtils patches or image composition. The L1/L2 graph is a fingerprinting foundation, not evidence that those layers have been built or cached.
 
-**Validation status:** Basic Testing and Integration Testing were triggered by commit `edbad67193ec6ed1d5b7c18b236a5aa371277fad`; both were pending/queued at the time of this record. Their results must be recorded before this slice is declared CI-verified.
+**Validation status:** Basic Testing [#50534568179](https://github.com/zharia/orun/actions/runs/50534568179), Engineering acceptance [#50534568165](https://github.com/zharia/orun/actions/runs/50534568165) and Integration Testing [#50534447109](https://github.com/zharia/orun/actions/runs/50534447109) passed. The initial Basic Testing attempt [#50534483634](https://github.com/zharia/orun/actions/runs/50534483634) correctly caught trailing whitespace in the M8 specification; that was corrected before the successful run.
 
 **Next implementation boundary:** complete manifest/cache integrity tests and an isolated L1 asset-bundle builder before introducing any guest filesystem mutation. The wallpaper must be an actual approved asset with provenance; no placeholder will be installed.
