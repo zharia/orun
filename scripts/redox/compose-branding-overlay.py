@@ -7,9 +7,7 @@ import hashlib
 import json
 import os
 import shutil
-import stat
 import sys
-import tempfile
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,13 +38,17 @@ def bundle_file(bundle: Path, relative: PurePosixPath) -> Path:
         if current.is_symlink():
             raise ValueError(f"L1 bundle path traverses a symlink: {relative.as_posix()}")
         current = current / part
-    if current.is_symlink() or not current.is_file():
+    if current.is_symlink():
+        raise ValueError(f"L1 bundle path is a symlink: {relative.as_posix()}")
+    if not current.is_file():
         raise ValueError(f"L1 asset is not a regular file: {relative.as_posix()}")
     return current
 
 
 def load_bundle(bundle: Path) -> dict:
-    if bundle.is_symlink() or not bundle.is_dir():
+    if bundle.is_symlink():
+        raise ValueError("L1 bundle directory must not be a symlink")
+    if not bundle.is_dir():
         raise ValueError("L1 bundle must be a real directory")
     manifest_path = bundle_file(bundle, PurePosixPath("asset-manifest.json"))
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -73,7 +75,10 @@ def load_bundle(bundle: Path) -> dict:
 
 
 def compose(bundle: Path, output: Path) -> None:
-    bundle = bundle.resolve()
+    # Keep the bundle path lexical until its symlink status has been checked.
+    bundle = Path(os.path.abspath(bundle))
+    if output.is_symlink():
+        raise ValueError("overlay output must not be a symlink")
     output = output.resolve()
     if output == ROOT or ROOT in output.parents or output == bundle or bundle in output.parents:
         raise ValueError("overlay output must be an isolated directory outside source and bundle")
