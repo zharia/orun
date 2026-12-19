@@ -574,6 +574,6 @@ grep -Fq 'SHA256SUMS' scripts/redox/build-sftp-package-repository.sh
 # M8 branding validation is host-only and must never invoke the Redox image builder.
 python3 scripts/redox/branding.py validate
 python3 scripts/redox/branding.py fingerprint --layer all
-python3 -m unittest tests.engineering.test_branding -v
+python3 tests/engineering/test_branding.py
 ! grep -Eq 'scripts/redox/build\.sh|make all|podman|qemu' scripts/redox/branding.py
 
