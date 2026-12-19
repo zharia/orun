@@ -185,6 +185,9 @@ grep -Fq 'All guest prerequisites are already available' scripts/ci/install-redo
 grep -Fq 'timeout 8m sudo apt-get' scripts/ci/install-redox-guest-prerequisites.sh
 python3 - <<'PY'
 from pathlib import Path
+import os
+import subprocess
+import tempfile
 
 producer = Path('.github/workflows/build-redox.yml').read_text()
 consumer = Path('.github/workflows/ws10-redox-sftp-guest.yml').read_text()
@@ -225,6 +228,13 @@ required = [
     '.cache/redox/recipes/archives/zstd/target',
 ]
 assert compact == required, f'compact SFTP cache manifest differs: {compact!r}'
+with tempfile.TemporaryDirectory() as temporary_directory:
+    output = Path(temporary_directory) / 'github-output'
+    environment = os.environ.copy()
+    environment['GITHUB_OUTPUT'] = str(output)
+    subprocess.run(['bash', 'scripts/redox/emit-sftp-cache-paths.sh'], env=environment, check=True)
+    expected_output = 'paths<<ORUN_SFTP_CACHE_PATHS\\n' + '\\n'.join(compact) + '\\nORUN_SFTP_CACHE_PATHS\\n'
+    assert output.read_text() == expected_output, 'cache path emitter output differs from the manifest'
 assert 'scripts/redox/emit-sftp-cache-paths.sh' in consumer
 assert 'path: ${{ steps.sftp-cache-paths.outputs.paths }}' in consumer
 assert consumer.count('path: ${{ steps.sftp-cache-paths.outputs.paths }}') == 2
