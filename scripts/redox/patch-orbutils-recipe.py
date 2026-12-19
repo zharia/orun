@@ -66,12 +66,12 @@ replace("orbutils/src/orblogin/main.rs",
     "Color::rgb(29, 29, 29)", "Color::rgb(2, 10, 19)")
 replace("orbutils/src/background/main.rs",
     '    "/usr/share/ui/background.jpg".to_string()',
-    """    for name in &["/usr/share/ui/background.png", "/usr/share/ui/background.jpg"] {
-        if PathBuf::from(name).is_file() {
-            return (*name).to_string();
-        }
-    }
-    "/usr/share/ui/background.jpg".to_string()""")
+    '    for name in &["/usr/share/ui/background.png", "/usr/share/ui/background.jpg"] {\n'
+    '        if PathBuf::from(name).is_file() {\n'
+    '            return (*name).to_string();\n'
+    '        }\n'
+    '    }\n'
+    '    "/usr/share/ui/background.jpg".to_string()')
 print("Applied Orun OrbUtils palette and system wallpaper fallback")
 PY
 '''
