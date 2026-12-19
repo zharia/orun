@@ -41,7 +41,7 @@ jobs:
             .cache/redox
             !.cache/redox/recipes/**/source
             !.cache/redox/recipes/**/source.tar.gz
-            !.cache/redox/build/podman/.cache/sccache
+            !.cache/redox/build/podman
             !.cache/redox/build/x86_64/desktop/harddrive.img
           # Build Redox is the sole cache writer; consumers only restore.
           key: redox-build-${{ runner.os }}-ws10-consumer-${{ github.run_id }}
