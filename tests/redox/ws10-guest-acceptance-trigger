@@ -22,3 +22,6 @@ Rerun revision: guest evidence #50525315814 confirms the no-access-mode director
 
 
 Rerun revision: the O_STAT dirfd correction allowed the relative source file to be found, but guest #50526431850 then failed with EINVAL during rename. Daemon trace showed no parent-directory OPEN or Frenameat callback after the source open. Redox relibc opens the parent directory as "." relative to its O_STAT CWD descriptor; the path core incorrectly rejected "." alongside "..". Normalize harmless "." components to the current directory in SchemePath and RemotePath while continuing to reject every ".." traversal component. Added core normalization tests and adapter tests for openat(cwd, ".", O_DIRECTORY|O_CLOEXEC) and Frenameat using those resulting parent handles. Added OPENAT/UNLINKAT callback-entry and resolution-failure diagnostics. Package source pin 8f169ed6707428e2137039fe2f4200840305c63c. Run the full guest filesystem matrix against the checksum-verified existing image; no OS rebuild.
+
+
+Cache-v2 validation run: trigger the revised guest workflow to migrate the compact build cache to a stable Redox-input fingerprint, preserve the checksummed redox-base OCI package-build container, and verify the existing Redox disk image is reused unchanged. No OS rebuild.
