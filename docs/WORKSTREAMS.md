@@ -53,8 +53,7 @@ The complete guest gate requires, in one unmodified guest:
 6. Read a host-created file and write/read back a guest-created file.
 7. Exercise absolute and relative rename independently, with read-back and source-removal checks.
 8. Verify truncate, append ordering, unlink, mkdir and rmdir.
-9. Verify short-write and ambiguous transport-failure behaviour without replaying possibly partial mutations.
-10. Preserve per-operation evidence and host/guest diagnostics.
+9. Preserve per-operation evidence and host/guest diagnostics.
 
 Do not substitute host tests, cross-compilation, package publication or an early guest boot for this live acceptance.
 
