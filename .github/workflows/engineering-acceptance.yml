@@ -47,6 +47,50 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 engineering/acceptance/run.py --stage fast --changed-from "$BASE_SHA"
+      - name: Stage disposable L1/L2 branding candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate="$RUNNER_TEMP/orun-branding-candidate"
+          mkdir -p "$candidate"
+          python3 scripts/redox/branding.py build-assets --output "$candidate/L1"
+          python3 scripts/redox/compose-branding-overlay.py --bundle "$candidate/L1" --output "$candidate/L2"
+          python3 - "$candidate" <<'PY'
+          import hashlib, json, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          l1_path = root / "L1/asset-manifest.json"
+          l2_path = root / "L2/composition-manifest.json"
+          l1 = json.loads(l1_path.read_text())
+          l2 = json.loads(l2_path.read_text())
+          digest = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+          assert l2["l1_manifest_sha256"] == digest(l1_path), "L2 does not bind the exact L1 manifest"
+          assert l2["layer"] == "L2" and l1["layer"] == "L1"
+          for item in l2["files"]:
+              target = root / "L2" / item["path"]
+              assert target.is_file() and not target.is_symlink(), item["path"]
+              assert digest(target) == item["sha256"], item["path"]
+              assert format(target.stat().st_mode & 0o777, "04o") == item["mode"], item["path"]
+          assert "not installed" in l2["note"]
+          manifest = {
+              "schema_version": 1,
+              "candidate_type": "host-side-l1-l2-overlay",
+              "status": "staged-not-installed",
+              "l1_manifest_sha256": digest(l1_path),
+              "l2_manifest_sha256": digest(l2_path),
+              "file_count": len(l2["files"]),
+              "image_included": False,
+              "image_composition_performed": False,
+          }
+          (root / "candidate-manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\\n")
+          print(json.dumps(manifest, sort_keys=True))
+          PY
+      - name: Publish disposable branding candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: orun-disposable-branding-candidate-${{ github.run_id }}
+          path: ${{ runner.temp }}/orun-branding-candidate/
+          if-no-files-found: error
+          retention-days: 14
       - name: Publish acceptance evidence
         if: always()
         uses: actions/upload-artifact@v4
