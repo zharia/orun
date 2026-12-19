@@ -4,7 +4,7 @@
 
 ## Grandfathered baseline image
 
-The currently reused image from Build Redox run `50477156823` predates this manual-only enforcement and was produced by the former push-triggered workflow. It is retained as a read-only, checksum- and kernel-verified baseline for the current QEMU and WS-10 acceptance work. Its historical trigger is not precedent for future builds. Every image created after this policy takes effect must come from `workflow_dispatch` and carry a non-empty `build_authorization_reason` in its evidence.
+The currently reused image from Build Redox run `50477156823` predates this manual-only enforcement and was produced by the former push-triggered workflow. It is retained as a read-only, checksum- and kernel-verified baseline for the current QEMU and WS-10 acceptance work. Its historical trigger is not precedent for future builds. Every image created after this policy takes effect must come from `workflow_dispatch` and carry a non-empty `build_authorization_reason` in its evidence. The underlying `scripts/redox/build.sh` independently refuses to run unless `ORUN_BUILD_REASON` is set, so bypassing the workflow does not bypass the authorisation gate.
 
 ## What does not authorise a rebuild
 
