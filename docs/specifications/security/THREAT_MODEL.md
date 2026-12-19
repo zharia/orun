@@ -195,3 +195,17 @@ Priority is intentionally not a numeric risk score: likelihood and exposure depe
 | Project licence and contribution terms | Proposed ADR-0005 recommends Apache-2.0 and DCO; no LICENSE has been added | Owner decision required |
 
 M0 must not be marked complete merely because these documents exist. It requires an explicit owner decision on the project licence/contribution model and an owner/security review that accepts, rejects or assigns the listed residual risks. The review must not imply that unimplemented controls are already effective.
+
+## Owner/security review disposition register — 2026-12-19
+
+**Status: draft for review; no residual risk below is accepted.** The threat model records required controls and trust assumptions, not implemented guarantees. The following decisions must be made by the owner/security reviewer before M0 can close:
+
+| Decision | Required review outcome | Current status |
+|---|---|---|
+| Authority and fencing primitive | Select the durable, strongly ordered primitive; define epoch/lease issuance, revocation, source fencing, offline behaviour and split-brain recovery. Heartbeat expiry alone is insufficient. | Open — design decision and proof required |
+| Machine identity key custody and recovery | Define generation, hardware/software custody, signing format, rotation, revocation, backup/recovery authority, cloning and loss-of-key behaviour. | Open — identity specification remains draft |
+| Malicious-host confidentiality | Explicitly decide whether the host administrator/hypervisor is trusted with plaintext guest memory, or require a supported confidential-computing/attestation design before claiming host confidentiality. Disk encryption alone is insufficient. | Open — conventional host trust assumption only |
+| Supply-chain trust roots | Pin/verify build-container digest and package source snapshot; define signing identities, runner trust, dependency provenance, artifact verification and compromise response. | Open — hermeticity debt TD-010 remains |
+| Threat register disposition | For every high/critical case, record accept/mitigate/defer, accountable owner, evidence, compensating controls and review date. | Open — no blanket acceptance |
+
+A review is complete only when every high/critical residual has an explicit disposition and accountable owner, and the owner records approval of the threat model version. An unreviewed draft, passing host tests or a successful image build does not satisfy this requirement.
