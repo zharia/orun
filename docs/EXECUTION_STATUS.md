@@ -62,3 +62,8 @@ The guest workflow does not invoke `scripts/redox/build.sh`; Build Redox remains
 - **M6:** peer discovery, trust and policy-controlled decentralised placement.
 - **M7:** live-migration feasibility report, consistency envelope and explicit go/no-go gate.
 - **TD-013:** owner/security disposition on potential historical signing-key exposure and trust-root rotation; production repository key bootstrap must be authenticated and pinned.
+
+
+## WS-10 workflow decomposition
+
+The package publication stage has been extracted to `scripts/redox/build-sftp-package-repository.sh`. It consumes the prepared pinned Redox checkout, builds the SFTP package and recursive dependencies, validates the signed repository contents, creates SHA256SUMS and stages a standalone artifact directory. The workflow delegates to this script. This reduces YAML complexity and creates an independently executable boundary without changing the accepted guest image. Host acceptance, guest acceptance and diagnostics remain coupled in the current job and are the next decomposition targets. Basic CI includes shell syntax and non-OS-build regression guards. The v2 cache seed run remains independent and must complete before exact-key cache acceptance can be claimed.
