@@ -7,3 +7,6 @@ Rerun revision: package recipe source pin updated to c7cd05f9cf0a9290800aad37ee7
 
 
 Rerun revision: corrected mkdir handling for Redox's O_CREAT|O_EXCL|O_DIRECTORY request with no access-mode bits; defer access-mode validation until after the directory-create path. Add decoded redox-scheme operation diagnostics at the request boundary to identify rename parse/dispatch failures. Package source pin b0325e123762776b41433ea42579c95f40974400. Reuse accepted image; no OS rebuild.
+
+
+Verifier compatibility correction: the TCP preflight targets the SSH service with an HTTP request. Accept curl receive exit statuses 1 or 56 across supported curl versions, but require the explicit Connected/Established connection marker. Do not treat this preflight as SFTP filesystem evidence. Reuse the checksum-verified accepted Redox image; no OS rebuild.
