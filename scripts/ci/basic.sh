@@ -121,7 +121,10 @@ grep -q 'bash scripts/redox/build.sh' .github/workflows/build-redox.yml
 grep -q 'Source revision' .github/workflows/build-redox.yml
 grep -q 'actions/cache/restore@v4' .github/workflows/build-redox.yml
 grep -q 'actions/cache/save@v4' .github/workflows/build-redox.yml
-grep -q 'redox-base.oci.tar' .github/workflows/build-redox.yml
+! grep -Fq '.cache/redox-base.oci.tar' .github/workflows/build-redox.yml
+grep -Fq '!.cache/redox/build/x86_64/desktop/harddrive.img' .github/workflows/build-redox.yml
+test "$(grep -Fc '!.cache/redox/build/x86_64/desktop/harddrive.img' .github/workflows/build-redox.yml)" -eq 2
+grep -q 'Report resumable cache footprint' .github/workflows/build-redox.yml
 grep -q 'restore-keys:' .github/workflows/build-redox.yml
 # Redox image cache keys and the resumable-cache marker share the exact
 # OS build-input fingerprint. The guest package cache also tracks lockfiles.
@@ -133,9 +136,10 @@ grep -Fq "'Cargo.lock', 'crates/**/Cargo.lock'" .github/workflows/ws10-redox-sft
 grep -Fq 'Enforce committed Cargo lockfiles' .github/workflows/ws10-redox-sftp-guest.yml
 
 grep -q 'Record Redox build fingerprint for resumable cache' .github/workflows/build-redox.yml
-grep -q 'Save reusable Redox build cache' .github/workflows/ws10-redox-sftp-guest.yml
+! grep -Fq 'actions/cache/save@v4' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'redox-build-${{ runner.os }}-' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'github.run_id' .github/workflows/ws10-redox-sftp-guest.yml
-grep -q 'podman save --format oci-archive' .github/workflows/ws10-redox-sftp-guest.yml
+! grep -Fq 'podman save --format oci-archive' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'upload-artifact@v4' .github/workflows/build-redox.yml
 grep -q 'redox-x86_64-desktop-' .github/workflows/build-redox.yml
 
