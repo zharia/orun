@@ -21,7 +21,7 @@ except ImportError as error:
 
 LOGIN = "redox login:"
 WELCOME = "Welcome to Redox OS!"
-PROMPT = re.compile(r"(?:\x1b\[[0-9;]*m)*user:\s*[^\r\n]*?#\s*(?:\x1b\[[0-9;]*m)*")
+PROMPT = re.compile(r"(?:\x1b\[[0-9;]*m)*user:\s*[^\r\n]*[#$]\s*(?:\x1b\[[0-9;]*m)*")
 PROBE_PATH = "/home/user/.orun-persistence-probe"
 PROBE_VALUE = "ORUN_PERSISTENCE_PROBE_2026"
 
