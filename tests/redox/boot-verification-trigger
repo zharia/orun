@@ -1,0 +1,1 @@
+Explicitly rerun QEMU boot and restart-persistence acceptance against the latest compatible published Redox image. This sentinel does not build or rebuild Redox.
