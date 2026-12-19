@@ -191,7 +191,9 @@ grep -q 'Base image kernel ABI mismatch' .github/workflows/ws10-redox-sftp-guest
 grep -q 'timeout-minutes: 300' .github/workflows/build-redox.yml
 grep -Fq '0006-mount-host-ca-bundle.patch' scripts/redox/prepare.sh
 grep -Fq 'host_ca_mount_patch_sha256=' scripts/redox/build.sh
-grep -Fq 'build/.orun-host-ca-patch' scripts/redox/prepare.sh\ngrep -Fq 'host_ca_bundle_sha256=' scripts/redox/build.sh\ngrep -Fq 'ca_bundle_sha=' scripts/redox/prepare.sh
+grep -Fq 'build/.orun-host-ca-patch' scripts/redox/prepare.sh
+grep -Fq 'host_ca_bundle_sha256=' scripts/redox/build.sh
+grep -Fq 'ca_bundle_sha=' scripts/redox/prepare.sh
 grep -Fq -- '--volume /etc/ssl/certs:/etc/ssl/certs:ro' patches/redox/0006-mount-host-ca-bundle.patch
 grep -Fq '0006-mount-host-ca-bundle.patch' scripts/ci/test-redox-container-patch.sh
 grep -q 'patches/redox/\*\*' .github/workflows/build-redox.yml
