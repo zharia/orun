@@ -157,6 +157,19 @@ A visual change is not allowed to waive or weaken an existing acceptance test. A
 9. Updated design, architecture, build, security, development and rollback documentation.
 10. Execution-status evidence showing baseline preservation, exact cache-hit proof, clean-build reproducibility result and final acceptance.
 
+
+## Implementation record
+
+As of 2026-12-19, the first host-only foundation is implemented on `main`:
+
+- Canonical brand tokens are versioned in `config/branding/brand.json`.
+- `config/branding/layers.json` defines L1 identity-bundle and L2 filesystem-overlay inputs and their dependency.
+- `scripts/redox/branding.py` validates the identity/layer graph and computes deterministic transitive SHA-256 fingerprints.
+- `scripts/redox/branding-cache.py` atomically seals artifact inventories and rejects cache entries with mismatched fingerprints, missing/extra files, changed hashes or symlinks.
+- Focused tests are part of Basic CI; the accepted Redox image has not been modified or rebuilt.
+
+These are primitives, not completed L1/L2 build stages: no branded asset bundle has yet been packaged, no overlay has been applied, and no cache has yet been saved/restored by a workflow. The next stage is to package real, licensed identity assets and then apply them to a disposable composition root with path/ownership/mode validation. OrbUtils package work remains separate from the filesystem overlay.
+
 ## Out of scope
 
 - Replacing Orbital with COSMIC or creating a new desktop shell.
