@@ -13,7 +13,7 @@ The workstreams organise delivery. Their current status is evidence-based; detai
 | WS-07 | Security & assurance | Threat models, authorisation, isolation, tests | Threat model and controls documented; owner/security review and residual-risk disposition remain open. |
 | WS-08 | Operations & observability | Logs, diagnostics, metrics, runbooks | CI evidence and diagnostic collection are in place; provenance gaps and operational hardening remain open. |
 | WS-09 | Documentation & governance | Specifications, ADRs, ontology, policies, licence | Core documentation is maintained; licence/contribution governance still requires owner approval. |
-| WS-10 | Redox SFTP client scheme | Mount remote SFTP filesystems locally through Redox's native scheme interface | Host-side implementation and acceptance passed; live guest filesystem/security acceptance remains open. |
+| WS-10 | Redox SFTP client scheme | Mount remote SFTP filesystems locally through Redox's native scheme interface | **Live guest acceptance passed** [#50527179252](https://github.com/zharia/orun/actions/runs/50527179252): 22/22 checks, including absolute/relative rename and readback. Final package-pin host acceptance is running; Basic Testing passed [#50528342649](https://github.com/zharia/orun/actions/runs/50528342649).
 
 ## Coordination and operating boundaries
 
@@ -27,6 +27,8 @@ The workstreams organise delivery. Their current status is evidence-based; detai
 WS-10 is tracked in [issue #5](https://github.com/zharia/orun/issues/5). Its architecture and acceptance contract are in [the Redox SFTP client scheme specification](specifications/storage/REDOX_SFTP_CLIENT_SCHEME.md).
 
 The product boundary is strict: Redox applications access remote SFTP filesystems through a local Redox scheme. It MUST NOT provide an SFTP server, accept inbound SFTP sessions, or expose a local filesystem to remote clients. SFTP is optional and MUST NOT become a prerequisite for the Redox boot golden path.
+
+Live guest acceptance passed in [run #50527179252](https://github.com/zharia/orun/actions/runs/50527179252): all 22 guest checks passed on the unchanged checksum-verified image, including both absolute and relative rename/readback paths, package integrity verification, host-key rejection, authentication and confinement. The host OpenSSH protocol stage also passed. The last host acceptance run against the refreshed source pin is [#50528342641](https://github.com/zharia/orun/actions/runs/50528342641); Basic Testing passed [#50528342649](https://github.com/zharia/orun/actions/runs/50528342649).
 
 ### Implemented and accepted on the host
 
