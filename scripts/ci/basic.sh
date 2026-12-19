@@ -275,6 +275,8 @@ for path in Path('.github/workflows').glob('*.yml'):
 PY
 ! grep -Eq 'scripts/redox/build\.sh|make all' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -Eq 'scripts/redox/build\.sh|make all' .github/workflows/ws10-redox-guest-integration.yml
+grep -Fq 'group: ws10-redox-guest-sftp-legacy' .github/workflows/ws10-redox-guest-integration.yml
+grep -Fq 'cancel-in-progress: false' .github/workflows/ws10-redox-guest-integration.yml
 # No source-code path is allowed to trigger the expensive guest boot. The
 # dated sentinel is the sole deliberate push trigger for this consolidated run.
 grep -q -- '--repo-url' tests/redox/verify-sftp-guest.py
