@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/pages.yml"
       - "src/**"
+      - "tests/website/**"
       - "public/**"
       - "astro.config.*"
       - "package.json"
@@ -49,6 +50,39 @@ jobs:
 
       - name: Build static site
         run: npm run build
+
+      - name: Install pinned browser-test runtime
+        run: |
+          npm install --no-save --no-package-lock playwright@1.66.1
+          npx playwright install --with-deps chromium
+
+      - name: Start static preview server
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run preview -- --host 127.0.0.1 > /tmp/orun-preview.log 2>&1 &
+          echo "$!" > /tmp/orun-preview.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4321/orun/ >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/orun-preview.log
+          exit 1
+
+      - name: Run responsive, interaction and reduced-motion browser acceptance
+        run: node tests/website/visual-smoke.mjs
+
+      - name: Upload browser QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-browser-qa-${{ github.run_id }}
+          path: artifacts/website-visual-qa/
+          if-no-files-found: warn
+          retention-days: 14
+          compression-level: 6
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
