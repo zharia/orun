@@ -41,6 +41,14 @@ When instructions conflict, follow this order: explicit task/owner direction; se
 - Preserve callback-entry diagnostics at the earliest adapter boundary. A test that only observes an errno cannot establish which layer generated it.
 - The WS-10 guest run [#50520925226](https://github.com/zharia/orun/actions/runs/50520925226) is the reference failure: 25 filesystem checks passed and six failed (rename EINVAL, mkdir EINVAL, dependent rmdir ENOENT); the expected rename/mkdir callback diagnostics were absent. See [execution status](docs/EXECUTION_STATUS.md) and [issue #5](https://github.com/zharia/orun/issues/5).
 
+## WS-10 guest syscall-dispatch investigation
+
+- Redox `mkdir` is represented by an `openat` request with `O_CREAT | O_EXCL | O_DIRECTORY`, mode bits, and no `O_ACCMODE` bits. Do not reject this valid directory-create request as an invalid file access mode. Validate access mode only for ordinary file opens and directory opens that actually request a descriptor.
+- The reference guest flags were `0x1b0001ed`: `O_CREAT | O_EXCL | O_DIRECTORY | O_CLOEXEC`, mode `0755`, access mode zero. The prior adapter rejected it before MKDIR; the fix and a focused adapter regression test are in WS-10.
+- In pinned `redox-scheme 0.12.0`, `StdFsCallKind::Frenameat` is decoded into the dedicated operation only when `MULTIPLE_IDS` is set. Without it, the parser emits `ParseError(EINVAL)`. This is a possible explanation for rename EINVAL, not a confirmed guest diagnosis until raw decoded operation evidence is captured.
+- Keep decoded-operation diagnostics at the request boundary. Correlate errno, decoded operation variant, adapter callback-entry diagnostics and SFTP protocol traffic before modifying backend semantics.
+- Current corrected guest run [#50522594002](https://github.com/zharia/orun/actions/runs/50522594002) is the live confirmation gate; Basic [#50522593953](https://github.com/zharia/orun/actions/runs/50522593953) and host/Redox adapter acceptance [#50522480852](https://github.com/zharia/orun/actions/runs/50522480852) passed. No OS image rebuild.
+
 ## 3. Redox image and cache SOP — mandatory
 
 **Never build or rebuild the Redox OS image merely because code, package recipes, tests, CI, documentation or the cache changed.**
