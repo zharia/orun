@@ -259,6 +259,9 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             if "No such file or directory" not in output:
                 raise RuntimeError("pkg remove did not remove the image-provided SFTP daemon")
             run_command(child, "pkg --yes install orun-sftp-daemon", timeout=240)
+            installed = run_command(child, "pkg list", timeout=30)
+            if "orun-sftp-daemon" not in installed:
+                raise RuntimeError("pkg install did not add orun-sftp-daemon to the installed package list")
             output = run_command(child, "pkg info orun-sftp-daemon", timeout=30)
             if "orun-sftp-daemon" not in output:
                 raise RuntimeError("pkg info did not report the installed SFTP daemon")
