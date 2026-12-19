@@ -73,3 +73,11 @@ Security review, reproducible builds, testing, documentation, performance baseli
 - **WS-10:** host-side libssh2/OpenSSH and Redox adapter acceptance are passing. Live guest filesystem acceptance remains gated on the compatible image and one complete guest run.
 
 The milestone exit criteria remain unchanged. This status record is not a completion claim.
+
+## Current execution update — 2026-12-19
+
+The extended image build [#50349038770](https://github.com/zharia/orun/actions/runs/50349038770) completed its 210-minute job without producing an image. This was a real source-build failure, not a timeout: the upstream \`installer-gui\` Cargo manifest is nested under the separately built \`installer\` package. The existing host-tools patch makes the parent installer an explicit Cargo workspace root, while the GUI package is deliberately excluded from that parent package. Cargo consequently refused to build \`gui/Cargo.toml\` because it detected the parent workspace but the GUI package was not a member. The ordinary installer package itself compiled successfully.
+
+The correction extends \`0003-fstools-cargo-workspace-boundary.patch\` to give \`installer/source/gui/Cargo.toml\` its own explicit \`[workspace]\` boundary, matching the existing treatment of the installer and RedoxFS packages. Patch validation and Basic CI now guard this exact path. The build workflow's cache invalidation has also been narrowed: a change to Ọ̀run's Redox target configuration discards compiled outputs, while local recipe/kernel patches retain the large compatible build tree and rely on Cookbook's dependency fingerprints to rebuild affected packages. This preserves the reusable cache produced by #50349038770 instead of needlessly repeating the multi-hour toolchain build.
+
+The run successfully exported the OCI base container and saved its run-scoped cache (the cache archive completed at 100%; the earlier sccache archive failure belongs to #50344650215, not this run). It uploaded build diagnostics but no disk-image artifact. Both automatic post-build workflows were therefore correctly skipped because the build conclusion was failure; no QEMU boot or guest SFTP acceptance occurred. The next image build must pass before either acceptance gate can execute.

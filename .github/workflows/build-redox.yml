@@ -71,10 +71,10 @@ jobs:
                 echo "Migrating the verified legacy cache to the Redox-build fingerprint."
               else
                 git fetch --no-tags origin "$legacy_base"
-                if git diff --quiet "$legacy_base" HEAD -- config/redox.env patches/redox scripts/redox/build.sh scripts/redox/common.sh scripts/redox/prepare.sh scripts/redox/ensure-container-toolchain.sh; then
-                  echo "Redox build inputs unchanged; retaining outputs for Cargo incremental rebuild."
+                if git diff --quiet "$legacy_base" HEAD -- config/redox.env; then
+                  echo "Redox target configuration unchanged; retaining source/build outputs. Cookbook dependency fingerprints will rebuild packages affected by local recipe and kernel patches."
                 else
-                  echo "Redox build inputs changed; discarding incompatible compiled outputs."
+                  echo "Redox target configuration changed; discarding compiled outputs."
                   rm -rf .cache/redox/build
                 fi
               fi

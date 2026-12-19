@@ -30,6 +30,8 @@ grep -Fq 'rev = "24b4775f12f23b2fe3b86c31085fa1cc8edec52a"' "$kernel_pin_patch" 
 fstools_patch="$ORUN_ROOT/patches/redox/0003-fstools-cargo-workspace-boundary.patch"
 grep -Fq "installer/source/Cargo.toml" "$fstools_patch" ||
   die "Redox host-tools patch must isolate the installer Cargo package"
+grep -Fq "installer/source/gui/Cargo.toml" "$fstools_patch" ||
+  die "Redox host-tools patch must isolate the excluded installer GUI Cargo package"
 grep -Fq "redoxfs/source/Cargo.toml" "$fstools_patch" ||
   die "Redox host-tools patch must isolate the RedoxFS Cargo package"
 grep -Fq '[workspace]' "$fstools_patch" ||

@@ -158,6 +158,8 @@ grep -q 'flags & !RENAME_NOREPLACE' crates/orun-sftp-redox/src/lib.rs
 grep -q 'frenameat_rejects_unsupported_renameat2_flags' crates/orun-sftp-redox/src/lib.rs
 grep -q 'fn frenameat(' crates/orun-sftp-redox/src/lib.rs
 grep -q 'StdFsCallKind::Frenameat (15)' scripts/redox/check-patches.sh
+grep -Fq 'installer/source/gui/Cargo.toml' patches/redox/0003-fstools-cargo-workspace-boundary.patch
+grep -Fq 'Cookbook dependency fingerprints will rebuild packages' .github/workflows/build-redox.yml
 grep -q '24b4775f12f23b2fe3b86c31085fa1cc8edec52a' patches/redox/0004-pin-kernel-source.patch
 grep -q 'kernel_source_revision=' scripts/redox/build.sh
 grep -q 'Base image kernel ABI mismatch' .github/workflows/ws10-redox-sftp-guest.yml

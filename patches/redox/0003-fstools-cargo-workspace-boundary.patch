@@ -1,13 +1,15 @@
 diff --git a/mk/fstools.mk b/mk/fstools.mk
 --- a/mk/fstools.mk
 +++ b/mk/fstools.mk
-@@ -18,11 +18,15 @@
+@@ -18,11 +18,17 @@
  	ln -s ../../recipes $@.partial/recipes
  	$(MAKE) fstools_fetch PODMAN_BUILD=$(GOING_TO_PODMAN_AGAIN)
  
 +	# These fetched packages are standalone; prevent Cargo from inheriting
-+	# the unrelated workspace at the Redox checkout root.
++	# the unrelated workspace at the Redox checkout root. The GUI frontend is
++	# excluded from the parent installer package and needs its own workspace.
 +	printf '\n[workspace]\n' >> $@.partial/recipes/core/installer/source/Cargo.toml
++	printf '\n[workspace]\n' >> $@.partial/recipes/core/installer/source/gui/Cargo.toml
 +	printf '\n[workspace]\n' >> $@.partial/recipes/core/redoxfs/source/Cargo.toml
  	# Compile installer and redoxfs for host (may be outside of podman container)
  	cd $@.partial && \
