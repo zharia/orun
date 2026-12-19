@@ -542,3 +542,59 @@ jobs:
           path: .orun/evidence/
           if-no-files-found: warn
           retention-days: 14
+
+  evidence:
+    name: Aggregate WS-10 acceptance evidence
+    if: always()
+    needs: [host-sftp, package-repository, guest-sftp]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out evidence tooling
+        uses: actions/checkout@v4
+      - name: Download host transport evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: ws10-redox-sftp-host-evidence-${{ github.run_id }}
+          path: .orun/evidence-inputs/host
+      - name: Download package-build evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: ws10-redox-sftp-package-evidence-${{ github.run_id }}
+          path: .orun/evidence-inputs/package
+      - name: Download guest runtime evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: ws10-redox-sftp-guest-evidence-${{ github.run_id }}
+          path: .orun/evidence-inputs/guest
+      - name: Aggregate and summarise evidence
+        if: always()
+        shell: bash
+        env:
+          HOST_SFTP_RESULT: ${{ needs.host-sftp.result }}
+          PACKAGE_REPOSITORY_RESULT: ${{ needs.package-repository.result }}
+          GUEST_SFTP_RESULT: ${{ needs.guest-sftp.result }}
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/aggregate-ws10-evidence.py \
+            --output .orun/evidence/aggregate \
+            --input host=.orun/evidence-inputs/host \
+            --input package=.orun/evidence-inputs/package \
+            --input guest=.orun/evidence-inputs/guest \
+            --job-result "host-sftp=$HOST_SFTP_RESULT" \
+            --job-result "package-repository=$PACKAGE_REPOSITORY_RESULT" \
+            --job-result "guest-sftp=$GUEST_SFTP_RESULT"
+      - name: Upload consolidated WS-10 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws10-redox-sftp-evidence-${{ github.run_id }}
+          path: .orun/evidence/aggregate/
+          if-no-files-found: error
+          retention-days: 30
