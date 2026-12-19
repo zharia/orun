@@ -406,7 +406,7 @@ jobs:
             mkdir -p "$(dirname "$image_archive")"
             podman save --format oci-archive --output "$image_archive" redox-base
             test -s "$image_archive"
-            sha256sum "$image_archive" | tee "$image_archive.sha256"
+            (cd "$(dirname "$image_archive")" && sha256sum "$(basename "$image_archive")" > "$(basename "$image_archive").sha256")
             du -h "$image_archive"
           else
             echo "redox-base OCI image is absent; nothing to preserve."
