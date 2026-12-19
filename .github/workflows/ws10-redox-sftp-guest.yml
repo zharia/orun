@@ -37,13 +37,13 @@ jobs:
         with:
           # This manifest must remain byte-for-byte equivalent to Build Redox.
           # Cache versioning includes paths, so differing exclusions cause a miss.
+          # Guest runs may seed this compact cache after successful package compilation.
           path: |
             .cache/redox
             !.cache/redox/recipes/**/source
             !.cache/redox/recipes/**/source.tar.gz
             !.cache/redox/build/podman/.cache/sccache
             !.cache/redox/build/x86_64/desktop/harddrive.img
-          # Guest runs may seed this compact cache after successful package compilation.
           key: ws10-redox-build-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
             ws10-redox-build-${{ runner.os }}-
