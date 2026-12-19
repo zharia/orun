@@ -1,0 +1,37 @@
+# M8 execution addendum — isolated OrbUtils package build
+
+**Date:** 2026-12-19  
+**Branch:** `main`  
+**Scope:** M8 L3 package compilation boundary.  
+**Image policy:** the accepted Redox image is immutable; no image build or image replacement is performed by this workflow.
+
+## Implemented
+
+The Redox build-system documentation defines `make r.{recipe}` as the single-recipe build target. The OrbUtils recipe name in the pinned checkout is `orbutils`, so the package-only target is `make r.orbutils`. This builds the recipe and its package dependencies without invoking the full image target. The upstream build documentation distinguishes this from `make image` and `make all`.
+
+- Added `scripts/redox/build-orbutils-package.sh`. It requires a non-blank explicit package-build reason, validates the pinned Redox checkout, reuses the existing rootless Podman build container/toolchain where available, and invokes only `make r.orbutils`.
+- The package script reuses `prepare.sh`, so the OrbUtils recipe is pinned to `8ac499e054924b3445effe2c26ef4245b91e99cb` and receives the fail-closed Orun source transformation before compilation.
+- The script records the compiler output and SHA-256 hashes of produced package archives. It fails if the recipe command reports success but no package archive exists.
+- Added the manual-only **Build OrbUtils package** workflow. It restores/saves the compatible Redox build cache, compiles the package, and uploads package/evidence artifacts. The final disk image is explicitly excluded from cache and is not an output of this workflow.
+- Added a dedicated Basic Testing workflow guard to ensure the package path invokes `r.orbutils`, requires explicit authorization and contains no full-image build target.
+- The existing full OS image build remains separately manual and requires its own explicit reason.
+
+## Regression correction
+
+The first expanded regression run (#50536946487) caught a TOML parsing failure in the test fixture. The fixture incorrectly escaped a literal shell variable with a backslash, which TOML does not permit in a multiline basic string. The fixture now writes the literal `${COOKBOOK_STAGE}` shell variable directly, parses the complete generated recipe with Python's TOML parser, executes the embedded source patch against source fixtures, and verifies repeat-application idempotence. The source patch itself was not the cause of this fixture failure.
+
+The earlier Engineering acceptance run (#50536946475) also reported a failure in `acceptance-framework-tests`; the documentation-links check passed. This is tracked separately from the M8 fixture correction and is not claimed resolved.
+
+## Validation state
+
+- The prior CI run established that the layer fingerprints resolve independently and the L1/L2/L3 manifest/cache and asset regression suites pass; the OrbUtils recipe test was the failing test corrected here.
+- The isolated package workflow and its Basic Testing boundary guard are committed, but the package workflow has not yet been dispatched. **No package compilation success is claimed.**
+- QEMU visual inspection, launcher/login interaction checks, and full guest operational/security acceptance remain outstanding.
+- Accepted image SHA-256 remains `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`. No OS image build was started.
+
+## Next gates
+
+1. Run Basic Testing and Engineering acceptance on the corrected test and workflow boundary.
+2. Dispatch **Build OrbUtils package** with a task-specific reason; inspect the produced archive, build log, package manifest and hashes.
+3. If compilation passes, integrate the package into a disposable candidate image only under an explicitly authorised image-build task, then perform QEMU visual and functional acceptance.
+4. Do not promote or replace the accepted image until the M8 acceptance matrix passes.
