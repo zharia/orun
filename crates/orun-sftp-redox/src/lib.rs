@@ -520,12 +520,24 @@ impl SchemeSync for SftpScheme {
         fcntl_flags: u32,
         _ctx: &CallerCtx,
     ) -> Result<OpenResult> {
-        let path = self.resolve_at(fd, path)?;
+        eprintln!(
+            "orun-sftp-redox: OPENAT request fd={fd} path={path:?} flags=0x{flags:x} fcntl_flags=0x{fcntl_flags:x}"
+        );
+        let path = self.resolve_at(fd, path).map_err(|error| {
+            eprintln!("orun-sftp-redox: OPENAT path resolution failed fd={fd} path={path:?} error={error:?}");
+            error
+        })?;
         self.open_at_path(path, flags, fcntl_flags)
     }
 
     fn unlinkat(&mut self, fd: usize, path: &str, flags: usize, _ctx: &CallerCtx) -> Result<()> {
-        let path = self.resolve_at(fd, path)?;
+        eprintln!(
+            "orun-sftp-redox: UNLINKAT request fd={fd} path={path:?} flags=0x{flags:x}"
+        );
+        let path = self.resolve_at(fd, path).map_err(|error| {
+            eprintln!("orun-sftp-redox: UNLINKAT path resolution failed fd={fd} path={path:?} error={error:?}");
+            error
+        })?;
         let resolved = self.resolved(&path)?;
         if path.remote_path().is_root() {
             return Err(Error::new(EBUSY));
@@ -1503,6 +1515,68 @@ mod tests {
         );
 
         assert_eq!(scheme.resolve_at(file, "child").unwrap_err().errno, ENOTDIR);
+    }
+
+    #[test]
+    fn openat_dot_resolves_to_same_directory_from_o_stat_cwd() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let cwd = opened_id(
+            scheme
+                .openat(0, "archive/sub", O_STAT | O_DIRECTORY | O_CLOEXEC, 0, &ctx)
+                .unwrap(),
+        );
+        let directory = opened_id(
+            scheme
+                .openat(cwd, ".", O_DIRECTORY | O_CLOEXEC, 0, &ctx)
+                .unwrap(),
+        );
+
+        let page = scheme.directory_snapshot(directory).unwrap().page(0, 8).unwrap();
+        assert_eq!(page.entries.len(), 1);
+        assert_eq!(page.entries[0].name, "file.txt");
+    }
+
+    #[test]
+    fn frenameat_works_with_parent_handles_opened_as_dot_from_o_stat_cwd() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let cwd = opened_id(
+            scheme
+                .openat(0, "archive/sub", O_STAT | O_DIRECTORY | O_CLOEXEC, 0, &ctx)
+                .unwrap(),
+        );
+        let parent = opened_id(
+            scheme
+                .openat(cwd, ".", O_DIRECTORY | O_CLOEXEC, 0, &ctx)
+                .unwrap(),
+        );
+
+        assert_eq!(
+            scheme
+                .frenameat(
+                    parent,
+                    "file.txt",
+                    parent,
+                    "renamed-via-dot-parent.txt",
+                    RENAME_NOREPLACE,
+                    &ctx,
+                )
+                .unwrap(),
+            0
+        );
+        let backend = scheme
+            .backends
+            .get_mut(&ProfileName::parse("archive").unwrap())
+            .unwrap();
+        assert_eq!(
+            backend.metadata("/srv/root/sub/renamed-via-dot-parent.txt").unwrap().size,
+            5
+        );
+        assert_eq!(
+            backend.metadata("/srv/root/sub/file.txt"),
+            Err(BackendError::NotFound)
+        );
     }
 
     #[test]
