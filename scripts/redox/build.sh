@@ -22,6 +22,7 @@ if podman image exists redox-base; then
 fi
 command_text="make container_touch (when cached redox-base exists), then make all ARCH=$REDOX_ARCH CONFIG_NAME=$REDOX_CONFIG PODMAN_BUILD=1 PREFIX_BINARY=$REDOX_PREFIX_BINARY PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER REPO_BINARY=$REDOX_REPO_BINARY USE_SELINUX=$REDOX_USE_SELINUX"
 kernel_revision="$(grep -oE "[0-9a-f]{40}" "$ORUN_ROOT/patches/redox/0004-pin-kernel-source.patch" | head -n1)"
+workspace_patch_sha="$(sha256sum "$ORUN_ROOT/patches/redox/0003-fstools-cargo-workspace-boundary.patch" | awk '{print $1}')"
 [[ "$kernel_revision" =~ ^[0-9a-f]{40}$ ]] || die "kernel source revision is missing from the Redox pin patch"
 
 printf 'Building Redox %s (%s)\n' "$REDOX_REVISION" "$REDOX_CONFIG"
@@ -56,6 +57,7 @@ duration="$(( $(date +%s) - started_epoch ))"
   printf 'redox_source_url=%s\n' "$REDOX_SOURCE_URL"
   printf 'redox_revision=%s\n' "$REDOX_REVISION"
   printf 'kernel_source_revision=%s\n' "$kernel_revision"
+  printf 'fstools_workspace_patch_sha256=%s\n' "$workspace_patch_sha"
   printf 'redox_arch=%s\n' "$REDOX_ARCH"
   printf 'redox_config=%s\n' "$REDOX_CONFIG"
   printf 'build_command=%s\n' "$command_text"
@@ -91,6 +93,9 @@ if [[ "$build_status" -ne 0 ]]; then
   exit "$build_status"
 fi
 [[ -s "$image" ]] || die "build completed without expected image: $image"
+# Mark the host-tool workspace patch as applied only after the complete image
+# build succeeds. prepare.sh uses this hash to invalidate stale cached fstools.
+printf '%s\n' "$workspace_patch_sha" > "$REDOX_CHECKOUT/build/.orun-fstools-workspace-patch"
 printf 'Image checksum: '
 cat "$evidence/image.sha256"
 printf 'Build evidence: %s\n' "$evidence"

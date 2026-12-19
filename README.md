@@ -128,6 +128,10 @@ The correction extends `0003-fstools-cargo-workspace-boundary.patch` to give `in
 
 The run successfully exported the OCI base container and saved its run-scoped cache (the cache archive completed at 100%; the earlier sccache archive failure belongs to #50344650215, not this run). It uploaded build diagnostics but no disk-image artifact. Both automatic post-build workflows were therefore correctly skipped because the build conclusion was failure; no QEMU boot or guest SFTP acceptance occurred. The next image build must pass before either acceptance gate can execute.
 
+
+
+The host-tools workspace correction is cache-aware: `prepare.sh` hashes the patch and invalidates only the cached `build/fstools` Make target when the hash differs, preserving `build/fstools-target`, the compiler/toolchain and the rest of the Redox build. `build.sh` records the patch hash in `run.env` and writes the marker only after a successful image build. This prevents a restored cache from silently skipping the modified `fstools.mk` recipe.
+
 ## Getting started
 
 See [development environment](docs/DEVELOPMENT.md) for the pinned Redox preparation, build, preflight and QEMU launch commands. Nix is optional; the Redox build path requires host-managed rootless Podman, FUSE and QEMU.

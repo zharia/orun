@@ -197,3 +197,7 @@ The run successfully exported the OCI base container and saved its run-scoped ca
 ### Guest acceptance cache hand-off — 2026-12-19
 
 The WS-10 guest workflow now restores the Build Redox cache using the same broad `redox-build-${runner.os}-` prefix as the image builder. It no longer assumes that the Redox target configuration hash is the first cache-key component; the builder's key also fingerprints local patches and build scripts. On a restored cache, only a changed Redox target configuration invalidates compiled outputs. Application, recipe and kernel-patch changes are left to Cookbook's package fingerprints, preserving the expensive toolchain and base build for the post-image SFTP acceptance run.
+
+### Cached host-tool invalidation — 2026-12-19
+
+A restored Redox build cache can contain an existing `build/fstools` directory. Merely patching `mk/fstools.mk` does not force GNU Make to rerun that directory target, because the makefile is not itself a prerequisite of the target. `prepare.sh` now compares the SHA-256 of the workspace-boundary patch with a build-cache marker and removes only `build/fstools` when the marker is absent or stale; the host Cargo target cache (`build/fstools-target`), compiler/toolchain, OCI image and other Redox build outputs remain reusable. `build.sh` records the patch hash in build evidence and writes the marker only after a successful complete image build. This ensures the new GUI `[workspace]` declaration is actually applied on the resumed build and prevents an unsuccessful build from falsely certifying the cache.

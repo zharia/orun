@@ -70,6 +70,19 @@ for patch_file in "${patch_files[@]}"; do
   git -C "$REDOX_CHECKOUT" apply "$patch_file"
 done
 
+# The fstools.mk compatibility patch changes how host-side installer Cargo
+# workspaces are prepared. The cached build/fstools directory is a Make target,
+# not a dependency of the makefile itself, so invalidate that target explicitly
+# when this patch changes while retaining its Cargo target cache and toolchain.
+workspace_patch="$ORUN_ROOT/patches/redox/0003-fstools-cargo-workspace-boundary.patch"
+workspace_patch_sha="$(sha256sum "$workspace_patch" | awk '{print $1}')"
+workspace_marker="$REDOX_CHECKOUT/build/.orun-fstools-workspace-patch"
+if [[ ! -f "$workspace_marker" || "$(cat "$workspace_marker")" != "$workspace_patch_sha" ]]; then
+  printf 'Invalidating cached Redox host fstools target for workspace patch %s.\n' "$workspace_patch_sha"
+  rm -rf "$REDOX_CHECKOUT/build/fstools"
+  rm -f "$workspace_marker"
+fi
+
 python3 "$ORUN_ROOT/scripts/redox/patch-libssh2-recipe.py" \
   "$REDOX_CHECKOUT/recipes/libs/libssh2/recipe.toml"
 
