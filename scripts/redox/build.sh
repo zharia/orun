@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
+if [[ -z "${ORUN_BUILD_REASON:-}" ]]; then
+  echo "Refusing to build Redox OS image without explicit task authorization (ORUN_BUILD_REASON)." >&2
+  exit 64
+fi
 source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 
 # A full OS image build is destructive/expensive and is never an implicit
