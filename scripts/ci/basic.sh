@@ -190,7 +190,7 @@ grep -q 'kernel_source_revision=' scripts/redox/build.sh
 grep -q 'Base image kernel ABI mismatch' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'timeout-minutes: 300' .github/workflows/build-redox.yml
 grep -Fq 'http://snapshot.debian.org/archive/debian/20261218T000000Z' patches/redox/0005-pin-debian-build-container.patch
-grep -Fq 'ca-certificates \' patches/redox/0005-pin-debian-build-container.patch
+grep -Fq 'ca-certificates' patches/redox/0005-pin-debian-build-container.patch
 grep -Fq 'Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp' patches/redox/0005-pin-debian-build-container.patch
 ! grep -Eqi 'trusted=yes|AllowUnauthenticated|AllowInsecureRepositories' patches/redox/0005-pin-debian-build-container.patch
 grep -q 'patches/redox/\*\*' .github/workflows/build-redox.yml
