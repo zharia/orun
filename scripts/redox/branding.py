@@ -142,11 +142,13 @@ def build_assets(output: Path) -> None:
     if (width, height) != (1920, 1080):
         raise ValueError(f'unexpected wallpaper dimensions: {width}x{height}')
     shutil.copyfile(BRAND_PATH, output / 'brand.json')
+    shutil.copyfile(wallpaper, ui / 'login.png')
     records = {
         'schema_version': 1, 'layer': 'L1', 'identity': brand['identity'],
         'generator_version': '1',
         'assets': [
             {'path': 'usr/share/ui/background.png', 'format': 'PNG', 'width': width, 'height': height, 'sha256': hashlib.sha256(wallpaper.read_bytes()).hexdigest()},
+            {'path': 'usr/share/ui/login.png', 'format': 'PNG', 'width': width, 'height': height, 'sha256': hashlib.sha256((ui / 'login.png').read_bytes()).hexdigest()},
             {'path': 'brand.json', 'format': 'JSON', 'sha256': hashlib.sha256((output / 'brand.json').read_bytes()).hexdigest()},
         ],
         'provenance': {
