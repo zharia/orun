@@ -93,6 +93,7 @@ jobs:
           path: |
             .orun/evidence/orbutils-package/
             .cache/redox/recipes/gui/orbutils/target/
+            .cache/redox/build/**/pkg/*.pkgar
           if-no-files-found: warn
           retention-days: 30
           compression-level: 6
