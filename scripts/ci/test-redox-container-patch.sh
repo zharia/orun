@@ -15,7 +15,7 @@ source_url="https://raw.githubusercontent.com/${repo_path}/${REDOX_REVISION}/pod
 curl --fail --silent --show-error --location --connect-timeout 15 --max-time 60 --retry 2 --retry-delay 1 \
   "$source_url" -o "$tmp/podman/redox-base-containerfile"
 make_url="https://raw.githubusercontent.com/${repo_path}/${REDOX_REVISION}/mk/podman.mk"
-curl --fail --silent --show-error --location --connect-timeout 15 --max-time 60 --retry 2 --retry-delay 1 \\
+curl --fail --silent --show-error --location --connect-timeout 15 --max-time 60 --retry 2 --retry-delay 1 \
   "$make_url" -o "$tmp/mk/podman.mk"
 
 # Validate the pinned snapshot metadata before any expensive Redox build starts.
@@ -37,4 +37,9 @@ grep -Fq 'snapshot.debian.org/archive/debian/20261218T000000Z' \
 grep -Fq 'snapshot.debian.org/archive/debian-security/20261218T000000Z' \
   "$tmp/podman/redox-base-containerfile"
 
-echo "Redox base-container patch applies cleanly to ${REDOX_REVISION}; digest and APT snapshots are pinned."
+ca_patch="$ROOT/patches/redox/0006-mount-host-ca-bundle.patch"
+patch --dry-run --silent -p1 -d "$tmp" < "$ca_patch"
+patch --silent -p1 -d "$tmp" < "$ca_patch"
+grep -Fq -- '--volume /etc/ssl/certs:/etc/ssl/certs:ro' "$tmp/mk/podman.mk"
+
+echo "Redox container patches apply cleanly to ${REDOX_REVISION}; immutable APT inputs and host CA trust mount are verified."
