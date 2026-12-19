@@ -1,1 +1,1 @@
-WS-10 guest acceptance rerun: update the image-provided daemon from the signed repository; do not rebuild the Redox OS image.
+WS-10 guest acceptance rerun: use pkgutils cURL backend for signed package archive retrieval; verify executable replacement; reuse accepted Redox image without rebuilding it.
