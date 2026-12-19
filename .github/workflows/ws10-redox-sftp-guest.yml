@@ -51,13 +51,13 @@ jobs:
           CACHE_MATCHED_KEY: ${{ steps.redox-cache.outputs.cache-matched-key }}
         run: |
           set -euo pipefail
-          printf 'redox_cache_hit=%s\\n' "${CACHE_HIT:-unknown}"
-          printf 'redox_cache_matched_key=%s\\n' "${CACHE_MATCHED_KEY:-none}"
+          printf 'redox_cache_hit=%s\n' "${CACHE_HIT:-unknown}"
+          printf 'redox_cache_matched_key=%s\n' "${CACHE_MATCHED_KEY:-none}"
           if [[ -d .cache/redox ]]; then
             echo '--- Largest Redox cache directories (depth 3) ---'
             du -xhd3 .cache/redox 2>/dev/null | sort -h | tail -40 || true
             echo '--- Largest Redox cache files (over 256 MiB) ---'
-            find .cache/redox -xdev -type f -size +256M -printf '%s %p\\n' 2>/dev/null | sort -n | tail -30 || true
+            find .cache/redox -xdev -type f -size +256M -printf '%s %p\n' 2>/dev/null | sort -n | tail -30 || true
           else
             echo 'No Redox source/build cache restored.'
           fi
@@ -219,7 +219,7 @@ jobs:
             echo "Base image kernel ABI mismatch: image=$actual_kernel expected=$expected_kernel" >&2
             exit 1
           }
-          printf 'Verified base image kernel ABI revision: %s\\n' "$actual_kernel"
+          printf 'Verified base image kernel ABI revision: %s\n' "$actual_kernel"
       - name: Prepare the pinned Redox checkout
         shell: bash
         run: |
