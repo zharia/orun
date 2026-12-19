@@ -316,11 +316,11 @@ grep -Fq 'pkg --curl --yes update orun-sftp-daemon' tests/redox/verify-sftp-gues
 grep -q 'ion: pipeline execution error:' tests/redox/verify-sftp-guest.py
 grep -q '__ORUN_EXIT_STATUS__' tests/redox/verify-sftp-guest.py
 grep -Fq 'r"(\d+)"' tests/redox/verify-sftp-guest.py
-grep -q 'status != expected_status' tests/redox/verify-sftp-guest.py
-grep -q 'expected_status: int = 0' tests/redox/verify-sftp-guest.py
+grep -q 'status not in accepted_statuses' tests/redox/verify-sftp-guest.py
+grep -q 'expected_status: int | tuple\[int, \.\.\.\] = 0' tests/redox/verify-sftp-guest.py
 grep -q 'packages.toml' tests/redox/verify-sftp-guest.py
 grep -q 'expected_status=1' tests/redox/verify-sftp-guest.py
-grep -q 'expected_status=56' tests/redox/verify-sftp-guest.py
+grep -q 'expected_status=(1, 56)' tests/redox/verify-sftp-guest.py
 grep -q 'status_match = re.search' tests/redox/verify-sftp-guest.py
 ! grep -A8 'matched = child.expect' tests/redox/verify-sftp-guest.py | grep -q 'PROMPT'
 grep -q 'renameat_resolves_relative_names_against_open_directory_handles' crates/orun-sftp-redox/src/lib.rs
