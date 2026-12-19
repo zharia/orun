@@ -68,3 +68,10 @@ TD-010 can be reduced only after a successful Build Redox run demonstrates:
 3. `.orun/evidence/container-provenance/` contains the image identity, Containerfile hash, package manifest and tool versions;
 4. the evidence artifact is uploaded and retrievable alongside the image checksum;
 5. a subsequent build can identify the same base digest and package manifest when inputs are unchanged.
+
+
+## Host TLS trust input
+
+The upstream Podman build now receives the runner's `/etc/ssl/certs` directory as a read-only build volume through patch `0006-mount-host-ca-bundle.patch`. This is required because the Debian snapshot TLS endpoint was not trusted from inside the minimal pinned Debian base image in hosted CI. TLS verification remains enabled; APT repository signatures continue to be checked using the pinned Debian archive keyring. The patch is applied to both build-time and runtime Podman volume definitions so the same trust store is available when package tooling runs inside the container. The patch SHA-256 is recorded in `run.env`, and the base-image cache is invalidated when the patch changes.
+
+This closes the immediate certificate-chain availability defect but introduces an explicit provider trust input. The host CA bundle is currently identified by the runner image version, not by a captured bundle digest. A successful build must record a SHA-256 of `/etc/ssl/certs/ca-certificates.crt` (or the actual host bundle used) and include it in the build fingerprint/evidence before this provenance dimension can be considered fully attributable. Do not disable TLS verification or use APT's insecure-repository options as a workaround.
