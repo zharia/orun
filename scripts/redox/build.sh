@@ -2,6 +2,11 @@
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 
+# A full OS image build is destructive/expensive and is never an implicit
+# side effect of tests or cache misses. Require an explicit, non-blank reason
+# before prepare.sh can mutate or bootstrap the Redox checkout.
+[[ -n "${ORUN_BUILD_REASON//[[:space:]]/}" ]] || die "refusing full Redox OS build: set ORUN_BUILD_REASON only when the task explicitly requires a new OS image"
+
 bash "$(dirname -- "${BASH_SOURCE[0]}")/prepare.sh"
 need sha256sum
 need stat
