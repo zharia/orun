@@ -56,7 +56,7 @@ Remote ownership and mode bits are server-reported metadata. The client MUST NOT
 
 ## 5. Handles, concurrency and consistency
 
-Each open file and directory receives an opaque scheme handle bound to its remote SFTP handle and connection generation. Reject stale/unknown handles. Closing a handle releases the corresponding remote handle best-effort.
+Each open file and directory receives a monotonic opaque scheme handle bound to its remote SFTP handle and the lifetime of the profile's single SSH/SFTP session. Reject stale, closed and unknown handles. Closing a handle releases the corresponding remote handle best-effort. The initial release has no in-process reconnect: a profile session is never silently replaced, so a dropped session leaves its handles unusable and recovery requires daemon restart. If in-process reconnect is introduced later, it must add an explicit connection-generation token and reject every handle from the prior generation.
 
 Do not assume that SFTP provides POSIX local-filesystem consistency, advisory locks, atomic cross-server transactions, or durable fsync semantics. Document the actual guarantees. Rename is atomic only to the extent guaranteed by the server and protocol implementation.
 
@@ -77,7 +77,7 @@ The initial implementation uses one authenticated SSH/SFTP session per profile a
 
 ## 7. Failure behaviour
 
-A dropped connection invalidates or suspends the affected connection generation. Do not silently replay non-idempotent writes or mutations after an ambiguous transport failure. Return a deterministic I/O/connection error to affected operations. Reconnection may establish a new generation for subsequent opens; old handles must not be reused against it.
+A dropped connection leaves the profile's session unavailable. Do not silently replay non-idempotent writes or mutations after an ambiguous transport failure. Return a deterministic I/O/connection error to affected operations; no automatic retry/reconnect is attempted after a terminal transport error. Recovery in the initial release is daemon restart. Any future in-process reconnect must establish a new connection generation, and old handles must never be reused against it.
 
 Authentication failure, host-key mismatch, remote permission failure, missing files and transport loss must remain distinguishable in logs/diagnostics without disclosing secrets.
 
@@ -102,7 +102,7 @@ The daemon is optional and must not be part of the minimum Redox boot dependency
 1. Unit-test path normalization, root confinement, SFTP status mapping, handle lifecycle and directory iteration.
 2. Protocol-test against a deterministic SFTP test server for open/read/write/create/truncate/stat/readdir/rename/remove and failure cases.
 3. Test host-key acceptance, unknown-key rejection and changed-key rejection.
-4. Test reconnect generation handling and ambiguous write failures.
+4. Inject terminal transport failure during reads/writes; assert deterministic disconnection and no replay of possibly-partial non-idempotent writes. In-process reconnect-generation tests are deferred until reconnect is implemented.
 5. Cross-compile the daemon and dependencies for the pinned Redox target.
 6. In a Redox guest, start the daemon, access a test server through the local SFTP scheme, and demonstrate read/write/list/stat/rename/remove from ordinary Redox tools or a small client.
 7. Verify no inbound SSH listener is created and no local filesystem is exposed remotely.
