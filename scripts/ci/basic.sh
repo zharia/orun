@@ -472,7 +472,7 @@ verifier = Path('tests/redox/verify-sftp-guest.py').read_text()
 assert 'pkg --curl --yes update orun-sftp-daemon' in verifier
 assert 'pkg --yes remove orun-sftp-daemon' not in verifier
 assert 'baseline_digest' in verifier and 'updated_digest' in verifier
-  assert 'download error' in verifier and 'update_output' in verifier
+assert 'download error' in verifier and 'update_output' in verifier
 assert 'base image unexpectedly contains the SFTP daemon' not in verifier
 PY
 grep -q 'ssh_wrong_host_key_rejection=passed' tests/redox/verify-sftp-guest.py
