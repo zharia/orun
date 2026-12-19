@@ -1,0 +1,1 @@
+Explicitly rerun the complete WS-10 guest SFTP acceptance against the latest compatible published Redox disk image. This sentinel does not build or rebuild the Redox OS.
