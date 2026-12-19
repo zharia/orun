@@ -115,3 +115,9 @@ No build conclusion, image artifact, QEMU boot, persistence proof or live guest 
 ## Host checks completed — 2026-12-19 08:41 UTC
 
 Basic Testing [#50466414862](https://github.com/zharia/orun/actions/runs/50466414862) has now passed in full, including the pinned Debian patch preflight, shell automation, Rust formatting and focused unit tests. Integration Testing [#50466414881](https://github.com/zharia/orun/actions/runs/50466414881) passed. The image build [#50466219358](https://github.com/zharia/orun/actions/runs/50466219358) remains in the image-build step. The image, build provenance, cache restoration, QEMU persistence and guest SFTP gates remain open until their respective artifacts and passing results exist.
+
+## Redox image rebuild prohibition — 2026-12-19
+
+The governing execution rule is now explicit and mandatory: **never rebuild the Redox OS image unless the task expressly requires a changed OS image**. The Build Redox workflow is manual-dispatch-only and requires a task-specific reason. No ordinary push, documentation change, CI change, guest-test failure or SFTP application change may trigger a full image build. Boot and guest acceptance consume the latest compatible published image artifact, verify its recorded SHA-256 and kernel ABI, and fail closed if no compatible artifact exists. The canonical image artifact retention is 30 days.
+
+Guest workflows may restore the resumable Redox source/toolchain cache to compile Ọ̀run's package, but they must not invoke `scripts/redox/build.sh` or `make all`. A test failure is rerun against the same image; rebuilding requires a separately justified, explicit dispatch. Basic CI contains static guards for this policy. See [REDOX_IMAGE_REUSE_POLICY.md](specifications/runtime/REDOX_IMAGE_REUSE_POLICY.md) and [BUILD_PROVENANCE.md](specifications/runtime/BUILD_PROVENANCE.md).
