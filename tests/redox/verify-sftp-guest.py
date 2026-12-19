@@ -253,9 +253,20 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                     "could not capture the image-provided SFTP daemon digest: "
                     f"{baseline_digest_output[-1500:]!r}"
                 )
-            # pkg update compares the installed package hash with the signed
-            # repository index and replaces only this package when it differs.
-            run_command(child, "pkg --yes update orun-sftp-daemon", timeout=240)
+            # The pinned pkgutils Ureq backend fails resolving the archive
+            # download in this Redox guest even though metadata requests succeed.
+            # Force pkgutils' supported cURL backend for the package transaction.
+            # pkg-cli currently reports some download errors but exits zero, so
+            # inspect its output as well as the executable digest below.
+            update_output = run_command(
+                child, "pkg --curl --yes update orun-sftp-daemon", timeout=240
+            )
+            if re.search(r"(?i)(error:|aborting changes|download error)", update_output):
+                raise RuntimeError(
+                    "pkgutils reported a failed repository package transaction "
+                    "despite its zero exit status: "
+                    f"{update_output[-4000:]!r}"
+                )
             installed = run_command(child, "pkg list", timeout=30)
             if "orun-sftp-daemon" not in installed:
                 raise RuntimeError("pkg update removed orun-sftp-daemon from the installed package list")
