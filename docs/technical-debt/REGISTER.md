@@ -82,3 +82,8 @@ The attempted host CA mount did not resolve the container's TLS verification fai
 ### WS-10 retry — 2026-12-19 12:03 UTC
 
 The first guest run timed out during the package/toolchain bootstrap; it had already downloaded and checksum/kernel-verified the published image. The corrected sentinel rerun is active with 120 minutes. This is not a Redox OS image build. The guest job is compiling the SFTP application and its required Cookbook dependencies before exercising the unmodified guest.
+
+
+### WS-10 300-minute retry — 2026-12-19 14:15 UTC
+
+Guest run [#50497549173](https://github.com/zharia/orun/actions/runs/50497549173) has passed prerequisites, pinned-source validation, existing-image resolution/download, checksum/kernel verification and checkout preparation. It is compiling the SFTP package and recursive dependencies. The guest cache save now follows the provenance-fingerprint step and is conditioned on successful package compilation and fingerprint capture. No Redox OS build was invoked.
