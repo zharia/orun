@@ -26,6 +26,7 @@ workspace_patch_sha="$(sha256sum "$ORUN_ROOT/patches/redox/0003-fstools-cargo-wo
 [[ "$kernel_revision" =~ ^[0-9a-f]{40}$ ]] || die "kernel source revision is missing from the Redox pin patch"
 
 printf 'Building Redox %s (%s)\n' "$REDOX_REVISION" "$REDOX_CONFIG"
+printf 'Explicit build reason: %s\n' "${ORUN_BUILD_REASON:-missing}"
 printf 'Command: %s\n' "$command_text"
 printf 'Build log: %s\n' "$log"
 if (
@@ -65,6 +66,7 @@ duration="$(( $(date +%s) - started_epoch ))"
   printf 'redox_arch=%s\n' "$REDOX_ARCH"
   printf 'redox_config=%s\n' "$REDOX_CONFIG"
   printf 'build_command=%s\n' "$command_text"
+  printf 'build_authorization_reason=%s\n' "${ORUN_BUILD_REASON:-missing}"
   printf 'build_started_utc=%s\n' "$started"
   printf 'build_finished_utc=%s\n' "$finished"
   printf 'build_duration_seconds=%s\n' "$duration"
