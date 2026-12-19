@@ -376,6 +376,22 @@ assert 'Save compact SFTP toolchain and dependency cache' in workflow
 assert 'rm -f build/container.tag' in workflow
 producer = Path('.github/workflows/build-redox.yml').read_text()
 legacy = Path('.github/workflows/ws10-redox-guest-integration.yml').read_text()
+safe_broad_manifest = [
+    '.cache/redox',
+    '!.cache/redox/recipes/**/source',
+    '!.cache/redox/recipes/**/source.tar.gz',
+    '!.cache/redox/build/id_ed25519.toml',
+    '!.cache/redox/build/id_ed25519.pub.toml',
+    '!.cache/redox/build/podman/.cache/sccache',
+    '!.cache/redox/build/x86_64/desktop/harddrive.img',
+]
+broad_manifest = [
+    '.cache/redox',
+    '!.cache/redox/recipes/**/source',
+    '!.cache/redox/recipes/**/source.tar.gz',
+    '!.cache/redox/build/podman/.cache/sccache',
+    '!.cache/redox/build/x86_64/desktop/harddrive.img',
+]
 def cache_manifest(source, step_name):
     section = source.split(step_name, 1)[1].split('key:', 1)[0]
     return [line.strip() for line in section.split('path: |', 1)[1].splitlines() if line.strip()]
