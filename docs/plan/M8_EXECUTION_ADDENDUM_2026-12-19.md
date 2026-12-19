@@ -123,3 +123,8 @@ Basic Testing [#50555362446](https://github.com/zharia/orun/actions/runs/5055536
 ### Image boundary and remaining M8 work
 
 This successful run did not invoke `make image`, `make all`, image filesystem assembly, or QEMU. The accepted image checksum remains `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`. The L1/L2 candidate remains a verified host-side overlay, not a bootable image; the package artifact is compiled but not installed into a guest. M8 therefore remains open pending exact-key cache-hit proof, a separately staged disposable candidate using a copy of the accepted image (never the accepted original), and QEMU visual/functional acceptance plus rollback evidence.
+
+
+### Downloaded artifact integrity check
+
+Downloaded artifact `17336548609` and independently inspected its ZIP contents. The ZIP's computed SHA-256 matches the Actions artifact digest above. The evidence inventory contains the checkout-relative entry `recipes/gui/orbutils/target/x86_64-unknown-redox/stage.pkgar`; its companion checksum records `1f73153e50d2eaf79a6ff1409d62a9918a4d3641cd0fb906f02626f857135feb`. Recomputing SHA-256 over the extracted 14,931,222-byte `stage.pkgar` produced the identical value. The evidence `run.env` records the pinned Redox and OrbUtils revisions, `full_image_build=not-invoked`, and the accepted image checksum. This verifies artifact transport integrity and package archive/evidence consistency; it does not constitute installation or guest execution acceptance.
