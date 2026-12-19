@@ -230,6 +230,26 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             # do not assume a particular welcome banner.
             child.expect(PROMPT)
 
+            # The accepted desktop image already includes orun-sftp-daemon
+            # in its package set. Verify that baseline state, then remove the
+            # package in this disposable guest so the following install proves
+            # retrieval and installation from the test repository rather than
+            # merely finding a binary baked into the image.
+            installed = run_command(child, "pkg list", timeout=30)
+            if "orun-sftp-daemon" not in installed:
+                raise RuntimeError(
+                    "baseline guest package database does not list orun-sftp-daemon"
+                )
+            # Use root for package management rather than relying on sudo,
+            # which is not part of the base desktop image. Configure and test
+            # the repository before removing the image-provided package.
+            run_command(child, "mkdir -p /etc/pkg.d")
+            run_command(child, f"echo {repo_url} > /etc/pkg.d/50_orun")
+            run_command(child, "pkg test", timeout=90)
+            run_command(child, "pkg --yes remove orun-sftp-daemon", timeout=180)
+            installed = run_command(child, "pkg list", timeout=30)
+            if "orun-sftp-daemon" in installed:
+                raise RuntimeError("pkg remove left orun-sftp-daemon in the installed package list")
             output = run_command(
                 child,
                 "ls /usr/bin/orun-sftp-daemon",
@@ -237,19 +257,8 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 expected_status=2,
             )
             if "No such file or directory" not in output:
-                raise RuntimeError("base image unexpectedly contains the SFTP daemon")
-            # The standard Redox test image documents root/password access.
-            # Use root for package installation rather than relying on sudo,
-            # which is not part of the base desktop image.
-            # Keep repository setup to simple Ion commands. The former
-            # POSIX printf '%s\\n' command trips Ion's single-quote parser.
-            run_command(child, "mkdir -p /etc/pkg.d")
-            run_command(child, f"echo {repo_url} > /etc/pkg.d/50_orun")
-            # Redox pkg reads each non-comment line in /etc/pkg.d as a
-            # repository URL. There is no separate repo_config command: the
-            # URL file above is the complete configuration step.
-            run_command(child, "pkg test", timeout=90)
-            run_command(child, "pkg install orun-sftp-daemon", timeout=240, answer_yes=True)
+                raise RuntimeError("pkg remove did not remove the image-provided SFTP daemon")
+            run_command(child, "pkg --yes install orun-sftp-daemon", timeout=240)
             output = run_command(child, "pkg info orun-sftp-daemon", timeout=30)
             if "orun-sftp-daemon" not in output:
                 raise RuntimeError("pkg info did not report the installed SFTP daemon")
