@@ -121,3 +121,12 @@ The third boundary is implemented. The former combined job is now `package-repos
 The Redox preparation script now pins the Cookbook OrbUtils source to `8ac499e054924b3445effe2c26ef4245b91e99cb` and injects the Orun launcher/login palette and PNG wallpaper fallback patch after Cookbook environment initialisation. L1 emits both wallpaper and login artwork; L2 stages both exact consumer paths. A regression test covers source pinning, patch placement and idempotence. Basic CI now runs that test.
 
 The patch has not yet been proven by an actual Cookbook package compilation. The accepted Redox image remains unchanged (`701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`). Package compilation, QEMU rendering, input/focus/authentication smoke tests and full image acceptance remain mandatory before promotion.
+
+
+## WS-10 decomposition — consolidated evidence boundary (2026-12-19)
+
+The fourth decomposition increment is implemented on `main`. A dedicated `evidence` job runs after the independent host transport, package-repository producer and guest consumer jobs, including when an upstream stage fails or is skipped. It downloads each run-scoped evidence artifact independently with best-effort handling, consolidates the files through `engineering/diagnostics/collect.py`, records the three upstream job conclusions in `ws10-run-summary.json`, writes a GitHub Actions summary and uploads one 30-day run-level evidence artifact. Missing stage artifacts are recorded rather than silently treated as successful.
+
+The evidence collector's authorization redaction was strengthened: `Authorization: Bearer <token>` is now removed as a complete value, rather than leaving the bearer scheme and credential tail in the output. The new synthetic regression test exercises successful and failed stage outcomes, missing inputs, sensitive-name exclusion, binary capture preservation and bearer-token redaction. Basic CI now compiles and executes the aggregator test and statically guards the evidence job dependency, script and artifact name.
+
+The cache-seed run #50530619615 was cancelled by the user. This does not alter the accepted Redox image. The next WS-10 run is expected to populate the compact cache while validating the producer → guest consumer → evidence chain. Live end-to-end validation and inspection of the consolidated artifact remain pending. No OS rebuild; the guest continues to download and verify the existing compatible image.
