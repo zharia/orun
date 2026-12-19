@@ -5,13 +5,6 @@ on:
     workflows: ["Build Redox"]
     types: [completed]
     branches: [main]
-  push:
-    branches:
-      - main
-      - 'workstream/**'
-    paths:
-      - 'scripts/redox/verify-boot.sh'
-      - 'scripts/redox/verify-boot.py'
   workflow_dispatch:
     inputs:
       build_run_id:
@@ -30,7 +23,7 @@ concurrency:
 
 jobs:
   boot:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     name: Boot Redox and verify persistent guest state
     runs-on: ubuntu-24.04
     timeout-minutes: 15
