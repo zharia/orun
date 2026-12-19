@@ -70,6 +70,21 @@ for patch_file in "${patch_files[@]}"; do
   git -C "$REDOX_CHECKOUT" apply "$patch_file"
 done
 
+# The pinned Debian snapshot is fetched during Podman image construction.
+# A host trust-store change alters the effective TLS trust boundary, so bind
+# the host CA bundle read-only and invalidate any base image built without
+# the current mount patch.
+ca_patch="$ORUN_ROOT/patches/redox/0006-mount-host-ca-bundle.patch"
+ca_patch_sha="$(sha256sum "$ca_patch" | awk '{print $1}')"
+ca_marker="$REDOX_CHECKOUT/build/.orun-host-ca-patch"
+if [[ ! -f "$ca_marker" || "$(cat "$ca_marker")" != "$ca_patch_sha" ]]; then
+  printf 'Invalidating cached Redox base image for host CA mount patch %s.\\n' "$ca_patch_sha"
+  rm -f "$REDOX_CHECKOUT/build/container.tag"
+  podman image rm --force redox-base >/dev/null 2>&1 || true
+  mkdir -p "$REDOX_CHECKOUT/build"
+  printf '%s\\n' "$ca_patch_sha" > "$ca_marker"
+fi
+
 # The fstools.mk compatibility patch changes how host-side installer Cargo
 # workspaces are prepared. The cached build/fstools directory is a Make target,
 # not a dependency of the makefile itself, so invalidate that target explicitly
