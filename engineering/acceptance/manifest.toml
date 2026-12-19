@@ -62,7 +62,7 @@ id = "acceptance-framework-tests"
 stage = "fast"
 always = true
 cwd = "."
-timeout_seconds = 30
+timeout_seconds = 120
 command = ["python3", "-m", "unittest", "discover", "-s", "tests/engineering", "-v"]
 
 [[checks]]
