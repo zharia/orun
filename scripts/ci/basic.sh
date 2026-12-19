@@ -272,8 +272,9 @@ assert 'Save compact SFTP cache migrated from legacy guest cache' in migration
 assert 'Purge legacy broad caches' in migration
 assert 'cancel-in-progress: true' in consumer
 assert 'actions/cache/save@v4' in consumer
-assert 'steps.package-build.outcome == \'success\'' in consumer
-assert 'steps.cache-fingerprint.outcome == \'success\'' in consumer
+save_step = consumer.split('Save compact SFTP toolchain and dependency cache', 1)[1].split('uses: actions/cache/save@v4', 1)[0]
+assert 'steps.cache-fingerprint.outcome == \'success\'' in save_step
+assert 'steps.package-build.outcome' not in save_step, 'partial build outputs must remain resumable after a failed package/guest step'
 assert consumer.index('Record Redox build fingerprint for resumable cache') < consumer.index('Save compact SFTP toolchain and dependency cache')
 assert 'scripts/ci/install-redox-guest-prerequisites.sh' in consumer
 assert 'redox-build-v2-${{ runner.os }}-' in producer
