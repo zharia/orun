@@ -1,4 +1,5 @@
 .cache/redox/.git
+.cache/redox/.config
 .cache/redox/.orun-cache-fingerprint
 .cache/redox/.orun-cache-source-revision
 .cache/redox/build/podman
