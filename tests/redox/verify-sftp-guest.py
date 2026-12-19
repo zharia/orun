@@ -247,7 +247,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             baseline_digest_output = run_command(
                 child, "sha256sum /usr/bin/orun-sftp-daemon", timeout=30
             )
-            baseline_digest = re.search(r"(?m)^([0-9a-f]{64})\\s+", baseline_digest_output)
+            baseline_digest = re.search(r"(?m)^([0-9a-f]{64})\s+", baseline_digest_output)
             if baseline_digest is None:
                 raise RuntimeError(
                     "could not capture the image-provided SFTP daemon digest: "
@@ -262,7 +262,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             updated_digest_output = run_command(
                 child, "sha256sum /usr/bin/orun-sftp-daemon", timeout=30
             )
-            updated_digest = re.search(r"(?m)^([0-9a-f]{64})\\s+", updated_digest_output)
+            updated_digest = re.search(r"(?m)^([0-9a-f]{64})\s+", updated_digest_output)
             if updated_digest is None:
                 raise RuntimeError(
                     "could not capture the repository-updated SFTP daemon digest: "
