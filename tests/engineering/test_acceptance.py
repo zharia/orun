@@ -65,6 +65,8 @@ class AcceptanceFrameworkTests(unittest.TestCase):
         self.assertEqual(len(identifiers), len(set(identifiers)))
         self.assertTrue(all(check["stage"] in {"fast", "host-integration"} for check in checks))
         self.assertTrue(all(check["command"] for check in checks))
+        framework = next(check for check in checks if check["id"] == "acceptance-framework-tests")
+        self.assertGreaterEqual(framework["timeout_seconds"], 120)
 
     def test_host_stage_is_blocked_when_server_context_is_absent(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
