@@ -1,4 +1,4 @@
-name: Build OrbUtils package
+name: Bootstrap Redox toolchain and build OrbUtils package
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   package:
-    name: Compile pinned branded OrbUtils only
+    name: Bootstrap pinned toolchain and compile branded OrbUtils
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -51,7 +51,7 @@ jobs:
           [[ "$(podman info --format '{{.Host.Security.Rootless}}')" == true ]]
           pkg-config --modversion fuse3
 
-      - name: Compile isolated OrbUtils package
+      - name: Bootstrap toolchain and compile isolated OrbUtils package
         shell: bash
         env:
           CARGO_TERM_COLOR: always
