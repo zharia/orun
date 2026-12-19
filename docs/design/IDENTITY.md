@@ -546,3 +546,12 @@ A proposed change to the canonical palette, material hierarchy, corner policy, t
 The Navy proposal is deliberately recorded as proposed, preserving the original five-colour palette until a formal decision is made. Likewise, no typeface, logo master, COSMIC theme implementation or asset bundle is declared complete merely by this specification.
 
 **The final test:** Ọ̀run should look and feel like a carefully made instrument—dark, precise, individual and quietly capable. Its craft should be evident in the details, never announced by ornament.
+
+
+---
+
+## 19. Redox guest application
+
+The host desktop and the Redox guest desktop are separate implementation targets. COSMIC is the current host desktop; the Redox x86-64 desktop image uses Orbital and OrbUtils. COSMIC theme configuration does not style Orbital. The Redox-specific implementation and acceptance contract is maintained in [Redox guest visual identity implementation](REDOX_GUEST_BRANDING.md).
+
+Apply the same semantic palette and material direction to the guest through supported Orbital/OrbUtils source configuration, image assets and application-specific theme mechanisms. Do not claim a global theme exists where the upstream component hard-codes its own colours. Any such component must be patched against a pinned upstream source revision or left explicitly identified as not yet themed. The desktop wallpaper must be a real, lossless Ọ̀run asset installed at the path consumed by OrbUtils; a palette manifest alone is not a wallpaper implementation.
