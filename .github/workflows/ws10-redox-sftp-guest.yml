@@ -54,10 +54,11 @@ jobs:
           printf 'redox_cache_hit=%s\n' "${CACHE_HIT:-unknown}"
           printf 'redox_cache_matched_key=%s\n' "${CACHE_MATCHED_KEY:-none}"
           if [[ -d .cache/redox ]]; then
-            echo '--- Largest Redox cache directories (depth 3) ---'
-            du -xhd3 .cache/redox 2>/dev/null | sort -h | tail -40 || true
-            echo '--- Largest Redox cache files (over 256 MiB) ---'
-            find .cache/redox -xdev -type f -size +256M -printf '%s %p\n' 2>/dev/null | sort -n | tail -30 || true
+            echo '--- Redox cache components (uncompressed) ---'
+            du -sh .cache/redox .cache/redox/* .cache/redox/build/* 2>/dev/null | sort -h || true
+            find .cache/redox/recipes -mindepth 2 -maxdepth 4 -type d \\( -name source -o -name target \\) -exec du -sh {} + 2>/dev/null | sort -h | tail -n 40 || true
+            echo '--- Largest cached paths ---'
+            du -sh .cache/redox/build/* .cache/redox/build/podman/.cache/* 2>/dev/null | sort -h | tail -20 || true
           else
             echo 'No Redox source/build cache restored.'
           fi
