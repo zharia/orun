@@ -1,6 +1,6 @@
 # Execution status
 
-**As of:** 2026-12-19 19:28 UTC
+**As of:** 2026-12-19 19:38 UTC
 **Branch:** `main`
 **Governing rule:** reuse the accepted Redox image. Do not rebuild it without an explicit OS-image change and a manual Build Redox dispatch with a task-specific reason.
 
@@ -48,7 +48,7 @@ The previous migration [#50509069762](https://github.com/zharia/orun/actions/run
 
 The guest workflow now uses a v2 cache key derived from `config/redox.env`, Redox build scripts, Cookbook recipes/patches and Cargo lockfiles, independent of `github.sha`. The previous compact key prefix remains a one-time migration fallback. The host `redox-base` OCI image is exported to `.cache/redox/build/podman/redox-base.oci.tar`, checksummed, restored after Podman installation and included in the compact cache manifest. The final Redox disk image is excluded from the cache and remains downloaded from the accepted Build Redox artifact after SHA-256 and kernel-provenance verification.
 
-The guest workflow does not invoke `scripts/redox/build.sh`; Build Redox remains manual-dispatch-only. TD-012 remains open until a v2 cache is saved and a subsequent guest run proves `cache-hit=true` on the exact fingerprint. No OS rebuild.
+The guest workflow does not invoke `scripts/redox/build.sh`; Build Redox remains manual-dispatch-only. The v2 seed run [#50530619615](https://github.com/zharia/orun/actions/runs/50530619615) has restored its cache path, installed prerequisites, resolved and checksum/kernel-verified the existing image, and is currently building/publishing the SFTP package and recursive dependencies. The superseded SHA-keyed run [#50528621057](https://github.com/zharia/orun/actions/runs/50528621057) was cancelled. Basic Testing [#50530619530](https://github.com/zharia/orun/actions/runs/50530619530) and Integration Testing [#50530619512](https://github.com/zharia/orun/actions/runs/50530619512) pass. TD-012 remains open until the v2 cache is saved and a subsequent guest run proves `cache-hit=true` on the exact fingerprint. No OS rebuild.
 
 ## Cross-cutting open work
 
