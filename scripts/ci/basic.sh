@@ -62,6 +62,7 @@ bash -n scripts/redox/capture-container-provenance.sh
 grep -Fq 'redact_urls()' scripts/redox/capture-container-provenance.sh
 grep -Fq 'REDACTED' scripts/redox/capture-container-provenance.sh
 grep -Fq 'dpkg-query -W' scripts/redox/capture-container-provenance.sh
+# Keep the artifact collector's privacy and package inventory contract explicit.
 bash -n scripts/ci/test-redox-container-patch.sh
 bash scripts/ci/test-redox-container-patch.sh
 grep -q 'unzip -p "\$evidence_zip" .*/run.env' .github/workflows/ws10-redox-sftp-guest.yml
