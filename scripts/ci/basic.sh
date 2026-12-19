@@ -178,6 +178,7 @@ python3 - <<'PY'
 from pathlib import Path
 producer = Path('.github/workflows/build-redox.yml').read_text()
 consumer = Path('.github/workflows/ws10-redox-sftp-guest.yml').read_text()
+legacy = Path('.github/workflows/ws10-redox-guest-integration.yml').read_text()
 manifest = [
     '            .cache/redox',
     '            !.cache/redox/recipes/**/source',
@@ -185,7 +186,7 @@ manifest = [
     '            !.cache/redox/build/podman/.cache/sccache',
     '            !.cache/redox/build/x86_64/desktop/harddrive.img',
 ]
-for label, workflow, expected_count in [('producer', producer, 2), ('consumer', consumer, 2)]:
+for label, workflow, expected_count in [('producer', producer, 2), ('consumer', consumer, 2), ('legacy consumer', legacy, 1)]:
     lines = workflow.splitlines()
     starts = [i for i, line in enumerate(lines) if line.strip() == '.cache/redox']
     assert len(starts) >= expected_count, f'{label} cache manifest missing'
