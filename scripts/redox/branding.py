@@ -10,6 +10,8 @@ import argparse
 import hashlib
 import json
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -120,10 +122,48 @@ def fingerprint(layer_id: str, graph: dict, memo: dict[str, str] | None = None) 
     return memo[layer_id]
 
 
+def build_assets(output: Path) -> None:
+    output = output.resolve()
+    if output == ROOT or ROOT in output.parents:
+        raise ValueError('asset output must be outside the source checkout')
+    if output.exists() and any(output.iterdir()):
+        raise ValueError(f'asset output must be absent or empty: {output}')
+    output.mkdir(parents=True, exist_ok=True)
+    brand, _ = validate()
+    ui = output / 'usr/share/ui'
+    ui.mkdir(parents=True, exist_ok=True)
+    wallpaper = ui / 'background.png'
+    generator = ROOT / 'scripts/redox/generate-wallpaper.py'
+    subprocess.run([sys.executable, str(generator), str(wallpaper)], check=True)
+    header = wallpaper.read_bytes()[:24]
+    if header[:8] != bytes.fromhex('89504e470d0a1a0a'):
+        raise ValueError('wallpaper generator did not produce a PNG')
+    width, height = int.from_bytes(header[16:20], 'big'), int.from_bytes(header[20:24], 'big')
+    if (width, height) != (1920, 1080):
+        raise ValueError(f'unexpected wallpaper dimensions: {width}x{height}')
+    shutil.copyfile(BRAND_PATH, output / 'brand.json')
+    records = {
+        'schema_version': 1, 'layer': 'L1', 'identity': brand['identity'],
+        'generator_version': '1',
+        'assets': [
+            {'path': 'usr/share/ui/background.png', 'format': 'PNG', 'width': width, 'height': height, 'sha256': hashlib.sha256(wallpaper.read_bytes()).hexdigest()},
+            {'path': 'brand.json', 'format': 'JSON', 'sha256': hashlib.sha256((output / 'brand.json').read_bytes()).hexdigest()},
+        ],
+        'provenance': {
+            'generator': 'scripts/redox/generate-wallpaper.py',
+            'generator_sha256': hashlib.sha256(generator.read_bytes()).hexdigest(),
+            'brand_manifest': 'config/branding/brand.json',
+            'brand_manifest_sha256': hashlib.sha256(BRAND_PATH.read_bytes()).hexdigest(),
+        },
+    }
+    (output / 'asset-manifest.json').write_text(json.dumps(records, sort_keys=True, indent=2) + chr(10), encoding='utf-8')
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("validate", help="validate brand tokens and layer graph")
+    build = sub.add_parser("build-assets", help="build the isolated L1 identity asset bundle")
+    build.add_argument("--output", type=Path, required=True)
     fp = sub.add_parser("fingerprint", help="print deterministic content fingerprint(s)")
     fp.add_argument("--layer", choices=["all", "L1", "L2"], default="all")
     args = parser.parse_args()
@@ -132,6 +172,9 @@ def main() -> int:
         graph = manifest["layers"]
         if args.command == "validate":
             print("Brand tokens and layer graph are valid.")
+        elif args.command == "build-assets":
+            build_assets(args.output)
+            print(f"L1 identity assets built at {args.output}")
         else:
             selected = list(graph) if args.layer == "all" else [args.layer]
             for layer_id in selected:
