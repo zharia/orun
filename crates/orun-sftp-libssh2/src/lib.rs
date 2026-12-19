@@ -324,8 +324,7 @@ impl Libssh2Backend {
         let mut channel = retry_ssh(self.request_timeout, || self.session.channel_session())
             .map_err(map_ssh_error)?;
         let result = (|| {
-            retry_ssh(self.request_timeout, || channel.subsystem("sftp"))
-                .map_err(map_ssh_error)?;
+            retry_ssh(self.request_timeout, || channel.subsystem("sftp")).map_err(map_ssh_error)?;
 
             let mut init = vec![1u8]; // SSH_FXP_INIT
             init.extend_from_slice(&3u32.to_be_bytes());
@@ -602,10 +601,8 @@ impl RemoteFileSystem for Libssh2Backend {
         // but do not use that target path for the final LSTAT request.
         let entry = self.canonical_new_path(path)?;
         self.validate_existing_path(path)?;
-        let attrs = retry_ssh(self.request_timeout, || {
-            self.sftp.lstat(Path::new(&entry))
-        })
-        .map_err(map_ssh_error)?;
+        let attrs = retry_ssh(self.request_timeout, || self.sftp.lstat(Path::new(&entry)))
+            .map_err(map_ssh_error)?;
         Ok(convert_metadata(attrs))
     }
     fn metadata_nofollow(&mut self, path: &str) -> Result<RemoteMetadata, BackendError> {
@@ -738,12 +735,7 @@ impl RemoteFileSystem for Libssh2Backend {
         })
         .map_err(map_ssh_error)
     }
-    fn rename(
-        &mut self,
-        from: &str,
-        to: &str,
-        replace_existing: bool,
-    ) -> Result<(), BackendError> {
+    fn rename(&mut self, from: &str, to: &str, replace_existing: bool) -> Result<(), BackendError> {
         let source = self.canonical_entry_path(from)?;
         let destination = self.canonical_new_path(to)?;
         if !replace_existing && self.path_exists(&destination)? {
