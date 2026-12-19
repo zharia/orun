@@ -86,6 +86,9 @@ fi
 python3 "$ORUN_ROOT/scripts/redox/patch-libssh2-recipe.py" \
   "$REDOX_CHECKOUT/recipes/libs/libssh2/recipe.toml"
 
+python3 "$ORUN_ROOT/scripts/redox/patch-orbutils-recipe.py" \
+  "$REDOX_CHECKOUT/recipes/gui/orbutils/recipe.toml"
+
 actual="$(git -C "$REDOX_CHECKOUT" rev-parse HEAD)"
 [[ "$actual" == "$REDOX_REVISION" ]] || die "checkout did not resolve to pinned commit"
 if [[ -f "$REDOX_CHECKOUT/.gitmodules" ]]; then
