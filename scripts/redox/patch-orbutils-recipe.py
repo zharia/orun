@@ -67,7 +67,7 @@ replace("orbutils/src/orblogin/main.rs",
 replace("orbutils/src/background/main.rs",
     '    "/usr/share/ui/background.jpg".to_string()',
     '    for name in &["/usr/share/ui/background.png", "/usr/share/ui/background.jpg"] {\n'
-    '        if PathBuf::from(name).is_file() {\n'
+    '        if std::path::Path::new(name).is_file() {\n'
     '            return (*name).to_string();\n'
     '        }\n'
     '    }\n'
