@@ -30,6 +30,10 @@ This is a conceptual model, not an implementation diagram.
 - Transfer requires compatibility checks, authenticated authority and recovery semantics.
 - Local operation must not require a remote central service.
 
+## Current execution evidence
+
+The current milestone, build, guest-acceptance and governance status is tracked in [Execution status](../EXECUTION_STATUS.md). Historical run references in specifications are diagnostic chronology; consult that record for the active run IDs.
+
 ## First executable proof
 
 The first runtime target is a usable Redox OS instance running under QEMU on x86-64. The operational definition, definition of done and evidence requirements are specified in [the Redox/QEMU golden-path specification](../specifications/runtime/REDOX_QEMU_GOLDEN_PATH.md). This operating-system proof precedes the implementation of Ọ̀run identity, persistence and migration semantics.
