@@ -150,6 +150,61 @@ class BrandingBuildTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("duplicate overlay target", result.stderr)
 
+
+    def test_overlay_rejects_symlinked_bundle_ancestor(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            real_parent, linked_parent = base / "real-parent", base / "linked-parent"
+            bundle, output = real_parent / "bundle", base / "overlay"
+            result = self.run_command(BRANDING, "build-assets", "--output", bundle)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            linked_parent.symlink_to(real_parent, target_is_directory=True)
+            supplied_bundle = linked_parent / "bundle"
+            result = self.run_command(OVERLAY, "--bundle", supplied_bundle, "--output", output)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("L1 bundle path contains a symlink", result.stderr)
+
+    def test_overlay_rejects_symlinked_output_ancestor(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            bundle, real_parent, linked_parent = base / "bundle", base / "real-parent", base / "linked-parent"
+            result = self.run_command(BRANDING, "build-assets", "--output", bundle)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            real_parent.mkdir()
+            linked_parent.symlink_to(real_parent, target_is_directory=True)
+            supplied_output = linked_parent / "overlay"
+            result = self.run_command(OVERLAY, "--bundle", bundle, "--output", supplied_output)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("overlay output path contains a symlink", result.stderr)
+            self.assertFalse((real_parent / "overlay").exists())
+
+    def test_overlay_rejects_malformed_mapping_records(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            bundle, output = base / "bundle", base / "overlay"
+            result = self.run_command(BRANDING, "build-assets", "--output", bundle)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            mapping = ROOT / "config/branding/overlay/overlay.json"
+            original_mapping = json.loads(mapping.read_text())
+            original_mapping["files"][0]["purpose"] = ""
+            temporary_mapping = base / "overlay.json"
+            temporary_mapping.write_text(json.dumps(original_mapping))
+            harness = (
+                "import importlib.util,sys; "
+                "spec=importlib.util.spec_from_file_location('overlay',sys.argv[1]); "
+                "m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); "
+                "m.MAPPING=__import__('pathlib').Path(sys.argv[4]); "
+                "m.compose(__import__('pathlib').Path(sys.argv[2]),"
+                "__import__('pathlib').Path(sys.argv[3]))"
+            )
+            result = subprocess.run(
+                [sys.executable, "-c", harness, str(OVERLAY), str(bundle), str(output), str(temporary_mapping)],
+                cwd=ROOT, capture_output=True, text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("invalid purpose", result.stderr)
+            self.assertFalse(output.exists())
+
     def test_builders_refuse_nonempty_output(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
