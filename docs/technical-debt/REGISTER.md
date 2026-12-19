@@ -86,7 +86,7 @@ The first guest run timed out during the package/toolchain bootstrap; it had alr
 
 ### WS-10 300-minute retry — 2026-12-19 14:15 UTC
 
-Guest run [#50497549173](https://github.com/zharia/orun/actions/runs/50497549173) has passed prerequisites, pinned-source validation, existing-image resolution/download, checksum/kernel verification and checkout preparation. It is compiling the SFTP package and recursive dependencies. The guest cache save now follows the provenance-fingerprint step and is conditioned on successful package compilation and fingerprint capture. No Redox OS build was invoked.
+Guest run [#50497549173](https://github.com/zharia/orun/actions/runs/50497549173) was superseded during fallback source-pin hardening. Current run [#50498222175](https://github.com/zharia/orun/actions/runs/50498222175) uses its triggering commit as package source, has verified the existing image and is compiling the SFTP package and recursive dependencies. The guest cache save follows the provenance-fingerprint step and is conditioned on successful package compilation and fingerprint capture. No Redox OS build was invoked.
 
 
 ### SFTP source revision correction — 2026-12-19 14:21 UTC
