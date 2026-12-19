@@ -303,7 +303,7 @@ grep -q '__ORUN_EXIT_STATUS__' tests/redox/verify-sftp-guest.py
 grep -Fq 'r"(\d+)"' tests/redox/verify-sftp-guest.py
 grep -q 'status != expected_status' tests/redox/verify-sftp-guest.py
 grep -q 'expected_status: int = 0' tests/redox/verify-sftp-guest.py
-grep -q 'expected_status=2' tests/redox/verify-sftp-guest.py
+grep -q 'sha256sum /usr/bin/orun-sftp-daemon' tests/redox/verify-sftp-guest.py
 grep -q 'expected_status=1' tests/redox/verify-sftp-guest.py
 grep -q 'expected_status=56' tests/redox/verify-sftp-guest.py
 grep -q 'status_match = re.search' tests/redox/verify-sftp-guest.py
