@@ -361,7 +361,7 @@ grep -q 'flags |= OpenFlags::APPEND' crates/orun-sftp-libssh2/src/lib.rs
 grep -Fq 'dependencies = ["libssh2", "openssl3"]' patches/redox/0002-orun-sftp-daemon-package.patch
 # The Redox package must compile the exact current SFTP daemon, transport,
 # core and scheme adapter sources—not a stale historical source revision.
-sftp_source_revision="$(sed -n 's/^+rev = "\\([0-9a-f]\\{40\\}\\)"$/\\1/p' patches/redox/0002-orun-sftp-daemon-package.patch)"
+sftp_source_revision="$(grep -Eo '[0-9a-f]{40}' patches/redox/0002-orun-sftp-daemon-package.patch | head -n1)"
 [[ "$sftp_source_revision" =~ ^[0-9a-f]{40}$ ]]
 git fetch --no-tags origin "$sftp_source_revision"
 git diff --quiet "$sftp_source_revision" HEAD -- \
