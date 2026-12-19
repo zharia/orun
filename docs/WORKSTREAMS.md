@@ -45,7 +45,7 @@ The failure is now localised to directory-open flag handling before rename dispa
 
 The prior TCP preflight false negative is corrected: curl statuses 1 and 56 are accepted for the deliberately invalid HTTP response to the SSH service, but an explicit TCP-connected marker remains mandatory. The guest run confirms the checksum-verified base image and kernel revision; no OS rebuild.
 
-The adapter fix is commit `248174f6be223b99b0fc1ca38a3e43de5713c6f1`; Basic static-guard correction is `6fecaff39560510bced39a13d1d8fe5e2287eacf`. Basic [#50523494796](https://github.com/zharia/orun/actions/runs/50523494796) failed only because its guard expected the former single-status comparison; the guard now matches the finite tuple implementation. Current Basic [#50525110383](https://github.com/zharia/orun/actions/runs/50525110383) and host/Redox adapter acceptance [#50525106224](https://github.com/zharia/orun/actions/runs/50525106224) are the validation gates. After both pass, rerun the full guest matrix on the same accepted image.
+The adapter fix is commit `248174f6be223b99b0fc1ca38a3e43de5713c6f1`; the package recipe source pin now points to that exact source commit. The Basic static guard was corrected for the finite curl-status tuple and passed in [#50525316001](https://github.com/zharia/orun/actions/runs/50525316001). Host/Redox adapter acceptance passed in [#50525240385](https://github.com/zharia/orun/actions/runs/50525240385). Guest rerun [#50525315814](https://github.com/zharia/orun/actions/runs/50525315814) is in progress on the same checksum-verified image. Do not promote until the complete guest matrix, including both rename variants and readbacks, passes.
 
 ### Cache hand-off
 
