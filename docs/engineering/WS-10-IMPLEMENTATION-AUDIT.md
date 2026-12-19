@@ -1,6 +1,6 @@
 # WS-10 Redox SFTP implementation and acceptance audit
 
-**Status:** libssh2 transport, Redox scheme adapter and host acceptance are implemented; the kernel ABI pin and guest image provenance gates are corrected. Final live guest filesystem acceptance remains pending a rebuilt compatible image.  
+**Status:** libssh2 transport, Redox scheme adapter and host acceptance are implemented; the kernel ABI pin is satisfied by published image #50477156823. Final live guest filesystem acceptance is running against that existing image; no further OS build is required.  
 **Scope:** Outbound SFTP client scheme only. No inbound SFTP server or local filesystem export.
 
 This document is the current authoritative audit. Earlier investigative checklists and hypotheses have been consolidated here; they must not be treated as still-open work when later evidence has resolved them.
@@ -206,3 +206,10 @@ A restored Redox build cache can contain an existing `build/fstools` directory. 
 ## Current execution status — 2026-12-19 00:47 UTC
 
 The historical run IDs above document diagnosis and prior attempts; the current live state is maintained in [docs/EXECUTION_STATUS.md](../EXECUTION_STATUS.md). Build Redox [#50415412713](https://github.com/zharia/orun/actions/runs/50415412713) is active after a cold-cache miss. The installer-GUI workspace boundary is corrected. The prior cache archive was 11.8 GB, above GitHub's default 10 GB repository allowance; the compact cache policy excludes the base OCI archive, final disk image, host Cargo registries and sccache, and makes Build Redox the sole cache writer. Validation build [#50422403822](https://github.com/zharia/orun/actions/runs/50422403822) is queued. Basic [#50420180435](https://github.com/zharia/orun/actions/runs/50420180435), Engineering [#50420180419](https://github.com/zharia/orun/actions/runs/50420180419) and Integration [#50420063248](https://github.com/zharia/orun/actions/runs/50420063248) passed. The QEMU boot/persistence and full SFTP guest gates remain open until a provenance-verified image exists.
+
+
+## Current guest acceptance — 2026-12-19 11:50 UTC
+
+The compatible published Redox image [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823) has kernel revision `24b4775f12f23b2fe3b86c31085fa1cc8edec52a` and SHA-256 `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`. Boot Verification [#50483152360](https://github.com/zharia/orun/actions/runs/50483152360) independently passed userspace and restart-persistence acceptance. WS-10 host adapter/libssh2 acceptance [#50483214071](https://github.com/zharia/orun/actions/runs/50483214071) passed.
+
+The consolidated guest workflow [#50482122384](https://github.com/zharia/orun/actions/runs/50482122384) restored its source/build cache, resolved and downloaded the existing image, verified its SHA-256 and kernel ABI, and reached the daemon package-repository build step. It has not yet reached the live guest filesystem matrix; do not claim WS-10 complete until that run (or a rerun against the same image) passes all assertions. The workflow must never invoke the full Redox image build.
