@@ -71,9 +71,9 @@ jobs:
           path: .orun/evidence/
           if-no-files-found: warn
           retention-days: 14
-  guest-sftp:
+  package-repository:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.conclusion == 'success' }}
-    name: Publish package repository and install it in an unmodified Redox guest
+    name: Build and publish signed SFTP package repository
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
@@ -193,104 +193,6 @@ jobs:
               fi
             fi
           fi
-      - name: Resolve latest successful compatible Redox base image
-        id: base
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REQUESTED_RUN_ID: ${{ github.event.workflow_run.id || inputs.base_run_id || '' }}
-        run: |
-          set -euo pipefail
-          api="https://api.github.com/repos/${GITHUB_REPOSITORY}"
-          auth=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
-          if [[ -n "$REQUESTED_RUN_ID" ]]; then
-            candidates="$REQUESTED_RUN_ID"
-          else
-            runs="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/workflows/build-redox.yml/runs?branch=main&status=completed&per_page=100")"
-            candidates="$(jq -r '[.workflow_runs[] | select(.name == "Build Redox" and .conclusion == "success" and .head_branch == "main")] | sort_by(.run_number) | reverse | .[].id' <<<"$runs")"
-          fi
-          selected=""
-          while IFS= read -r run_id; do
-            [[ -n "$run_id" ]] || continue
-            run="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/runs/$run_id")" || continue
-            [[ "$(jq -r '.conclusion' <<<"$run")" == success ]] || continue
-            sha="$(jq -r '.head_sha' <<<"$run")"
-            config_json="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/contents/config/redox.env?ref=$sha")" || continue
-            jq -r '.content' <<<"$config_json" | base64 --decode > /tmp/redox-base-config.env
-            cmp -s config/redox.env /tmp/redox-base-config.env || continue
-            artifacts="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/runs/$run_id/artifacts")" || continue
-            artifact_name="redox-x86_64-desktop-$run_id"
-            artifact_id="$(jq -r --arg name "$artifact_name" '[.artifacts[] | select(.name == $name and .expired == false) | .id][0] // empty' <<<"$artifacts")"
-            evidence_name="redox-build-evidence-$run_id"
-            evidence_id="$(jq -r --arg name "$evidence_name" '[.artifacts[] | select(.name == $name and .expired == false) | .id][0] // empty' <<<"$artifacts")"
-            [[ -n "$artifact_id" && -n "$evidence_id" ]] || continue
-            # Do not select legacy successful images whose evidence predates
-            # kernel ABI provenance. Validate the embedded kernel source pin
-            # before downloading the 650+ MiB disk image.
-            evidence_zip="/tmp/redox-build-evidence-$run_id.zip"
-            curl --fail --location --silent --show-error --retry 3 \
-              "${auth[@]}" "$api/actions/artifacts/$evidence_id/zip" \
-              --output "$evidence_zip" || continue
-            kernel_revision="$(unzip -p "$evidence_zip" '*/run.env' 2>/dev/null \
-              | sed -n 's/^kernel_source_revision=//p' | head -n1)"
-            expected_kernel="$(grep -oE '[0-9a-f]{40}' patches/redox/0004-pin-kernel-source.patch | head -n1)"
-            [[ "$kernel_revision" =~ ^[0-9a-f]{40}$ && "$kernel_revision" == "$expected_kernel" ]] || {
-              echo "Skipping legacy/incompatible Redox image run $run_id (kernel=$kernel_revision expected=$expected_kernel)."
-              continue
-            }
-            selected="$run_id"
-            break
-          done <<<"$candidates"
-          [[ -n "$selected" ]] || {
-            echo "No unexpired successful Redox image matches the source configuration and pinned kernel ABI." >&2
-            exit 1
-          }
-          echo "run_id=$selected" >> "$GITHUB_OUTPUT"
-          echo "artifact_name=redox-x86_64-desktop-$selected" >> "$GITHUB_OUTPUT"
-          echo "evidence_name=redox-build-evidence-$selected" >> "$GITHUB_OUTPUT"
-          echo "Using compatible, unmodified Redox base image from run $selected."
-      - name: Download the existing Redox base disk image
-        uses: actions/download-artifact@v4
-        with:
-          name: ${{ steps.base.outputs.artifact_name }}
-          repository: ${{ github.repository }}
-          run-id: ${{ steps.base.outputs.run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: .cache/redox-runtime/build/x86_64/desktop
-      - name: Download and verify base image checksum evidence
-        uses: actions/download-artifact@v4
-        with:
-          name: ${{ steps.base.outputs.evidence_name }}
-          repository: ${{ github.repository }}
-          run-id: ${{ steps.base.outputs.run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: .cache/redox-base-evidence
-      - name: Verify the downloaded base image
-        shell: bash
-        run: |
-          set -euo pipefail
-          image=.cache/redox-runtime/build/x86_64/desktop/harddrive.img
-          checksum="$(find .cache/redox-base-evidence -type f -name image.sha256 -print -quit)"
-          [[ -s "$image" && -n "$checksum" ]]
-          expected="$(awk 'NR==1 {print $1}' "$checksum")"
-          actual="$(sha256sum "$image" | awk '{print $1}')"
-          [[ "$expected" =~ ^[0-9a-f]{64}$ && "$actual" == "$expected" ]] || {
-            echo "Downloaded Redox image does not match its build checksum." >&2
-            exit 1
-          }
-          printf 'Verified pristine base image SHA-256: %s\n' "$actual"
-          evidence_env="$(find .cache/redox-base-evidence -type f -name run.env -print -quit)"
-          [[ -s "$evidence_env" ]] || {
-            echo "Redox image build evidence is missing run.env." >&2
-            exit 1
-          }
-          expected_kernel="$(grep -oE "[0-9a-f]{40}" patches/redox/0004-pin-kernel-source.patch | head -n1)"
-          actual_kernel="$(sed -n "s/^kernel_source_revision=//p" "$evidence_env")"
-          [[ "$expected_kernel" =~ ^[0-9a-f]{40}$ && "$actual_kernel" == "$expected_kernel" ]] || {
-            echo "Base image kernel ABI mismatch: image=$actual_kernel expected=$expected_kernel" >&2
-            exit 1
-          }
-          printf 'Verified base image kernel ABI revision: %s\n' "$actual_kernel"
       - name: Prepare the pinned Redox checkout
         shell: bash
         run: |
@@ -413,6 +315,39 @@ jobs:
         shell: bash
         run: bash scripts/redox/purge-legacy-redox-caches.sh
 
+      - name: Preserve package-build diagnostics
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence=.orun/evidence/libssh2-build
+          mkdir -p "$evidence"
+          libssh2_root=.cache/redox/recipes/libs/libssh2
+          header="$libssh2_root/source/src/libssh2_priv.h"
+          if [[ -f "$header" ]]; then
+            cp "$header" "$evidence/patched-libssh2_priv.h"
+            recv_flags="$(awk 'index($0, "#define LIBSSH2_SOCKET_RECV_FLAGS(session)") == 1 { getline; print; exit }' "$header")"
+            send_flags="$(awk 'index($0, "#define LIBSSH2_SOCKET_SEND_FLAGS(session)") == 1 { getline; print; exit }' "$header")"
+            printf 'source=%s\nrecv_flags=%s\nsend_flags=%s\n' "$header" "$recv_flags" "$send_flags" > "$evidence/receive-flags-verification.txt"
+          else
+            printf 'status=unavailable\nreason=package build did not produce the libssh2 source checkout\nsource=%s\n' "$header" > "$evidence/receive-flags-verification.txt"
+          fi
+          if [[ -d "$libssh2_root" ]]; then
+            for relative in recipe.toml target/x86_64-unknown-redox/build/config.log target/x86_64-unknown-redox/build/config.status target/x86_64-unknown-redox/build/src/libssh2_config.h; do
+              if [[ -f "$libssh2_root/$relative" ]]; then
+                mkdir -p "$evidence/$(dirname "$relative")"
+                cp "$libssh2_root/$relative" "$evidence/$relative"
+              fi
+            done
+          fi
+      - name: Upload package-build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws10-redox-sftp-package-evidence-${{ github.run_id }}
+          path: .orun/evidence/libssh2-build/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Upload signed Redox package repository
         uses: actions/upload-artifact@v4
         with:
@@ -421,14 +356,139 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
-      - name: Serve the published package repository to the guest
+  guest-sftp:
+    needs: package-repository
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.conclusion == 'success' }}
+    name: Install published SFTP repository and exercise an unmodified Redox guest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out WS-10
+        uses: actions/checkout@v4
+      - name: Install guest runtime prerequisites
+        shell: bash
+        run: bash scripts/ci/install-ws10-guest-runtime-prerequisites.sh
+      - name: Download and validate signed package repository artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: orun-sftp-package-repo-${{ github.run_id }}
+          path: .cache/orun-sftp-package-repo
+      - name: Verify package repository artifact
         shell: bash
         run: |
           set -euo pipefail
           test -s .cache/orun-sftp-package-repo/id_ed25519.pub.toml
-          python3 -m http.server 8765 --bind 0.0.0.0 \
-            --directory .cache/orun-sftp-package-repo \
-            > /tmp/orun-sftp-repo-http.log 2>&1 &
+          test -s .cache/orun-sftp-package-repo/SHA256SUMS
+          (cd .cache/orun-sftp-package-repo && sha256sum --check SHA256SUMS)
+      - name: Prepare guest runtime workspace
+        shell: bash
+        run: mkdir -p .cache/redox-runtime/build/x86_64/desktop .orun/evidence
+      - name: Resolve latest successful compatible Redox base image
+        id: base
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUESTED_RUN_ID: ${{ github.event.workflow_run.id || inputs.base_run_id || '' }}
+        run: |
+          set -euo pipefail
+          api="https://api.github.com/repos/${GITHUB_REPOSITORY}"
+          auth=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
+          if [[ -n "$REQUESTED_RUN_ID" ]]; then
+            candidates="$REQUESTED_RUN_ID"
+          else
+            runs="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/workflows/build-redox.yml/runs?branch=main&status=completed&per_page=100")"
+            candidates="$(jq -r '[.workflow_runs[] | select(.name == "Build Redox" and .conclusion == "success" and .head_branch == "main")] | sort_by(.run_number) | reverse | .[].id' <<<"$runs")"
+          fi
+          selected=""
+          while IFS= read -r run_id; do
+            [[ -n "$run_id" ]] || continue
+            run="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/runs/$run_id")" || continue
+            [[ "$(jq -r '.conclusion' <<<"$run")" == success ]] || continue
+            sha="$(jq -r '.head_sha' <<<"$run")"
+            config_json="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/contents/config/redox.env?ref=$sha")" || continue
+            jq -r '.content' <<<"$config_json" | base64 --decode > /tmp/redox-base-config.env
+            cmp -s config/redox.env /tmp/redox-base-config.env || continue
+            artifacts="$(curl --fail --silent --show-error --retry 3 "${auth[@]}" "$api/actions/runs/$run_id/artifacts")" || continue
+            artifact_name="redox-x86_64-desktop-$run_id"
+            artifact_id="$(jq -r --arg name "$artifact_name" '[.artifacts[] | select(.name == $name and .expired == false) | .id][0] // empty' <<<"$artifacts")"
+            evidence_name="redox-build-evidence-$run_id"
+            evidence_id="$(jq -r --arg name "$evidence_name" '[.artifacts[] | select(.name == $name and .expired == false) | .id][0] // empty' <<<"$artifacts")"
+            [[ -n "$artifact_id" && -n "$evidence_id" ]] || continue
+            # Do not select legacy successful images whose evidence predates
+            # kernel ABI provenance. Validate the embedded kernel source pin
+            # before downloading the 650+ MiB disk image.
+            evidence_zip="/tmp/redox-build-evidence-$run_id.zip"
+            curl --fail --location --silent --show-error --retry 3 \
+              "${auth[@]}" "$api/actions/artifacts/$evidence_id/zip" \
+              --output "$evidence_zip" || continue
+            kernel_revision="$(unzip -p "$evidence_zip" '*/run.env' 2>/dev/null \
+              | sed -n 's/^kernel_source_revision=//p' | head -n1)"
+            expected_kernel="$(grep -oE '[0-9a-f]{40}' patches/redox/0004-pin-kernel-source.patch | head -n1)"
+            [[ "$kernel_revision" =~ ^[0-9a-f]{40}$ && "$kernel_revision" == "$expected_kernel" ]] || {
+              echo "Skipping legacy/incompatible Redox image run $run_id (kernel=$kernel_revision expected=$expected_kernel)."
+              continue
+            }
+            selected="$run_id"
+            break
+          done <<<"$candidates"
+          [[ -n "$selected" ]] || {
+            echo "No unexpired successful Redox image matches the source configuration and pinned kernel ABI." >&2
+            exit 1
+          }
+          echo "run_id=$selected" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=redox-x86_64-desktop-$selected" >> "$GITHUB_OUTPUT"
+          echo "evidence_name=redox-build-evidence-$selected" >> "$GITHUB_OUTPUT"
+          echo "Using compatible, unmodified Redox base image from run $selected."
+      - name: Download the existing Redox base disk image
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.base.outputs.artifact_name }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.base.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: .cache/redox-runtime/build/x86_64/desktop
+      - name: Download and verify base image checksum evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.base.outputs.evidence_name }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.base.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: .cache/redox-base-evidence
+      - name: Verify the downloaded base image
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=.cache/redox-runtime/build/x86_64/desktop/harddrive.img
+          checksum="$(find .cache/redox-base-evidence -type f -name image.sha256 -print -quit)"
+          [[ -s "$image" && -n "$checksum" ]]
+          expected="$(awk 'NR==1 {print $1}' "$checksum")"
+          actual="$(sha256sum "$image" | awk '{print $1}')"
+          [[ "$expected" =~ ^[0-9a-f]{64}$ && "$actual" == "$expected" ]] || {
+            echo "Downloaded Redox image does not match its build checksum." >&2
+            exit 1
+          }
+          printf 'Verified pristine base image SHA-256: %s\n' "$actual"
+          evidence_env="$(find .cache/redox-base-evidence -type f -name run.env -print -quit)"
+          [[ -s "$evidence_env" ]] || {
+            echo "Redox image build evidence is missing run.env." >&2
+            exit 1
+          }
+          expected_kernel="$(grep -oE "[0-9a-f]{40}" patches/redox/0004-pin-kernel-source.patch | head -n1)"
+          actual_kernel="$(sed -n "s/^kernel_source_revision=//p" "$evidence_env")"
+          [[ "$expected_kernel" =~ ^[0-9a-f]{40}$ && "$actual_kernel" == "$expected_kernel" ]] || {
+            echo "Base image kernel ABI mismatch: image=$actual_kernel expected=$expected_kernel" >&2
+            exit 1
+          }
+          printf 'Verified base image kernel ABI revision: %s\n' "$actual_kernel"
+      - name: Start isolated chrooted OpenSSH SFTP fixture for guest
+        shell: bash
+        run: bash scripts/redox/start-ws10-host-sftp-fixture.sh
+      - name: Serve the published package repository to the guest
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8765 --bind 0.0.0.0 --directory .cache/orun-sftp-package-repo > /tmp/orun-sftp-repo-http.log 2>&1 &
           echo $! > /tmp/orun-sftp-repo-http.pid
           for attempt in $(seq 1 30); do
             curl --fail --silent http://127.0.0.1:8765/id_ed25519.pub.toml >/dev/null && break
@@ -439,84 +499,41 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sudo tcpdump -i lo -nn -s0 -U -w /tmp/orun-ws10-ssh.pcap 'tcp port 2222' \
-            >/tmp/orun-ws10-tcpdump.log 2>&1 &
+          sudo tcpdump -i lo -nn -s0 -U -w /tmp/orun-ws10-ssh.pcap 'tcp port 2222' >/tmp/orun-ws10-tcpdump.log 2>&1 &
           echo $! > /tmp/orun-ws10-tcpdump.pid
           sleep 1
           sudo kill -0 "$(cat /tmp/orun-ws10-tcpdump.pid)"
       - name: Exercise package installation and /scheme/sftp in Redox guest
         shell: bash
+        env:
+          ORUN_SFTP_TEST_HOST: 127.0.0.1
+          ORUN_SFTP_TEST_PORT: "2222"
+          ORUN_SFTP_TEST_USERNAME: runner
         run: |
           set -euo pipefail
           source config/redox.env
           export REDOX_REVISION
-          python3 tests/redox/verify-sftp-guest.py \
-            --checkout .cache/redox \
-            --image "$GITHUB_WORKSPACE/.cache/redox-runtime/build/x86_64/desktop/harddrive.img" \
-            --repo-url http://10.0.2.2:8765 \
-            --evidence .orun/evidence/ws10-guest
-      - name: Preserve integration diagnostics
+          python3 tests/redox/verify-sftp-guest.py --checkout .cache/redox-runtime --image "$GITHUB_WORKSPACE/.cache/redox-runtime/build/x86_64/desktop/harddrive.img" --repo-url http://10.0.2.2:8765 --evidence .orun/evidence/ws10-guest
+      - name: Preserve guest integration diagnostics
         if: always()
         shell: bash
         run: |
-          mkdir -p .orun/evidence/ws10-guest .orun/evidence/libssh2-build
+          mkdir -p .orun/evidence/ws10-guest
           if [[ -s /tmp/orun-ws10-tcpdump.pid ]]; then
             sudo kill -INT "$(cat /tmp/orun-ws10-tcpdump.pid)" 2>/dev/null || true
             sleep 1
           fi
-          for file in /tmp/orun-ws10-ssh.pcap /tmp/orun-ws10-tcpdump.log; do
+          for file in /tmp/orun-ws10-ssh.pcap /tmp/orun-ws10-tcpdump.log /tmp/orun-ws10-sshd.log /tmp/orun-sftp-repo-http.log; do
             if [[ -s "$file" ]]; then
-              sudo cp "$file" .orun/evidence/ws10-guest/
-              sudo chown "$(id -u):$(id -g)" ".orun/evidence/ws10-guest/$(basename "$file")"
-            fi
-          done
-          libssh2_root=.cache/redox/recipes/libs/libssh2
-          libssh2_source_header="$libssh2_root/source/src/libssh2_priv.h"
-          if [[ -f "$libssh2_source_header" ]]; then
-            cp "$libssh2_source_header" .orun/evidence/libssh2-build/patched-libssh2_priv.h
-            recv_flags="$(awk 'index($0, "#define LIBSSH2_SOCKET_RECV_FLAGS(session)") == 1 { getline; print; exit }' "$libssh2_source_header")"
-            send_flags="$(awk 'index($0, "#define LIBSSH2_SOCKET_SEND_FLAGS(session)") == 1 { getline; print; exit }' "$libssh2_source_header")"
-            printf 'source=%s\nrecv_flags=%s\nsend_flags=%s\n' "$libssh2_source_header" "$recv_flags" "$send_flags" > .orun/evidence/libssh2-build/receive-flags-verification.txt
-          else
-            printf 'status=unavailable\nreason=package build did not produce the libssh2 source checkout\nsource=%s\n' "$libssh2_source_header" > .orun/evidence/libssh2-build/receive-flags-verification.txt
-            echo "libssh2 source header unavailable; preserving partial diagnostics without masking the original failure."
-          fi
-          if [[ -d "$libssh2_root" ]]; then
-            for relative in recipe.toml target/x86_64-unknown-redox/build/config.log target/x86_64-unknown-redox/build/config.status target/x86_64-unknown-redox/build/src/libssh2_config.h; do
-              if [[ -f "$libssh2_root/$relative" ]]; then
-                mkdir -p ".orun/evidence/libssh2-build/$(dirname "$relative")"
-                cp "$libssh2_root/$relative" ".orun/evidence/libssh2-build/$relative"
-              fi
-            done
-            if [[ -f "$libssh2_root/target/x86_64-unknown-redox/build/src/libssh2_config.h" ]]; then
-              grep -E '^#define (HAVE_O_NONBLOCK|HAVE_FIONBIO|HAVE_DISABLED_NONBLOCKING)' \
-                "$libssh2_root/target/x86_64-unknown-redox/build/src/libssh2_config.h" \
-                > .orun/evidence/libssh2-build/effective-socket-config.txt || true
-            fi
-          fi
-          for file in /tmp/orun-ws10-sshd.log /tmp/orun-sftp-repo-http.log; do
-            if [[ -f "$file" ]]; then
               sudo cp "$file" .orun/evidence/ws10-guest/
               sudo chown "$(id -u):$(id -g)" ".orun/evidence/ws10-guest/$(basename "$file")"
             fi
           done
           if [[ -s /tmp/orun-sftp-repo-http.pid ]]; then kill "$(cat /tmp/orun-sftp-repo-http.pid)" 2>/dev/null || true; fi
           if [[ -s .orun/evidence/ws10-guest/sftp-daemon.log ]]; then
-            python3 engineering/diagnostics/normalise_sftp.py \
-              .orun/evidence/ws10-guest/sftp-daemon.log \
-              --output .orun/evidence/diagnostics/guest-sftp-events.jsonl
+            python3 engineering/diagnostics/normalise_sftp.py .orun/evidence/ws10-guest/sftp-daemon.log --output .orun/evidence/diagnostics/guest-sftp-events.jsonl
           fi
-          if [[ -s .orun/evidence/host-integration/openssh-protocol.log ]]; then
-            python3 engineering/diagnostics/normalise_sftp.py \
-              .orun/evidence/host-integration/openssh-protocol.log \
-              --output .orun/evidence/diagnostics/host-sftp-events.jsonl
-          fi
-          python3 engineering/diagnostics/collect.py \
-            --output .orun/evidence/diagnostics \
-            --input guest=.orun/evidence/ws10-guest \
-            --input host-integration=.orun/evidence/host-integration \
-            --input sshd=.orun/evidence/ws10-guest/orun-ws10-sshd.log \
-            --input repository-http=/tmp/orun-sftp-repo-http.log
+          python3 engineering/diagnostics/collect.py --output .orun/evidence/diagnostics --input guest=.orun/evidence/ws10-guest --input sshd=.orun/evidence/ws10-guest/orun-ws10-sshd.log --input repository-http=.orun/evidence/ws10-guest/orun-sftp-repo-http.log
       - name: Upload guest integration evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -525,9 +542,3 @@ jobs:
           path: .orun/evidence/
           if-no-files-found: warn
           retention-days: 14
-      - name: Report restored Redox cache footprint
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          du -xhd3 .cache/redox 2>/dev/null | sort -h | tail -40 || true

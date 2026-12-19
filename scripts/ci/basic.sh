@@ -530,7 +530,7 @@ grep -Fq 'status=unavailable' .github/workflows/ws10-redox-sftp-guest.yml
 python3 - <<'PY'
 from pathlib import Path
 workflow = Path('.github/workflows/ws10-redox-sftp-guest.yml').read_text()
-block = workflow.split('      - name: Preserve integration diagnostics', 1)[1].split('      - name: Upload guest integration evidence', 1)[0]
+block = workflow.split('      - name: Preserve guest integration diagnostics', 1)[1].split('      - name: Upload guest integration evidence', 1)[0]
 assert 'exit 1' not in block, 'best-effort diagnostics must not mask the original guest/package failure'
 assert 'Verify patched libssh2 source flags' in workflow
 PY
@@ -585,3 +585,18 @@ python3 tests/engineering/test_branding_cache.py
 python3 tests/engineering/test_branding_build.py
 ! grep -Eq 'scripts/redox/build\.sh|make all|podman|qemu' scripts/redox/branding.py
 
+
+# WS-10 package publication and guest acceptance are separate jobs. The
+# consumer must verify the repository artifact and provision its own SSH fixture.
+bash -n scripts/ci/install-ws10-guest-runtime-prerequisites.sh
+grep -Fq 'package-repository:' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'guest-sftp:' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'needs: package-repository' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'actions/upload-artifact@v4' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'actions/download-artifact@v4' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'orun-sftp-package-repo-${{ github.run_id }}' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'sha256sum --check SHA256SUMS' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'scripts/redox/start-ws10-host-sftp-fixture.sh' <(sed -n '/  guest-sftp:/,$p' .github/workflows/ws10-redox-sftp-guest.yml)
+grep -Fq 'install-ws10-guest-runtime-prerequisites.sh' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'Verify the downloaded base image' .github/workflows/ws10-redox-sftp-guest.yml
+! grep -Fq 'Verify the downloaded base image' <(sed -n '/  package-repository:/,/  guest-sftp:/p' .github/workflows/ws10-redox-sftp-guest.yml)
