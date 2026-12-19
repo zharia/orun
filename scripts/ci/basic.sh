@@ -257,6 +257,11 @@ assert 'timeout 8m sudo apt-get' in workflow and 'timeout 20m sudo env DEBIAN_FR
 assert 'dpkg-query -W' in workflow and 'missing[@]' in workflow
 assert 'cache-matched-key' in workflow and 'redox_cache_hit=' in workflow
 assert 'Largest cached paths' in workflow and 'find .cache/redox/recipes' in workflow
+producer = Path('.github/workflows/build-redox.yml').read_text()
+def cache_manifest(source, step_name):
+    section = source.split(step_name, 1)[1].split('key:', 1)[0]
+    return [line.strip() for line in section.split('path: |', 1)[1].splitlines() if line.strip()]
+assert cache_manifest(producer, 'Restore Redox source and build cache') == cache_manifest(workflow, 'Restore compatible Redox build cache'), 'guest restore exclusions must exactly match producer cache path manifest'
 PY
 ! grep -q '^  push:' .github/workflows/ws10-redox-guest-integration.yml
 grep -A5 '^  workflow_dispatch:' .github/workflows/build-redox.yml | grep -Fq 'build_reason:'
