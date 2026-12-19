@@ -184,3 +184,6 @@ WS-10 guest run [#50484386552](https://github.com/zharia/orun/actions/runs/50484
 ## Build authorisation gate verified — 2026-12-19 12:31 UTC
 
 The Redox build is now protected at three levels: the producer workflow has only a manual trigger with required `build_reason`; it passes that reason as `ORUN_BUILD_REASON`; and `scripts/redox/build.sh` refuses to run without it before performing any build work. Basic Testing [#50487235581](https://github.com/zharia/orun/actions/runs/50487235581) passed the negative invocation test (missing reason is rejected). Engineering Acceptance [#50487235489](https://github.com/zharia/orun/actions/runs/50487235489) and Integration Testing [#50487201750](https://github.com/zharia/orun/actions/runs/50487201750) passed. No Build Redox workflow has been triggered by these changes.
+
+
+The active guest retry [#50484386552](https://github.com/zharia/orun/actions/runs/50484386552) has now confirmed the same source/build cache miss and absence of a cached `redox-base` OCI container. It is compiling only the package's required host/target toolchain and SFTP package. It has downloaded and verified the published OS disk image; no OS build target is being invoked.
