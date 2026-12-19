@@ -7,6 +7,7 @@ on:
       - "config/redox.env"
       - "patches/redox/**"
       - "scripts/redox/build.sh"
+      - "scripts/redox/capture-container-provenance.sh"
       - "scripts/redox/common.sh"
       - "scripts/redox/prepare.sh"
       - "scripts/redox/ensure-container-toolchain.sh"
