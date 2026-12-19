@@ -18,7 +18,7 @@ class BrandingManifestTests(unittest.TestCase):
     def test_approved_tokens_and_layer_graph_validate(self):
         brand, manifest = branding.validate()
         self.assertEqual(brand["display_name"], "Ọ̀run")
-        self.assertEqual(set(manifest["layers"]), {"L1", "L2"})
+        self.assertEqual(set(manifest["layers"]), {"L1", "L2", "L3"})
 
     def test_fingerprints_are_stable_and_layer_specific(self):
         _, manifest = branding.validate()
