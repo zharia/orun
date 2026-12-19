@@ -97,3 +97,29 @@ Basic Testing [#50542388145](https://github.com/zharia/orun/actions/runs/5054238
 ### CI status for portable evidence correction — 2026-12-20
 
 Engineering acceptance [#50551697304](https://github.com/zharia/orun/actions/runs/50551697304) passed on the documentation-complete revision `7474c21f5df14d3899e7c1804ca89e9f0edc0b04`. Integration Testing [#50551658511](https://github.com/zharia/orun/actions/runs/50551658511) passed on the immediately preceding revision containing the script and regression test. Basic Testing [#50551697273](https://github.com/zharia/orun/actions/runs/50551697273) is still in progress at `Validate shell automation`; the new focused test stage has not yet run. Therefore the relative-path correction is committed but not yet fully accepted by Basic CI. Do not close the M8 evidence-portability item until Basic Testing completes successfully.
+
+
+## Current package-only validation — 2026-12-20
+
+The corrected manual workflow was dispatched on `main` at commit `27e83cdd5a4fd5be935d3b98d263b8c7419f599d`. Run [#50555390748](https://github.com/zharia/orun/actions/runs/50555390748) completed successfully. Its job log confirms:
+
+- The pinned Redox toolchain/container bootstrap completed and the isolated `make r.orbutils` recipe ran; Cookbook reported `cook orbutils - successful`.
+- The Orun OrbUtils recipe transformation was applied. The package installed the `background`, `orblogin`, `viewer`, and `launcher` executables into its staged package tree.
+- The package evidence step completed, the reusable cache was saved, and the package/evidence artifact uploaded successfully.
+- Artifact: `orun-branded-orbutils-50555390748`, ID `17336548609`, 203,667,001 bytes. Artifact ZIP SHA-256: `b1c9418af075582e16d88c12a03a1a2544467464bbed0a61cbf4fed2b79a6e1e`.
+
+### Cache result — seed, not yet exact-hit acceptance
+
+The workflow restored the older run-scoped cache through the broad fallback prefix, not an exact key. It then saved the restored/updated cache under the new deterministic key:
+
+```
+redox-build-v2-Linux-5d4a88c1247ef5d4ef01a2c422ac8b3925ad4a27c65a35f5329922f2392434bc
+```
+
+The save completed successfully. This is the required seed for the corrected cache key, but it is **not** evidence of an exact-key restore. Exact-hit acceptance requires a second package-only dispatch with unchanged inputs and a log line reporting `Cache hit for exact key` (or the equivalent `cache-hit=true`). The GitHub integration available during this execution can inspect runs but does not expose workflow-dispatch writes, so that second dispatch remains an operator action. The workflow remains manual-only; no automatic trigger was added.
+
+Basic Testing [#50555362446](https://github.com/zharia/orun/actions/runs/50555362446) and Integration Testing [#50555362573](https://github.com/zharia/orun/actions/runs/50555362573) also passed on the same commit.
+
+### Image boundary and remaining M8 work
+
+This successful run did not invoke `make image`, `make all`, image filesystem assembly, or QEMU. The accepted image checksum remains `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`. The L1/L2 candidate remains a verified host-side overlay, not a bootable image; the package artifact is compiled but not installed into a guest. M8 therefore remains open pending exact-key cache-hit proof, a separately staged disposable candidate using a copy of the accepted image (never the accepted original), and QEMU visual/functional acceptance plus rollback evidence.
