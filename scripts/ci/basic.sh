@@ -583,6 +583,7 @@ python3 scripts/redox/branding.py fingerprint --layer all
 python3 tests/engineering/test_branding.py
 python3 tests/engineering/test_branding_cache.py
 python3 tests/engineering/test_branding_build.py
+python3 tests/engineering/test_orbutils_recipe_patch.py
 ! grep -Eq 'scripts/redox/build\.sh|make all|podman|qemu' scripts/redox/branding.py
 
 
