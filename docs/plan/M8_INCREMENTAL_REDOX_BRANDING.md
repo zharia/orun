@@ -181,6 +181,13 @@ The next two stages now have executable host-side implementations:
 
 **Known integration gap:** the generated PNG is staged at `/usr/share/ui/background.png`, while the pinned OrbUtils system fallback is `/usr/share/ui/background.jpg`. PNG is supported for user-selected backgrounds, but the staged file is not yet the automatic system default. The next OrbUtils package stage must implement a pinned PNG fallback or deliver a real JPEG at the existing fallback path, then verify the displayed result in QEMU.
 
+
+### OrbUtils source pin discovery
+
+Inspection of the `recipes/gui/orbutils/recipe.toml` present in the pinned Redox build-system revision shows a Git source URL but no immutable `rev` field. Consequently, the Redox build-system commit alone does not identify the exact OrbUtils source used by a future package build. The wallpaper activation and launcher/login colour changes must not be patched into a floating checkout.
+
+Before L3 package work, the build must establish an immutable OrbUtils commit, patch the recipe to that exact revision, and include the recipe patch plus upstream source revision in the package-layer fingerprint. The source commit discovered during repository search is not treated as the accepted-image source provenance and is not silently adopted as such. No OrbUtils source or package was modified in this tranche.
+
 L2 is a staged overlay artefact only. It is not yet merged into a Redox filesystem image. No full OS build was run and the accepted image remains the rollback baseline.
 
 ## Out of scope
