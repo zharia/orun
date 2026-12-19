@@ -148,3 +148,10 @@ the transformation to verify idempotence. Basic CI runs this test.
 
 Package compilation and QEMU guest rendering are still not claimed. The accepted image
 checksum remains unchanged.
+
+
+The first expanded TOML/source-fixture regression run exposed a quoting defect: a nested
+triple-quoted Python replacement prematurely terminated the Cookbook recipe's TOML
+multiline string. The embedded replacement now uses newline-escaped adjacent strings;
+the regression test parses the complete patched recipe with Python's TOML parser before
+executing the source patch. A fresh Basic Testing run is pending on the correction.
