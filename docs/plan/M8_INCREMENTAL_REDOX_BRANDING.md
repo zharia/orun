@@ -222,3 +222,10 @@ regression test; L1 and L2 remain transitive dependencies. The Redox build cache
 includes the OrbUtils recipe patcher. Regression coverage parses the patched TOML, checks
 the exact pinned source revision, executes the embedded transformation against fixtures
 for all three upstream source files, and proves the transformation is idempotent.
+
+
+## Isolated OrbUtils package build boundary
+
+The next package-validation step is now executable without invoking a full Redox image build. The pinned Cookbook recipe name is `orbutils`; use the documented single-recipe target `make r.orbutils`, not `make all` or `make image`. The manual-only workflow is `.github/workflows/build-orbutils-package.yml`, backed by `scripts/redox/build-orbutils-package.sh`. It requires an explicit reason, reuses the pinned checkout and build container, records the package build log and archive hashes, and rejects a nominally successful build that emitted no package archive.
+
+The implementation and current CI/acceptance limitations are recorded in [M8 execution addendum](M8_EXECUTION_ADDENDUM_2026-12-19.md). This workflow has not yet been dispatched; no package compilation or guest rendering success is claimed. The accepted image remains unchanged.
