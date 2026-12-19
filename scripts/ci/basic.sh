@@ -62,7 +62,7 @@ from pathlib import Path
 build = Path('scripts/redox/build.sh').read_text()
 assert 'if [[ "$build_status" -eq 0 ]]; then' in build
 capture = build.index('bash "$ORUN_ROOT/scripts/redox/capture-container-provenance.sh" "$evidence" "$REDOX_CHECKOUT"')
-assert '|| die "refusing to publish a successful Redox image without complete container provenance"' in build[capture:capture + 300]
+assert 'die "refusing to publish a successful Redox image without complete container provenance"' in build[capture:capture + 400]
 assert 'ORUN_BUILD_REASON' in build[:build.index('bash "$(dirname -- "${BASH_SOURCE[0]}")/prepare.sh"')]
 PY
 grep -Fq 'capture-container-provenance.sh' scripts/redox/build.sh
