@@ -1,0 +1,121 @@
+# Agent operating instructions — Ọ̀run
+
+This file is the repository-level operating contract for automated and human agents. It supplements, and does not silently replace, the normative policies and specifications linked below.
+
+## 1. Read before changing
+
+For any non-trivial task, first inspect the relevant source and tests, then consult the applicable canonical documents:
+
+- [Project scope](docs/PROJECT_SCOPE.md) and [ontology](docs/ONTOLOGY.md)
+- [Roadmap](docs/ROADMAP.md), [milestones](docs/plan/MILESTONES.md) and [workstreams](docs/WORKSTREAMS.md)
+- [Execution status](docs/EXECUTION_STATUS.md) and [technical-debt register](docs/technical-debt/REGISTER.md)
+- [Architecture decisions](docs/decisions/README.md) and relevant specifications under `docs/specifications/`
+- [Contributing](CONTRIBUTING.md) and the policies under `policies/`
+- [Engineering acceptance](docs/engineering/ACCEPTANCE.md) when changing code, tests or CI
+
+When instructions conflict, follow this order: explicit task/owner direction; security and image-reuse policies; accepted ADRs and normative specifications; engineering/contribution policies; roadmap and status notes. Do not infer approval from a draft or an implementation.
+
+## 2. Engineering and change SOP
+
+1. **Establish the working state.** Check the current branch, working tree, latest commit, relevant open issue and current CI runs before editing. Do not overwrite unrelated work.
+2. **Work to the golden path.** Implement the smallest complete, useful capability first. Avoid speculative abstractions, unrelated refactors and infrastructure work that does not unblock the requested product capability.
+3. **Preserve architectural boundaries.** Keep logical machine identity separate from host identity and runtime; distinguish authoritative, persistent, volatile, derived, secret and host-bound state; keep seats independent of machine identity. Make ownership, trust boundaries, failure behaviour, rollback and recovery explicit.
+4. **Use established security primitives.** Do not invent cryptography or weaken host verification, confinement, authentication, integrity checks or fail-closed behaviour to make a test pass. Never commit credentials, private keys, tokens, secret-bearing images or real personal data.
+5. **Test at the layer that owns the behaviour.** Run the focused tests first, then the relevant Basic, Integration, Engineering, host-protocol or guest acceptance gates. A host test, cross-compile, package build, mock or specification is not proof of live guest behaviour. A blocked check is not a pass.
+6. **Read the evidence, not merely the badge.** Inspect the relevant CI job logs and artifacts. Classify infrastructure, cache, toolchain, package, protocol, filesystem, harness and code failures separately; establish root cause before changing code. Record exact run IDs, revisions and outcomes. Superseded/cancelled runs are not failures unless their logs establish a defect.
+7. **Keep documentation in step with behaviour.** Update the relevant specification, ADR, ontology, README, roadmap, milestone/workstream record and debt register when the change materially affects them. Distinguish implemented, tested, accepted, planned, blocked and owner-decision states.
+8. **Close only on evidence.** A task or milestone is complete only when its stated exit criteria pass and the evidence is recorded. Do not turn an intention, draft, successful build or partial test into an acceptance claim.
+9. **Report economically.** Do the work rather than narrating every operation. Report the result, changed paths/commit, material tests and remaining blockers. Do not bury unresolved failures in a generic “CI green” statement.
+
+### Branching and promotion
+
+- Follow [CONTRIBUTING.md](CONTRIBUTING.md) and [the branching policy](policies/BRANCHING.md): substantive workstream implementation belongs on a dedicated `workstream/<id>-<description>` branch; promote only a coherent, validated milestone directly to `main`.
+- Do not create pull requests. If repository protection prevents the prescribed direct promotion, stop and report the constraint; do not force-push or create a PR.
+- Do not create extra branches for trivial documentation/administrative edits. For such narrow changes, use the current operator-directed workflow and keep the change isolated.
+- Do not merge unfinished work or silently discard/rewrite another contributor's changes.
+
+## 3. Redox image and cache SOP — mandatory
+
+**Never build or rebuild the Redox OS image merely because code, package recipes, tests, CI, documentation or the cache changed.**
+
+- The canonical reusable baseline is Build Redox run [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823), SHA-256 `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`.
+- Independent QEMU userspace and restart-persistence acceptance passed in [#50483152360](https://github.com/zharia/orun/actions/runs/50483152360).
+- All boot and WS-10 guest acceptance jobs must resolve, checksum-verify and reuse a compatible published image. If none is available or provenance/ABI checks fail, fail closed; do not build an image as fallback.
+- A new image requires an explicit task that changes the OS image inputs and a manual **Build Redox** dispatch with a specific, non-empty reason. The build script independently enforces `ORUN_BUILD_REASON`.
+- Guest workflows may compile Ọ̀run's package and recursive dependencies against the pinned Redox toolchain/cache. They must not invoke `scripts/redox/build.sh`, `make all` or any full OS-image build.
+- Cache keys are not integrity evidence. Keep restore/save path manifests identical within a cache namespace; preserve the container `/root` toolchain home; exclude mutable sccache, pinned recipe source archives/checkouts and the separately published disk image as specified by [the reuse policy](docs/specifications/runtime/REDOX_IMAGE_REUSE_POLICY.md). Claim a cache hit or archive size only when completed logs prove it.
+
+## 4. WS-10 product and security contract
+
+WS-10 is an **outbound SFTP client scheme for Redox**: Redox applications access a remote SFTP filesystem through a locally mounted Redox scheme.
+
+- It is not an SFTP server. It must not accept inbound SFTP sessions or expose a local filesystem to remote clients.
+- Keep the existing synchronous `RemoteFileSystem` contract and the production blocking libssh2 client via Rust `ssh2` bindings. Do not introduce Tokio or an async SSH runtime without an approved architecture change.
+- Use the Redox Cookbook's packaged libssh2/OpenSSL dependencies; do not silently vendor or compile private fallback copies.
+- Preserve exact host-key pinning, password/secret-file protections, root confinement, symlink safety, correct POSIX mutation semantics and bounded failure behaviour.
+- SFTP is optional auxiliary tooling. It must never become a prerequisite for the Redox/QEMU golden path.
+- The host OpenSSH contract and adapter tests are necessary but do not replace live acceptance in an unmodified Redox guest. See [the SFTP specification](docs/specifications/storage/REDOX_SFTP_CLIENT_SCHEME.md) and [acceptance guide](docs/engineering/ACCEPTANCE.md).
+
+## 5. Current milestone and open-work register
+
+This is a concise agent-facing snapshot, not a replacement for the timestamped [execution status](docs/EXECUTION_STATUS.md), [roadmap](docs/ROADMAP.md) or [debt register](docs/technical-debt/REGISTER.md). Reconcile those records and live CI before acting on this snapshot.
+
+### Accepted
+
+- **M1 — Redox/QEMU golden path:** accepted against the published image. QEMU userspace, ordinary guest operation, filesystem write/read and restart persistence have independent CI evidence.
+- **Website:** browser QA, screenshot inspection and Pages deployment passed in [#50420799641](https://github.com/zharia/orun/actions/runs/50420799641).
+- **WS-10 host-side acceptance:** host adapter/libssh2 acceptance passed in [#50485393006](https://github.com/zharia/orun/actions/runs/50485393006).
+
+### Immediate active milestone
+
+- **WS-10 live Redox guest acceptance — OPEN.** Issue [#5](https://github.com/zharia/orun/issues/5); current run [#50498222175](https://github.com/zharia/orun/actions/runs/50498222175), source commit `36d9cd2d841172e0212ddd759547da1033a8d130`. At the last verified inspection it had passed prerequisite installation, source validation, compatible-image resolution/download, checksum and kernel-ABI verification, pinned checkout preparation and lockfile checks. SFTP package/dependency compilation was still active; the guest filesystem matrix had not started. Do not claim package publication, cache hit, guest acceptance or completion until fresh logs prove them.
+- **Next WS-10 gate:** complete package/dependency build and signed repository publication; install/start the package in the unmodified guest; pass wrong-host-key rejection, valid authentication, scheme registration/listing, confinement and symlink tests, host/guest read-write, absolute/relative rename, truncate, append ordering, unlink, mkdir and rmdir. Diagnose and fix actual failures, then rerun the complete gate. Do not substitute host tests for guest proof.
+- **TD-012 — compact source/build cache — OPEN verification.** Producer/consumer manifests have been aligned. Confirm the actual restored cache key, hit/miss and archive footprint from completed logs; verify a subsequent consumer hit. Do not assert a hit from a restore step merely completing.
+- **Latest confirmed host CI:** corrected Basic Testing [#50498157748](https://github.com/zharia/orun/actions/runs/50498157748), Integration Testing [#50498222239](https://github.com/zharia/orun/actions/runs/50498222239), Basic Testing [#50498375172](https://github.com/zharia/orun/actions/runs/50498375172) and Engineering Acceptance [#50498375179](https://github.com/zharia/orun/actions/runs/50498375179) passed. Later docs-only commits triggered newer checks; query their current state rather than assuming they passed. The transient Basic failure [#50498073363](https://github.com/zharia/orun/actions/runs/50498073363) was a source-pin commit-order guard failure, subsequently corrected; superseded/cancelled runs are not independent failures.
+
+### Open cross-cutting work
+
+- **M0 — Project definition (owner/security decisions):** explicitly approve or reject the proposed licence/contribution model (ADR-0005 recommends Apache-2.0 and DCO); review the threat model and explicitly accept, reject or assign residual security risks. Agents must not make these decisions or imply approval.
+- **TD-010 — build provenance (partially mitigated):** existing image checksum and core source/kernel/toolchain provenance are verified, but its artifact lacks the package/container manifest and capture-status files. The collector and synthetic nested-checkout fixture are corrected; real-container output, provider-managed runner identity and complete transitive Cookbook SBOM remain open. Do not rebuild the existing image solely to regenerate metadata.
+- **M1 residual reproducibility:** independently reproduce the documented procedure from a clean, supported local host environment. Hosted CI acceptance is complete; this separate host reproduction is not.
+- **TD-002 / M2 — machine identity and lifecycle:** review/decide authority, key custody, rotation, revocation, recovery, clone/delegation semantics; specify and implement machine identity, ownership and lifecycle separately from host identity; prove lifecycle restart continuity.
+- **TD-003 / M3 — persistence and recovery:** review state ownership/taxonomy; implement consistent durable snapshots, integrity/version checks and interrupted-write/partial-restore recovery.
+- **TD-004 / M4 — secure restart-based migration:** approve compatibility/admission and host trust model; implement transfer to a second compatible host with identity continuity, fencing and split-brain prevention; fault-inject stale, malicious and interrupted transfers.
+- **TD-007 / M4 — migration transaction:** choose the authority store/CAS primitive; implement monotonic epochs, durable transaction journal and recovery/conformance tests.
+- **M5 — detachable seats:** define terminal/GUI seat and device ownership; demonstrate attach/detach without changing machine identity.
+- **M6 — decentralised placement:** define discovery, peer trust and policy-controlled placement without mandatory central control; test the supported envelope.
+- **M7 — live-migration research gate:** produce a feasibility report, consistency/compatibility envelope and explicit go/no-go decision before implementation.
+- **TD-005 — threat model:** owner/security review and disposition remain pending.
+- **TD-001 — licence/governance:** owner decision remains pending.
+- **TD-008/009:** accepted constraints, not open tasks (Nix is optional tooling; use Ọ̀run in prose and `orun` in technical identifiers).
+
+## 6. Milestone discipline
+
+Milestones are capability gates, not calendar promises. Current canonical definitions are in [docs/plan/MILESTONES.md](docs/plan/MILESTONES.md):
+
+| Milestone | Capability | Current state |
+|---|---|---|
+| M0 | Project definition, governance and security baseline | Open — owner/security approval |
+| M1 | Running Redox OS golden path | Accepted in hosted CI; clean local-host reproduction and full provenance capture remain open |
+| M2 | Machine identity and lifecycle | Planned |
+| M3 | Persistent state and recovery | Planned |
+| M4 | Secure restart-based migration | Planned |
+| M5 | Detachable seats | Planned |
+| M6 | Decentralised placement | Planned |
+| M7 | Live-migration research gate | Planned |
+
+Advance a milestone only when its exit criteria are demonstrated and evidence is linked. A specification, design draft, passing unit test or partial workflow does not close a milestone.
+
+## 7. Canonical record ownership
+
+- Normative behaviour and acceptance: `docs/specifications/`
+- Architecture choices and rationale: `docs/decisions/` (numbered ADRs)
+- Canonical concepts: `docs/ONTOLOGY.md`
+- Milestone capability gates: `docs/plan/MILESTONES.md`
+- Delivery sequencing: `docs/ROADMAP.md`
+- Workstream scope/coordination: `docs/WORKSTREAMS.md`
+- Current run-by-run evidence: `docs/EXECUTION_STATUS.md`
+- Unresolved risk and deferred engineering: `docs/technical-debt/REGISTER.md`
+- Engineering/test procedure: `docs/engineering/ACCEPTANCE.md` and `policies/`
+
+When a task changes status, update the canonical record(s) in the same change. Keep this file concise enough to be useful to agents; link to detailed records rather than duplicating long histories.
