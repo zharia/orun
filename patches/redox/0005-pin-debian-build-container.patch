@@ -1,7 +1,7 @@
 diff --git a/podman/redox-base-containerfile b/podman/redox-base-containerfile
 --- a/podman/redox-base-containerfile
 +++ b/podman/redox-base-containerfile
-@@ -1,8 +1,28 @@
+@@ -1,6 +1,25 @@
  # Configuration file to install the recipe dependencies inside the Podman container
  
 -FROM docker.io/library/debian:trixie
@@ -28,3 +28,6 @@ diff --git a/podman/redox-base-containerfile b/podman/redox-base-containerfile
  
  RUN apt-get update \
      && apt-get install -y --no-install-recommends \
+@@ -7,1 +26,2 @@
++        ca-certificates \
+         appstream \
