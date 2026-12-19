@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "files": [
+    {
+      "source": "usr/share/ui/background.png",
+      "target": "usr/share/ui/background.png",
+      "owner": "root",
+      "group": "root",
+      "mode": "0644",
+      "purpose": "Orun desktop wallpaper asset; activation depends on the pinned OrbUtils background consumer"
+    },
+    {
+      "source": "brand.json",
+      "target": "usr/share/orun/brand.json",
+      "owner": "root",
+      "group": "root",
+      "mode": "0644",
+      "purpose": "Machine-readable Orun identity tokens for guest tooling"
+    }
+  ]
+}
