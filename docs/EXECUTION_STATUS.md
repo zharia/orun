@@ -118,6 +118,6 @@ The third boundary is implemented. The former combined job is now `package-repos
 
 ## M8 L3 — OrbUtils package preparation
 
-The Redox preparation script now pins the Cookbook OrbUtils source to `380995d3e29453dbc6e8a30b39fccf085b07f6ee` and injects the Orun launcher/login palette and PNG wallpaper fallback patch after Cookbook environment initialisation. L1 emits both wallpaper and login artwork; L2 stages both exact consumer paths. A regression test covers source pinning, patch placement and idempotence. Basic CI now runs that test.
+The Redox preparation script now pins the Cookbook OrbUtils source to `8ac499e054924b3445effe2c26ef4245b91e99cb` and injects the Orun launcher/login palette and PNG wallpaper fallback patch after Cookbook environment initialisation. L1 emits both wallpaper and login artwork; L2 stages both exact consumer paths. A regression test covers source pinning, patch placement and idempotence. Basic CI now runs that test.
 
 The patch has not yet been proven by an actual Cookbook package compilation. The accepted Redox image remains unchanged (`701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`). Package compilation, QEMU rendering, input/focus/authentication smoke tests and full image acceptance remain mandatory before promotion.
