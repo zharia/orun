@@ -73,7 +73,9 @@ replace("orbutils/src/background/main.rs",
 print("Applied Orun OrbUtils palette and system wallpaper fallback")
 PY
 '''
-        body = patch + body
+        if "DYNAMIC_INIT" not in body:
+            raise ValueError("OrbUtils build script lacks DYNAMIC_INIT")
+        body = body.replace("DYNAMIC_INIT\n", "DYNAMIC_INIT\n" + patch, 1)
     path.write_text(source[:body_start] + body + source[body_end:], encoding="utf-8")
 
 
