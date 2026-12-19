@@ -275,3 +275,15 @@ No guest image was composed, no OS build was run, and the accepted image remains
 ### M8 ancestor-path acceptance correction — 2026-12-20
 
 Basic Testing [#50554367647](https://github.com/zharia/orun/actions/runs/50554367647) failed at patch hygiene because the M8 plan contained one trailing-whitespace line. Engineering acceptance [#50554367680](https://github.com/zharia/orun/actions/runs/50554367680) passed documentation-link validation but its Python suite reported 31/33 passing: two assertions expected obsolete bundle/output root diagnostics, while the composer correctly emitted the newer component-wise symlink diagnostic. Updated both assertions and removed plan whitespace. These are acceptance-test/documentation corrections, not a relaxation of path validation. Fresh CI is required on the correction. Integration Testing [#50554284011](https://github.com/zharia/orun/actions/runs/50554284011) and WS-10 host acceptance [#50554269579](https://github.com/zharia/orun/actions/runs/50554269579) passed on the implementation/test lineage. No image composition or OS rebuild occurred; accepted image SHA-256 remains `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`.
+
+### M8 package-cache correctness correction — 2026-12-20
+
+The isolated OrbUtils package workflow previously appended the GitHub run ID and attempt to its cache key. That made an exact-key hit impossible on a later run, even when every build input was unchanged. It also published the cache under `always()`, allowing an unsuccessful package build to publish an incomplete cache.
+
+Corrected `.github/workflows/build-orbutils-package.yml`:
+- Cache key is now deterministic from runner OS and the complete declared package-build input fingerprint; run ID/attempt are excluded.
+- Cache publication occurs only after a successful package build and only when the restore was not an exact cache hit.
+- The existing broad restore prefix remains a fallback cache source, not proof of an exact-key hit.
+- Added a regression test asserting stable key construction and success-only cache publication.
+
+This fixes the workflow's ability to demonstrate exact-key reuse. It does not itself prove a cache hit; two package-only workflow runs with identical inputs are still required. No full OS build is triggered by this change.
