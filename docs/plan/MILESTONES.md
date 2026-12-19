@@ -12,6 +12,13 @@ Milestones are capability gates. Dates are omitted until dependencies and uncert
 | M5 | Detachable seats | WS-06, WS-02 | Planned | Terminal and initial GUI seats attach/detach without redefining identity |
 | M6 | Decentralised placement | WS-05, WS-07, WS-08 | Planned | Peer discovery and policy-controlled placement without mandatory central control |
 | M7 | Live-migration research gate | WS-03, WS-04, WS-05, WS-07 | Planned | Feasibility report, supported envelope and explicit go/no-go decision |
+| **M8** | **Incremental Ọ̀run branding for Redox** | **WS-01, WS-03, WS-08** | **Planned — specification approved; implementation outstanding** | Pinned, layered and cacheable branding build produces a visually verified Redox guest; only changed layers rebuild; clean-build reproducibility and exact-key cache reuse are evidenced; existing boot, persistence, package-integrity, networking and WS-10 acceptance pass; host development environment remains untouched; prior accepted image is retained and rollback is tested |
+
+## M8 specification
+
+The complete scope, staged delivery plan, layer dependency graph, cache contract, security constraints, stability matrix and completion gates are defined in [M8 — Incremental Ọ̀run branding for Redox](M8_INCREMENTAL_REDOX_BRANDING.md). The platform-specific visual implementation is further constrained by [the Redox guest branding specification](../design/REDOX_GUEST_BRANDING.md) and the canonical [design identity](../design/IDENTITY.md).
+
+M8 is deliberately incremental. A wallpaper change must not rebuild the compiler or base OS; a launcher patch must rebuild only its package and downstream image composition. Cache entries are verified performance artefacts, never trust roots. Branding builds are isolated from the host and cannot replace the accepted image until all operational and security gates pass.
 
 ## Governance
 
