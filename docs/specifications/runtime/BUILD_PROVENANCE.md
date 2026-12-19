@@ -39,7 +39,7 @@ After the build command returns (including a failed build, when the base image e
 - installed compiler/build-tool versions;
 - capture status and non-fatal diagnostic output.
 
-The helper runs the metadata collection container with `--network=none`, redacts credentials in any source URLs, and never fails the image build merely because provenance capture is unavailable. The complete `.orun/evidence/` directory is uploaded as the run's build-evidence artifact. The build run environment also records the Redox revision, kernel revision, patch hashes, host OS/tool versions, container ID and Containerfile hash.
+The helper runs the metadata collection container with `--network=none`, redacts embedded user information from Git remote and package-source URLs before writing artifacts, and never fails the image build merely because provenance capture is unavailable. The complete `.orun/evidence/` directory is uploaded as the run's build-evidence artifact. The build run environment also records the Redox revision, kernel revision, patch hashes, host OS/tool versions, container ID and Containerfile hash.
 
 ## Guarantees and limits
 
