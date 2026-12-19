@@ -62,7 +62,11 @@ jobs:
           if [[ -s .orun/evidence/host-integration/openssh-protocol.log ]]; then
             python3 engineering/diagnostics/normalise_sftp.py .orun/evidence/host-integration/openssh-protocol.log --output .orun/evidence/diagnostics/host-sftp-events.jsonl
           fi
-          python3 engineering/diagnostics/collect.py --output .orun/evidence/diagnostics --input host-integration=.orun/evidence/host-integration --input sshd=/tmp/orun-ws10-sshd.log
+          if [[ -s /tmp/orun-ws10-sshd.log ]]; then
+            sudo cp /tmp/orun-ws10-sshd.log .orun/evidence/host-integration/sshd.log
+            sudo chown "$(id -u):$(id -g)" .orun/evidence/host-integration/sshd.log
+          fi
+          python3 engineering/diagnostics/collect.py --output .orun/evidence/diagnostics --input host-integration=.orun/evidence/host-integration --input sshd=.orun/evidence/host-integration/sshd.log
       - name: Upload host transport evidence
         if: always()
         uses: actions/upload-artifact@v4
