@@ -608,3 +608,5 @@ grep -Fq 'Verify the downloaded base image' .github/workflows/ws10-redox-sftp-gu
 grep -Fq 'ws10-redox-sftp-evidence-${{ github.run_id }}' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'aggregate-ws10-evidence.py' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'needs: [host-sftp, package-repository, guest-sftp]' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'sudo chown "$(id -u):$(id -g)" .orun/evidence/host-integration/sshd.log' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'sshd=.orun/evidence/host-integration/sshd.log' .github/workflows/ws10-redox-sftp-guest.yml
