@@ -4,3 +4,6 @@ Verifier correction: strip ANSI CSI/OSC control sequences from serial output bef
 Guest filesystem follow-up: implement the descriptor-based Frename protocol in addition to Frenameat; assert symlink lstat with test -L (not ls -l, which also attempts an unsupported readlink); add guest-side MKDIR and FRENAME diagnostics to isolate remaining backend errors. Reuse accepted image; no OS rebuild.
 
 Rerun revision: package recipe source pin updated to c7cd05f9cf0a9290800aad37ee771e11ea99d425, containing descriptor Frename implementation and MKDIR/FRENAME diagnostics; Basic static checks now guard those paths. Exercise the corrected guest verifier on the accepted image; no OS rebuild.
+
+
+Rerun revision: corrected mkdir handling for Redox's O_CREAT|O_EXCL|O_DIRECTORY request with no access-mode bits; defer access-mode validation until after the directory-create path. Add decoded redox-scheme operation diagnostics at the request boundary to identify rename parse/dispatch failures. Package source pin b0325e123762776b41433ea42579c95f40974400. Reuse accepted image; no OS rebuild.
