@@ -59,8 +59,8 @@ impl RemotePath {
 
     /// Parse a path that is relative to a profile's remote root.
     ///
-    /// Repeated separators are normalized. Dot components, dot-dot components
-    /// and NUL bytes are rejected rather than interpreted by the remote server.
+    /// Repeated separators and single-dot components are normalized. Dot-dot
+    /// components and NUL bytes are rejected rather than interpreted remotely.
     pub fn parse_relative(value: &str) -> Result<Self, PathError> {
         if value.contains('\0') {
             return Err(PathError::InvalidPath);
@@ -71,7 +71,10 @@ impl RemotePath {
             if component.is_empty() {
                 continue;
             }
-            if component == "." || component == ".." {
+            if component == "." {
+                continue;
+            }
+            if component == ".." {
                 return Err(PathError::PathTraversal);
             }
             components.push(component.to_owned());
@@ -171,7 +174,10 @@ impl SchemePath {
             return Err(PathError::InvalidPath);
         }
 
-        let components: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+        let components: Vec<&str> = path
+            .split('/')
+            .filter(|part| !part.is_empty() && *part != ".")
+            .collect();
         if components.is_empty() {
             return Ok(Self {
                 profile: None,
@@ -182,7 +188,7 @@ impl SchemePath {
         let profile = ProfileName::parse(components[0])?;
         let mut remote_components = Vec::with_capacity(components.len().saturating_sub(1));
         for component in components.iter().skip(1) {
-            if *component == "." || *component == ".." {
+            if *component == ".." {
                 return Err(PathError::PathTraversal);
             }
             remote_components.push((*component).to_owned());
@@ -273,10 +279,17 @@ mod tests {
     }
 
     #[test]
-    fn relative_path_join_rejects_traversal_and_nul() {
+    fn relative_path_join_normalizes_dot_and_rejects_traversal_and_nul() {
         let base = RemotePath::parse_relative("team/project").unwrap();
         assert_eq!(base.join("../secrets"), Err(PathError::PathTraversal));
-        assert_eq!(base.join("./child"), Err(PathError::PathTraversal));
+        assert_eq!(
+            base.join("./child/./file").unwrap().as_relative_str(),
+            "team/project/child/file"
+        );
+        assert_eq!(
+            base.join(".").unwrap().as_relative_str(),
+            "team/project"
+        );
         assert_eq!(base.join("child\0name"), Err(PathError::InvalidPath));
     }
 
@@ -290,15 +303,15 @@ mod tests {
     }
 
     #[test]
-    fn rejects_dot_and_dotdot_components() {
+    fn normalizes_dot_and_rejects_dotdot_components() {
         assert_eq!(
             SchemePath::parse("profile/../etc/passwd"),
             Err(PathError::PathTraversal)
         );
-        assert_eq!(
-            SchemePath::parse("profile/./file"),
-            Err(PathError::PathTraversal)
-        );
+        let parsed = SchemePath::parse("./profile/./file").unwrap();
+        assert_eq!(parsed.profile().unwrap().as_str(), "profile");
+        assert_eq!(parsed.remote_path().as_relative_str(), "file");
+        assert!(SchemePath::parse(".").unwrap().profile().is_none());
     }
 
     #[test]
