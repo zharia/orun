@@ -179,8 +179,15 @@ grep -q 'Record Redox build fingerprint for resumable cache' .github/workflows/b
 grep -Fq 'actions/cache/save@v4' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'steps.cache-fingerprint.outcome == '\''success'\''' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'clean_metadata_output' tests/redox/verify-sftp-guest.py
-grep -Fq 'blake3\\s*=\\s*' tests/redox/verify-sftp-guest.py
-grep -Fq 'ANSI CSI/OSC' tests/redox/verify-sftp-guest.py || grep -Fq 'terminal control sequences' tests/redox/verify-sftp-guest.py
+python3 - <<'PY'
+import re
+source = open('tests/redox/verify-sftp-guest.py', encoding='utf-8').read()
+assert r'\x1B(?:\[' in source and r'\bblake3\s*=' in source
+noisy = '\x1b]0;root: /home/root\x07\x1b[1;38;5;85mroot\x1b[39m# blake3 = "e93060bbdccba167db70b11816f725671f3672048ccc5e56aa056e3fa5966478"\r\x1b[2A'
+clean = re.sub(r"\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1B\\\\))", "", noisy)
+match = re.search(r'\bblake3\s*=\s*"([0-9a-f]{64})"', clean)
+assert match and match.group(1).startswith('e93060bb'), "ANSI-wrapped TOML BLAKE3 must be parsed"
+PY
 ! grep -Fq 'steps.package-build.outcome == '\''success'\''' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'scripts/ci/install-redox-guest-prerequisites.sh' .github/workflows/ws10-redox-sftp-guest.yml
 bash -n scripts/ci/install-redox-guest-prerequisites.sh
