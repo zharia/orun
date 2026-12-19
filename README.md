@@ -109,7 +109,7 @@ This is an architectural direction, not a declaration that these capabilities ar
 
 ## Project status
 
-**Status: M1 and WS-10 live-guest acceptance remain open; M0 awaits owner/security decisions.** The authoritative, timestamped execution record, current CI evidence, build-run state and exact acceptance boundaries are maintained in [Execution status](docs/EXECUTION_STATUS.md). This project status is evidence-based: an image build or host-side test does not establish guest acceptance.
+**Status: M1 Redox/QEMU golden path accepted; WS-10 host acceptance passed and live-guest acceptance remains open; M0 awaits owner/security decisions.** The authoritative, timestamped execution record, current CI evidence, build-run state and exact acceptance boundaries are maintained in [Execution status](docs/EXECUTION_STATUS.md). This project status is evidence-based: an image build or host-side test does not establish guest acceptance.
 
 ## Getting started
 
@@ -130,7 +130,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and the policies in [policies/](policies
 The project licence has not yet been selected. No licence is implied by the presence of this repository. See [the project scope](docs/PROJECT_SCOPE.md#licensing-and-governance) for the decision to be made before external code contributions are accepted.
 
 
-The independent boot verifier also exposed a stale-image selection defect: run [#50352677228](https://github.com/zharia/orun/actions/runs/50352677228) selected the historical image because its source configuration matched, then correctly rejected it because the build evidence did not contain the pinned kernel revision. It failed before QEMU and did not test the guest. The resolver now filters candidate builds by source configuration, exact kernel provenance, successful build status and unexpired image/evidence artifacts before downloading the disk image. Basic and Integration Testing include regression guards for this selection contract. M1 and WS-10 remain open until the current compatible image build and their respective guest acceptance runs pass.
+The independent boot verifier also exposed a stale-image selection defect: run [#50352677228](https://github.com/zharia/orun/actions/runs/50352677228) selected the historical image because its source configuration matched, then correctly rejected it because the build evidence did not contain the pinned kernel revision. It failed before QEMU and did not test the guest. The resolver now filters candidate builds by source configuration, exact kernel provenance, successful build status and unexpired image/evidence artifacts before downloading the disk image. Basic and Integration Testing include regression guards for this selection contract. The compatible image and independent M1 QEMU userspace/restart-persistence acceptance have since passed; WS-10 remains open until its full guest filesystem/security matrix passes.
 
 ### Guest acceptance cache hand-off — 2026-12-19
 
