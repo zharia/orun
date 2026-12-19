@@ -9,11 +9,14 @@ repo_path="${REDOX_SOURCE_URL#https://github.com/}"
 repo_path="${repo_path%.git}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/podman"
+mkdir -p "$tmp/podman" "$tmp/mk"
 
 source_url="https://raw.githubusercontent.com/${repo_path}/${REDOX_REVISION}/podman/redox-base-containerfile"
 curl --fail --silent --show-error --location --connect-timeout 15 --max-time 60 --retry 2 --retry-delay 1 \
   "$source_url" -o "$tmp/podman/redox-base-containerfile"
+make_url="https://raw.githubusercontent.com/${repo_path}/${REDOX_REVISION}/mk/podman.mk"
+curl --fail --silent --show-error --location --connect-timeout 15 --max-time 60 --retry 2 --retry-delay 1 \\
+  "$make_url" -o "$tmp/mk/podman.mk"
 
 # Validate the pinned snapshot metadata before any expensive Redox build starts.
 curl --fail --silent --show-error --location --connect-timeout 15 --max-time 60 --retry 2 --retry-delay 1 \
