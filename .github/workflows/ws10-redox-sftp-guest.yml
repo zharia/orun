@@ -21,7 +21,7 @@ permissions:
   actions: read
 concurrency:
   group: ws10-redox-guest-sftp
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   guest-sftp:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.conclusion == 'success' }}
@@ -41,7 +41,7 @@ jobs:
             .cache/redox
             !.cache/redox/recipes/**/source
             !.cache/redox/recipes/**/source.tar.gz
-            !.cache/redox/build/podman/.cache/sccache
+            !.cache/redox/build/podman
             !.cache/redox/build/x86_64/desktop/harddrive.img
           key: ws10-redox-build-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
@@ -66,28 +66,9 @@ jobs:
           else
             echo 'No Redox source/build cache restored.'
           fi
-      - name: Install CI build and guest-test prerequisites
+      - name: Install missing CI build and guest-test prerequisites
         shell: bash
-        run: |
-          set -euo pipefail
-          packages=(
-            cargo rustc pkg-config libfuse3-dev fuse3 fuse-overlayfs
-            slirp4netns podman make git qemu-system-x86 python3-pexpect
-            openssh-server jq curl ovmf tcpdump
-          )
-          missing=()
-          for package in "${packages[@]}"; do
-            if [[ "$(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true)" != "install ok installed" ]]; then
-              missing+=("$package")
-            fi
-          done
-          if (("${#missing[@]}" > 0)); then
-            echo "Installing missing guest-test prerequisites: ${missing[*]}"
-            timeout 8m sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
-            timeout 20m sudo env DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends "${missing[@]}"
-          else
-            echo "All guest-test prerequisites are already present on the runner."
-          fi
+        run: bash scripts/ci/install-redox-guest-prerequisites.sh
       - name: Validate cached Redox source and build configuration
         shell: bash
         env:
@@ -338,6 +319,18 @@ jobs:
           (cd repo && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           rm -rf "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
           cp -a repo "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
+      - name: Save reusable Redox source and compiled-package cache
+        if: always() && steps.package-build.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          # Must match the Build Redox restore/save manifest exactly.
+          path: |
+            .cache/redox
+            !.cache/redox/recipes/**/source
+            !.cache/redox/recipes/**/source.tar.gz
+            !.cache/redox/build/podman
+            !.cache/redox/build/x86_64/desktop/harddrive.img
+          key: ws10-redox-build-${{ runner.os }}-${{ github.sha }}
       - name: Verify patched libssh2 source flags
         shell: bash
         run: |
