@@ -451,3 +451,8 @@ The pinned pkgutils CLI exposes a `--curl` download backend. The verifier now in
 ## WS-10 package identity verification refinement — 2026-12-19
 
 The repository update acceptance must not require the installed executable's SHA-256 to differ from the image-provided binary. A package rebuilt from unchanged source and toolchain can legitimately produce identical executable bytes. The authoritative package identity in pinned pkgutils is the BLAKE3 value recorded in `/etc/pkg/packages.toml` under `[installed.orun-sftp-daemon]`. The verifier now compares that installed value with the BLAKE3 field in the signed repository package TOML after a cURL-backed update, while rejecting explicit download/abort diagnostics. This proves the package manager committed the repository package identity without imposing a false binary-difference condition.
+
+
+## WS-10 isolated package installation strategy — 2026-12-19
+
+The package acceptance test now creates a clean disposable sysroot under `/tmp/orun-sftp-package-install`, writes its target-specific pkgutils state and signed repository configuration, then runs `pkg --curl --yes install orun-sftp-daemon` from that sysroot. It verifies the isolated installed-package BLAKE3 against the signed repository package TOML, checks the package manager's installed list and confirms the installed daemon binary exists. The accepted desktop image's existing daemon and dependency graph are not removed, updated or otherwise mutated. The actual SFTP scheme tests continue to exercise the daemon already present in the accepted image. This is the safe separation between package-delivery acceptance and runtime acceptance; no OS rebuild is involved.
