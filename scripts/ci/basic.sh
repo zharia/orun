@@ -167,8 +167,8 @@ grep -Fq "'Cargo.lock', 'crates/**/Cargo.lock'" .github/workflows/ws10-redox-sft
 grep -Fq 'Enforce committed Cargo lockfiles' .github/workflows/ws10-redox-sftp-guest.yml
 
 grep -q 'Record Redox build fingerprint for resumable cache' .github/workflows/build-redox.yml
-grep -Fq 'actions/cache/save@v4' .github/workflows/ws10-redox-sftp-guest.yml
-grep -Fq 'steps.package-build.outcome == '\''success'\''' .github/workflows/ws10-redox-sftp-guest.yml
+! grep -Fq 'actions/cache/save@v4' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'Build Redox is the sole cache writer' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'scripts/ci/install-redox-guest-prerequisites.sh' .github/workflows/ws10-redox-sftp-guest.yml
 bash -n scripts/ci/install-redox-guest-prerequisites.sh
 python3 - <<'PY'
@@ -182,7 +182,7 @@ manifest = [
     '            !.cache/redox/build/podman',
     '            !.cache/redox/build/x86_64/desktop/harddrive.img',
 ]
-for label, workflow, expected_count in [('producer', producer, 2), ('consumer', consumer, 2)]:
+for label, workflow, expected_count in [('producer', producer, 2), ('consumer', consumer, 1)]:
     lines = workflow.splitlines()
     starts = [i for i, line in enumerate(lines) if line.strip() == '.cache/redox']
     assert len(starts) >= expected_count, f'{label} cache manifest missing'
