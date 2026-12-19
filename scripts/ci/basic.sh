@@ -262,6 +262,8 @@ def cache_manifest(source, step_name):
     section = source.split(step_name, 1)[1].split('key:', 1)[0]
     return [line.strip() for line in section.split('path: |', 1)[1].splitlines() if line.strip()]
 assert cache_manifest(producer, 'Restore Redox source and build cache') == cache_manifest(workflow, 'Restore compatible Redox build cache'), 'guest restore exclusions must exactly match producer cache path manifest'
+legacy = Path('.github/workflows/ws10-redox-guest-integration.yml').read_text()
+assert cache_manifest(producer, 'Restore Redox source and build cache') == cache_manifest(legacy, 'Restore compatible Redox build cache'), 'legacy guest restore exclusions must exactly match producer cache path manifest'
 PY
 ! grep -q '^  push:' .github/workflows/ws10-redox-guest-integration.yml
 grep -A5 '^  workflow_dispatch:' .github/workflows/build-redox.yml | grep -Fq 'build_reason:'
