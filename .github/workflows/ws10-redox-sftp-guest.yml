@@ -39,11 +39,12 @@ jobs:
         with:
           path: |
             .cache/redox
-            .cache/redox-base.oci.tar
+            !.cache/redox/build/podman/.cache/sccache
+            !.cache/redox/build/x86_64/desktop/harddrive.img
           key: ws10-redox-build-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
-            ws10-redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
-            redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
+            ws10-redox-build-${{ runner.os }}-
+            redox-build-${{ runner.os }}-
       - name: Install CI build and guest-test prerequisites
         shell: bash
         run: |
@@ -62,7 +63,7 @@ jobs:
           if [[ -d .cache/redox/.git ]]; then
             if ! bash engineering/cache/validate-redox.sh .cache/redox; then
               echo "Discarding incompatible Redox source cache and rebuilding from the pinned configuration." >&2
-              rm -rf .cache/redox .cache/redox-base.oci.tar
+              rm -rf .cache/redox
             fi
           else
             echo "No Redox source cache restored; prepare.sh will fetch the pinned source."
@@ -91,9 +92,6 @@ jobs:
                 rm -rf .cache/redox/build
               fi
             fi
-          fi
-          if [[ -s .cache/redox-base.oci.tar ]]; then
-            podman load --input .cache/redox-base.oci.tar
           fi
       - name: Resolve latest successful compatible Redox base image
         id: base
@@ -253,10 +251,9 @@ jobs:
           # It carries Cargo registry, Git checkouts and compiler/tool caches.
           mkdir -p build/podman
           rm -rf repo
-          # The restored OCI image is valid, but this fresh runner has no
-          # build/container.tag. Register the cached image with Redox's build
-          # system before invoking a package target; otherwise its prerequisite
-          # deletes the restored image and rebuilds from Docker Hub.
+          # The base OCI image is intentionally not cached: it is rebuilt from
+          # the pinned Containerfile when absent. If a runner already has it,
+          # register it with Redox's build system before invoking a package target.
           if podman image exists redox-base; then
             mkdir -p build
             make container_touch \
@@ -307,21 +304,6 @@ jobs:
           (cd repo && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           rm -rf "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
           cp -a repo "$GITHUB_WORKSPACE/.cache/orun-sftp-package-repo"
-      - name: Export Redox base container image for reusable cache
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p .cache
-          if command -v podman >/dev/null 2>&1 && podman image exists redox-base; then
-            if [[ ! -s .cache/redox-base.oci.tar ]]; then
-              podman save --format oci-archive --output .cache/redox-base.oci.tar redox-base || echo "Warning: could not export redox-base OCI cache." >&2
-            else
-              echo "Reusing the restored OCI archive; no redundant image export is needed."
-            fi
-          else
-            echo "No redox-base image is available to export."
-          fi
       - name: Record Redox build fingerprint for resumable cache
         if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
         shell: bash
@@ -510,18 +492,9 @@ jobs:
           path: .orun/evidence/
           if-no-files-found: warn
           retention-days: 14
-      - name: Save reusable Redox build cache
-        if: always() && steps.package-build.outcome == 'success' && hashFiles('.cache/redox/.git/HEAD') != '' && steps.redox-cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            .cache/redox
-            .cache/redox-base.oci.tar
-          key: ws10-redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.sha }}
-      - name: Report reusable cache footprint
+      - name: Report restored Redox cache footprint
         if: always()
         shell: bash
         run: |
           set -euo pipefail
-          du -sh .cache/redox .cache/redox-base.oci.tar 2>/dev/null || true
+          du -sh .cache/redox .cache/redox/build/* 2>/dev/null || true
