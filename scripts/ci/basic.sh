@@ -297,7 +297,7 @@ grep -q 'make "r.orun-sftp-daemon,--with-package-deps"' .github/workflows/ws10-r
 grep -q 'make container_touch' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'orun-sftp-package-repo-' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'pkg test' tests/redox/verify-sftp-guest.py
-grep -q 'pkg install orun-sftp-daemon' tests/redox/verify-sftp-guest.py
+grep -Fq 'pkg --yes install orun-sftp-daemon' tests/redox/verify-sftp-guest.py
 grep -q 'ion: pipeline execution error:' tests/redox/verify-sftp-guest.py
 grep -q '__ORUN_EXIT_STATUS__' tests/redox/verify-sftp-guest.py
 grep -Fq 'r"(\d+)"' tests/redox/verify-sftp-guest.py
