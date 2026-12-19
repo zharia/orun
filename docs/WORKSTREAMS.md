@@ -37,29 +37,17 @@ The product boundary is strict: Redox applications access remote SFTP filesystem
 - The initial profile lifecycle is single-session. Terminal transport loss leaves handles unusable; recovery requires daemon restart. In-process reconnect is deferred.
 - Host adapter, daemon configuration/secrets, Cookbook patch validation and Redox-target cross-compilation passed in [WS-10 host acceptance #50499771925](https://github.com/zharia/orun/actions/runs/50499771925) and [#50500625576](https://github.com/zharia/orun/actions/runs/50500625576). Basic Testing [#50502561012](https://github.com/zharia/orun/actions/runs/50502561012) and Integration Testing [#50502457569](https://github.com/zharia/orun/actions/runs/50502457569) passed the compact-cache and signing-key exclusion/migration checks.
 
-### Live guest acceptance — active, not yet accepted
+### Live guest acceptance — open
 
-The guest workflow consumes the existing checksum- and kernel-verified Redox image [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823); it MUST NOT build a new OS image. Current run [#50498222175](https://github.com/zharia/orun/actions/runs/50498222175) passed prerequisite installation, source validation, image resolution/download, checksum/kernel-ABI verification, checkout preparation and lockfile checks. Its cache restore missed because the available producer cache used an older path manifest. The job is rebuilding the Redox prefix toolchain from source; the latest logs show GCC13/libgcc compilation after the binutils stage. The SFTP daemon package and guest filesystem matrix have not started.
+The guest workflow reuses the accepted image [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823); it MUST NOT build a new OS image. The latest compact-cache run [#50509361411](https://github.com/zharia/orun/actions/runs/50509361411) restored the migrated cache, built and published the package, and passed host OpenSSH transport acceptance. It stopped before guest installation because the verifier assumed the SFTP daemon was absent from the image.
 
-This guest run uses source commit `36d9cd2d841172e0212ddd759547da1033a8d130`, so it predates the latest transport and verifier changes. If it completes, its compiled toolchain state can seed the corrected cache, but it cannot close the latest guest contract. A subsequent run must exercise current main.
+That assumption was false. The Build Redox build log for #50477156823 lists `orun-sftp-daemon` in the desktop image package set and records its extraction into the image. The current verifier now confirms the package is installed in the baseline guest, configures/tests the remote repository, removes the image-provided package with `pkg --yes remove`, verifies its absence from both the package list and filesystem, then installs it from the remote test repository with `pkg --yes install`. This tests package retrieval and installation without an OS rebuild.
 
-The complete guest gate requires, in one unmodified guest:
-
-1. Install and start the signed SFTP daemon package.
-2. Reject an incorrect host key and authenticate successfully with the pinned host key.
-3. Register the scheme and list the remote directory.
-4. Prove root confinement, outside-root symlink rejection and dangling-link handling.
-5. Prove remote `stat` and `lstat` semantics.
-6. Read a host-created file and write/read back a guest-created file.
-7. Exercise absolute and relative rename independently, with read-back and source-removal checks.
-8. Verify truncate, append ordering, unlink, mkdir and rmdir.
-9. Preserve per-operation evidence and host/guest diagnostics.
-
-Do not substitute host tests, cross-compilation, package publication or an early guest boot for this live acceptance.
+The full live guest gate remains open. It requires, in one disposable guest: package removal/reinstallation; wrong-host-key rejection; valid pinned-host-key authentication; scheme registration and listing; root confinement and symlink/dangling-link handling; stat/lstat; host-to-guest read and guest-to-host write/read-back; independent absolute and relative rename; truncate; append ordering; unlink; mkdir; and rmdir. Preserve per-operation evidence and host/guest diagnostics. Do not substitute host tests, cross-compilation, package publication or an early guest boot for live acceptance.
 
 ### Cache hand-off
 
-The old Build Redox cache [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823) was created with a broad path manifest that included recipe sources and archives; it is not compatible with the current guest cache. The guest workflow now emits `scripts/redox/sftp-cache-paths.txt` and uses that exact compact path list for both restore and save. It retains the Redox prefix, container `/root` toolchain, host build tools and only the SFTP dependency target trees, excluding unrelated desktop package outputs, mutable sccache and the disk image. A one-time fallback can restore the previous broad guest cache from run #50498222175 if it was saved, then seed the compact cache. The current workflow also saves the compact cache whenever its provenance fingerprint is available, including after a failed package/guest step, to retain successful intermediate work. Basic Testing [#50503797362](https://github.com/zharia/orun/actions/runs/50503797362) and Integration Testing [#50503776745](https://github.com/zharia/orun/actions/runs/50503776745) passed the cache-manifest, signing-key exclusion/migration and resumable partial-cache assertions. Measure the compact archive and verify a later restore hit before closing TD-012; the historical 14.9 GB archive is a quota risk, not the proven cause of the miss.
+Migration [#50509069762](https://github.com/zharia/orun/actions/runs/50509069762) restored the legacy broad cache, removed both package-signing key files, validated and saved the compact SFTP cache, purged one legacy cache entry and queued the current guest run. The compact archive was about 2.9 GB compressed; the consuming guest restored it successfully via the migration restore key, with an uncompressed tree of about 7.8 GB. This was a restore-key match, not an exact cache hit; retain TD-012 until an exact-key restore is demonstrated.
 
 ## Cross-workstream dependencies
 
