@@ -33,4 +33,11 @@ A new image may be built only where the requested task expressly requires an OS-
 
 ## Enforcement
 
-Basic CI statically checks that the image producer and guest workflows have no push trigger, that image builds require an explicit reason, that downstream verification downloads the published image, and that guest workflows do not invoke the full image-build command. These checks are mandatory regression guards.
+Basic CI scans every workflow and permits the full image-build command only in `.github/workflows/build-redox.yml`. It verifies that the image producer is manual-only with a required reason, boot and guest push triggers are limited to their dedicated sentinel files, downstream verification downloads the published image, and guest workflows never invoke `scripts/redox/build.sh` or `make all`. These checks are mandatory regression guards.
+
+
+## Source/build cache is not the OS image
+
+The source/build cache is a separate optimisation. It contains Redox source metadata and compiled Cookbook/toolchain outputs used to package Ọ̀run's SFTP daemon. It is not a bootable OS image and is never used as a substitute for the published disk-image artifact. Cache misses may cause package dependencies to be fetched or compiled again, but must not trigger the full OS build.
+
+The producer and guest consumer use the identical cache path manifest. It excludes pinned per-recipe source checkouts, the entire Podman graphroot (including OCI layers and sccache), and the final disk image. The Podman base container is recreated from its pinned Containerfile when absent. The guest workflow may save a compatible source/build cache only after the SFTP package and recursive dependencies build successfully. This cache write does not create or modify a Redox disk image.
