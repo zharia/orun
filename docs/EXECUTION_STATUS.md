@@ -1,8 +1,8 @@
 # Execution status
 
-**As of:** 2026-12-19 01:19 UTC
+**As of:** 2026-12-19 01:22 UTC
 **Canonical branch:** `main`  
-**Observed HEAD:** `8906ba8cf8ec6205c90d6affabe4f48b51db9414`
+**Observed HEAD:** `162e523926ab9bd729cc91d56838a1f25107ba30`
 
 This file is the concise, current execution record. Milestone completion is evidence-based; a successful source build, host test, cross-compile or workflow configuration check is not a substitute for live guest acceptance.
 
@@ -67,3 +67,8 @@ The final provenance collector now refuses to report success with an empty `dpkg
 ## Documentation reconciliation — 2026-12-19 01:19 UTC
 
 The current M1/WS-10 run matrix has been propagated to the roadmap, sprint plan, workstream index, Redox/QEMU golden-path specification and SFTP scheme specification. Historical diagnostic entries remain as chronology; their current-state summaries now point to #50415412713 (active cold build), #50423253019 (pending consolidated pinned-container/provenance build), #50423286778 (Basic pass), #50423286815 (Integration pass) and #50423252900 (WS-10 host acceptance pass). The Pages site and ten-image manual screenshot review remain accepted at #50420799641.
+
+
+## Patch-hygiene correction — 2026-12-19 01:22 UTC
+
+Basic Testing #50423522815 identified a single trailing-space Markdown line break in this execution record. The line break was removed; the rerun [#50423582081](https://github.com/zharia/orun/actions/runs/50423582081) passed patch hygiene, shell/provenance checks and focused Rust tests. Engineering acceptance [#50423582104](https://github.com/zharia/orun/actions/runs/50423582104) also passed. No source-code defect was implicated.
