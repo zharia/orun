@@ -59,7 +59,14 @@ fi
 
 # Capture the exact build-container image, parent reference, package manifest,
 # apt source configuration and toolchain versions into the uploaded evidence.
-bash "$ORUN_ROOT/scripts/redox/capture-container-provenance.sh" "$evidence" "$REDOX_CHECKOUT" || true
+# A successful image is not publishable without a complete provenance record.
+# Failed builds still attempt best-effort capture so their diagnostics survive.
+if [[ "$build_status" -eq 0 ]]; then
+  bash "$ORUN_ROOT/scripts/redox/capture-container-provenance.sh" "$evidence" "$REDOX_CHECKOUT" \\
+    || die "refusing to publish a successful Redox image without complete container provenance"
+else
+  bash "$ORUN_ROOT/scripts/redox/capture-container-provenance.sh" "$evidence" "$REDOX_CHECKOUT" || true
+fi
 
 finished="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 duration="$(( $(date +%s) - started_epoch ))"
