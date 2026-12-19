@@ -37,7 +37,8 @@
       ],
       "inputs": [
         "config/redox.env",
-        "scripts/redox/patch-orbutils-recipe.py"
+        "scripts/redox/patch-orbutils-recipe.py",
+        "tests/engineering/test_orbutils_recipe_patch.py"
       ],
       "outputs": [
         "Pinned and themed OrbUtils Cookbook package"
