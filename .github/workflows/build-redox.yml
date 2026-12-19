@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       upload_image:
-        description: Upload the built Redox disk image as a workflow artifact
+        description: Publish the newly built Redox disk image for downstream reuse
         required: true
         type: boolean
         default: true
@@ -185,5 +185,5 @@ jobs:
           name: redox-x86_64-desktop-${{ github.run_id }}
           path: .cache/redox/build/x86_64/desktop/harddrive.img
           if-no-files-found: warn
-          retention-days: 7
+          retention-days: 30
           compression-level: 0
