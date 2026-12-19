@@ -560,4 +560,5 @@ grep -Fq 'hashFiles(' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'podman save --format oci-archive' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'podman load --input' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'redox-base.oci.tar' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'sha256sum "$(basename "$image_archive")" > "$(basename "$image_archive").sha256"' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -Fq 'bash scripts/redox/build.sh' .github/workflows/ws10-redox-sftp-guest.yml
