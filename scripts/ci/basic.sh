@@ -253,6 +253,16 @@ grep -Fq 'actions/download-artifact@v4' .github/workflows/redox-boot-verificatio
 grep -Fq 'actions/download-artifact@v4' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'redox-x86_64-desktop-' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'REDOX_IMAGE_REUSE_POLICY.md' docs/specifications/README.md
+python3 - <<'PY'
+from pathlib import Path
+import re
+for path in Path('.github/workflows').glob('*.yml'):
+    if path.name == 'build-redox.yml':
+        continue
+    text = path.read_text()
+    assert 'bash scripts/redox/build.sh' not in text, f'{path} must not invoke the full Redox image builder'
+    assert not re.search(r'(?m)^\\s*make\\s+all(?:\\s|$)', text), f'{path} must not invoke make all'
+PY
 ! grep -Eq 'scripts/redox/build\.sh|make all' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -Eq 'scripts/redox/build\.sh|make all' .github/workflows/ws10-redox-guest-integration.yml
 # No source-code path is allowed to trigger the expensive guest boot. The
