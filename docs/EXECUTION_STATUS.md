@@ -14,7 +14,7 @@
 | Website build, browser QA and deployment | **Accepted** | Pages [#50420799641](https://github.com/zharia/orun/actions/runs/50420799641); browser checks passed, ten screenshots inspected and deployed site verified. |
 | WS-10 host adapter / libssh2 | **Accepted** | [#50485393006](https://github.com/zharia/orun/actions/runs/50485393006) passed. |
 | WS-10 live Redox guest | **Open** | Existing image is resolved and verified by the guest workflow. Full package installation, authentication, confinement and filesystem-operation matrix still needs a passing run. |
-| Redox source/build cache | **Open** | Previous 14.8 GB cache was not restored by guest acceptance. Corrected path manifest now excludes Podman graphroot, recipe source trees and disk image; guest can save a compact cache after successful package compilation. Actual cache size/hit still needs evidence. |
+| Redox source/build cache | **Compact manifest aligned; guest cache seed pending** | Build Redox restore/save and WS-10 guest restore/save now use the same compact manifest, excluding Podman graphroot, pinned recipe source trees and the final disk image. A successful guest package build seeds the compact guest cache; the next run must prove a cache hit. No Redox image rebuild is required. |
 | Build provenance TD-010 | **Partially complete** | Existing image checksum and core provenance are verified. Its artifact lacks package/container manifest and capture-status files. Collector and regression fixture are corrected; real-container manifest output remains unverified. |
 | M0 governance/licensing | **Blocked on owner decision** | Proposed licence/governance and security residual-risk dispositions require explicit approval; no approval is inferred. |
 | S03–S06 platform capabilities | **Planned, not implemented** | Machine identity, authoritative state, host admission and migration remain subsequent roadmap phases, not falsely marked complete. |
@@ -33,26 +33,34 @@ This image remains the baseline for all current guest acceptance. No rebuild is 
 
 Host adapter and libssh2 acceptance passed in [#50485393006](https://github.com/zharia/orun/actions/runs/50485393006).
 
-The earlier guest attempt [#50482122384](https://github.com/zharia/orun/actions/runs/50482122384) timed out during toolchain/package bootstrap before the guest matrix. The sentinel rerun [#50484386552](https://github.com/zharia/orun/actions/runs/50484386552) remained reported as active in prerequisite installation long after its start, indicating a stale or stalled run rather than useful progress. Its workflow definition has now been corrected to:
+The earlier guest attempt [#50482122384](https://github.com/zharia/orun/actions/runs/50482122384) timed out during toolchain/package bootstrap before the guest matrix. The sentinel rerun [#50484386552](https://github.com/zharia/orun/actions/runs/50484386552) was cancelled after roughly two hours compiling the package's LLVM prerequisite; the guest filesystem matrix never started. Its workflow definition has now been corrected to:
 - inspect actual commands and libraries before invoking APT, instead of treating every package absent from dpkg as missing;
 - install only missing prerequisites with bounded APT operations;
 - cancel a stale guest run when a newer explicit sentinel run supersedes it;
 - reuse the published disk image and verify its checksum/kernel ABI;
 - compile only the SFTP package and recursive dependencies, never the full OS image;
-- seed a reusable source/build cache only after successful package compilation.
+- seed a compact source/build cache only after successful package compilation, using the exact same cache path manifest as the producer and restore consumer.
 
 A fresh sentinel-triggered run is required to validate these changes. The guest matrix is not accepted until all operations pass in an unmodified Redox guest: package installation/startup, wrong-host-key rejection, valid authentication, scheme registration/listing, confinement and symlink behaviour, host/guest read-write, absolute/relative rename, truncate/append ordering, unlink, mkdir and rmdir.
+
+## Cache manifest and guest retry correction — 2026-12-19 14:12 UTC
+
+The cache investigation found a concrete versioning defect, not merely a cache-key prefix problem. GitHub Actions computes cache compatibility from both the key and the declared path manifest. The producer's restore manifest excluded the entire Podman graphroot while its save manifest excluded only nested sccache; the guest consumer also had a different exclusion list. The static CI guard correctly exposed this mismatch.
+
+The producer restore/save and guest restore/save manifests are now aligned exactly. Both exclude the Podman graphroot, pinned recipe source trees/archives and the separately published disk image. The guest workflow may seed its own compact cache only after the SFTP package build succeeds; subsequent guest runs restore its guest-specific key first and then fall back to the producer namespace. The full guest run was cancelled during LLVM package-toolchain compilation before the guest matrix, so it is not acceptance evidence. No OS image build was invoked or is required for this correction.
 
 ## Source/build cache diagnosis and correction
 
 The previous Build Redox run restored 14,877,738,546 bytes and saved 14,878,510,430 bytes. Its cache diagnostics measured 41 GiB uncompressed, including a 7.9 GiB `.cache/redox/build/podman` graphroot. The old cache manifest excluded only the nested sccache directory, so it unintentionally retained the Podman OCI layers despite the documentation saying the base container was not cached. The guest consumer then reported `Cache not found`; it had to bootstrap package toolchain dependencies again.
 
-The producer and guest consumer now use the same path manifest, excluding:
+The cache miss had two related causes: the producer's restore and save steps had diverged, and the guest consumer's path manifest did not match the producer. GitHub cache versioning includes the path manifest, so a matching key prefix cannot overcome different include/exclude paths. The old archive also retained the 7.9 GiB Podman graphroot and was too large to be a reliable shared cache.
+
+The producer restore/save and guest restore/save now use the identical compact manifest, excluding:
 - pinned recipe source checkouts and source archives;
 - the entire Podman graphroot, including OCI layers and sccache;
-- the final disk image, which is a separate immutable artifact.
+- the final disk image, which remains a separate immutable artifact.
 
-The guest workflow may save this source/build cache after the SFTP package build succeeds. This cache is independent of the Redox disk image and cannot trigger an OS build. The corrected archive size, successful save and a subsequent consumer cache hit remain unverified.
+Build Redox seeds the shared cache when an explicitly authorised image build occurs; a successful WS-10 package build can also seed its own compact cache key. Both cache paths are independent of the Redox disk image and neither guest package compilation nor cache maintenance invokes the OS image build. The compact archive size and a subsequent consumer cache hit remain unverified.
 
 ## Build provenance TD-010
 
