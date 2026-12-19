@@ -60,7 +60,8 @@ grep -Fq 'capture-container-provenance.sh' scripts/redox/build.sh
 grep -Fq 'capture-container-provenance.sh' scripts/redox/build.sh
 grep -Fq '1c2fd3096624441883bc13fd646c376664b3ee8a990fde0f6246e567349512e9' patches/redox/0005-pin-debian-build-container.patch
 grep -Fq 'snapshot.debian.org/archive/debian/20261218T000000Z' patches/redox/0005-pin-debian-build-container.patch
-bash -n scripts/redox/capture-container-provenance.sh
+bash -n scripts/redox/capture-container-provenance.sh scripts/ci/test-container-provenance.sh
+bash scripts/ci/test-container-provenance.sh
 grep -Fq 'redact_urls()' scripts/redox/capture-container-provenance.sh
 grep -Fq 'REDACTED' scripts/redox/capture-container-provenance.sh
 grep -Fq 'dpkg-query -W' scripts/redox/capture-container-provenance.sh
