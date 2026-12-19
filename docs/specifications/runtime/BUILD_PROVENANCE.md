@@ -82,7 +82,7 @@ The preflight fetches the exact pinned snapshot Release files and verifies that 
 
 Enforcement:
 
-- `.github/workflows/build-redox.yml` is `workflow_dispatch` only. It has no `push`, `pull_request`, schedule or `workflow_run` trigger. Every dispatch requires a task-specific `build_reason`; the operator must deliberately choose to run it.
+- `.github/workflows/build-redox.yml` is `workflow_dispatch` only. It has no `push`, `pull_request`, schedule or `workflow_run` trigger. Every dispatch requires a task-specific `build_reason`; the operator must deliberately choose to run it. The workflow passes this reason to `build.sh`, which records it as `build_authorization_reason` in `run.env` and in the workflow summary.
 - Boot and guest acceptance workflows may run after an explicitly dispatched successful image build, or by explicit manual dispatch. Ordinary source pushes cannot start them.
 - Guest acceptance resolves the latest successful, unexpired image artifact whose Redox configuration and pinned kernel ABI match the current checkout. It downloads that image and verifies its SHA-256 against the build evidence before booting or modifying a test copy.
 - The canonical image is the `redox-x86_64-desktop-<build-run-id>` workflow artifact, retained for 30 days. Build evidence is retained separately. Consumers must use the resolver and checksum verification; they must not invoke `scripts/redox/build.sh` or `make all`.
