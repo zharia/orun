@@ -1,8 +1,8 @@
 # Execution status
 
-**As of:** 2026-12-19 00:35 UTC  
+**As of:** 2026-12-19 00:43 UTC  
 **Canonical branch:** `main`  
-**Observed HEAD:** `60e9b6427d51aa701deeaa2e0e38d19272daecfd`
+**Observed HEAD:** `403fd85333ccd1e8192c6a33b62dc0def0f07352`
 
 This file is the concise, current execution record. Milestone completion is evidence-based; a successful source build, host test, cross-compile or workflow configuration check is not a substitute for live guest acceptance.
 
@@ -15,7 +15,7 @@ This file is the concise, current execution record. Milestone completion is evid
 | WS-10 — Redox SFTP client scheme | **Host acceptance green; live guest acceptance pending** | Host/adapter workflow [#50416027134](https://github.com/zharia/orun/actions/runs/50416027134) passed. The consolidated guest workflow must still prove package installation, host-key rejection and authentication, scheme registration, confinement, read/write, rename, truncate, append ordering, unlink, mkdir and rmdir on the ABI-compatible guest. |
 | Redox build-cache correction | **Implemented; compact-cache validation pending** | Commit `7c7f477` invalidates only cached `build/fstools` when the workspace-boundary patch hash changes. The 11.8 GB cache archive from #50349038770 exceeded GitHub's default 10 GB repository cache allowance; the subsequent cache miss is consistent with quota eviction. The current cache policy removes the base OCI tar, final disk image, host Cargo registry/git caches and mutable sccache from the cache payload. Build Redox is now the sole cache writer; WS-10 workflows restore the canonical cache with a broad compatible prefix and no longer create duplicate full-cache entries. New policy build [#50418977306](https://github.com/zharia/orun/actions/runs/50418977306) is pending behind the active cold build. Actual post-change cache size is not yet measured.
 | Public website browser acceptance | **Browser gate implemented; first run found/fixed a nav-state defect; rerun active** | Pages run [#50418508556](https://github.com/zharia/orun/actions/runs/50418508556) built successfully but the browser test found the navigation summary's `aria-expanded` state was not initialised. `BaseLayout.astro` now binds the initial DOM as well as Astro-swapped pages, and the test waits for native disclosure state changes. Rerun [#50419148458](https://github.com/zharia/orun/actions/runs/50419148458) is active. Screenshot inspection and deployment remain pending.
-| Basic / engineering / integration checks | **Latest validation pending** | At the latest observed code state, Basic Testing [#50419204017](https://github.com/zharia/orun/actions/runs/50419204017) is running. Integration Testing [#50419148547](https://github.com/zharia/orun/actions/runs/50419148547) passed. Earlier Engineering and Integration checks on the website source and cache-correction commits passed; cancelled runs were superseded by newer commits. |
+| Basic / engineering / integration checks | **Latest validation pending** | At the latest observed code state, Basic Testing [#50420063172](https://github.com/zharia/orun/actions/runs/50420063172) is running. Integration Testing [#50420063248](https://github.com/zharia/orun/actions/runs/50420063248) passed. Earlier Engineering and Integration checks on the website source and cache-correction commits passed; cancelled runs were superseded by newer commits. |
 
 ## Build findings and corrective actions
 
@@ -45,3 +45,8 @@ The public roadmap now reflects the actual Redox build and SFTP guest status rat
 ## Cache quota correction — 2026-12-19
 
 The prior cache save reported 11,815,989,905 bytes. GitHub's default Actions cache storage is 10 GB per repository and evicts least-recently-used entries when the configured limit is exceeded; the cache miss on the next build is consistent with that policy. The workflow now caches only the reusable Redox source/build tree, excluding the OCI base archive, final disk image, host Cargo registries and mutable sccache. Build Redox is the only cache writer; the two WS-10 guest workflows restore from its broad prefix. The next build reports per-directory sizes so the remaining payload can be reduced if it still exceeds the configured quota. No billing/storage-limit increase was made.
+
+
+## Verified website photography
+
+The three incomplete photo-credit records have been resolved in `docs/design/WEBSITE.md` and the rendered pages. The homepage hero now credits Taylor Vick, the security operations hero credits the imgix Unsplash contributor account shown on the source page, and the Why-page parallax image now uses a verified power-grid photograph by Maxim Tolchinskiy. The updated browser suite checks visible credits and actual parallax image loading; deployment is pending in Pages run #50420063008.
