@@ -383,6 +383,8 @@ git diff --quiet "$sftp_source_revision" HEAD -- \
 grep -q 'LIBSSH2_SYS_USE_PKG_CONFIG=1' patches/redox/0002-orun-sftp-daemon-package.patch
 grep -q 'libssh2_guest_transport' tests/redox/verify-sftp-guest.py
 grep -Fq 'Verify patched libssh2 source flags' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'GITHUB_SHA' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'Pinned' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'status=unavailable' .github/workflows/ws10-redox-sftp-guest.yml
 python3 - <<'PY'
 from pathlib import Path
