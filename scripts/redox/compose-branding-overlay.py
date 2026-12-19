@@ -94,7 +94,7 @@ def compose(bundle: Path, output: Path) -> None:
         "note": "Staged overlay tree only; not installed into or merged with a Redox image.",
     }
     (output / "composition-manifest.json").write_text(
-        json.dumps(composition, sort_keys=True, indent=2) + "\\n", encoding="utf-8"
+        json.dumps(composition, sort_keys=True, indent=2) + "\n", encoding="utf-8"
     )
 
 
