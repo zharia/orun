@@ -1,6 +1,6 @@
 diff --git a/mk/podman.mk b/mk/podman.mk
 --- a/mk/podman.mk
 +++ b/mk/podman.mk
-@@ -24,1 +24,1 @@
+@@ -34,1 +34,1 @@
 -PODMAN_VOLUMES=--volume $(ROOT):$(CONTAINER_WORKDIR)$(PODMAN_VOLUME_FLAG) --volume $(PODMAN_HOME):/root$(PODMAN_VOLUME_FLAG)
 +PODMAN_VOLUMES=--volume $(ROOT):$(CONTAINER_WORKDIR)$(PODMAN_VOLUME_FLAG) --volume $(PODMAN_HOME):/root$(PODMAN_VOLUME_FLAG) --volume /etc/ssl/certs:/etc/ssl/certs:ro
