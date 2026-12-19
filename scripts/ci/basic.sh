@@ -233,7 +233,7 @@ with tempfile.TemporaryDirectory() as temporary_directory:
     environment = os.environ.copy()
     environment['GITHUB_OUTPUT'] = str(output)
     subprocess.run(['bash', 'scripts/redox/emit-sftp-cache-paths.sh'], env=environment, check=True)
-    expected_output = 'paths<<ORUN_SFTP_CACHE_PATHS\\n' + '\\n'.join(compact) + '\\nORUN_SFTP_CACHE_PATHS\\n'
+    expected_output = 'paths<<ORUN_SFTP_CACHE_PATHS\n' + '\n'.join(compact) + '\nORUN_SFTP_CACHE_PATHS\n'
     assert output.read_text() == expected_output, 'cache path emitter output differs from the manifest'
 assert 'scripts/redox/emit-sftp-cache-paths.sh' in consumer
 assert 'path: ${{ steps.sftp-cache-paths.outputs.paths }}' in consumer
