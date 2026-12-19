@@ -121,6 +121,6 @@ The producer's cache manifest has now been narrowed to exclude pinned `recipes/*
 
 ## Cache boundaries and reuse
 
-The reusable source/build cache is not the Redox OS image. It retains compiled Cookbook/toolchain outputs needed to build Ọ̀run packages, while excluding recipe source checkouts, the Podman graphroot (OCI layers and sccache), and the final disk image. The image is published as its own immutable artifact with SHA-256 and kernel provenance. Guest acceptance resolves, downloads and verifies that artifact independently of the source/build cache.
+The reusable source/build cache is not the Redox OS image. It retains compiled Cookbook/toolchain outputs needed to build Ọ̀run packages, while excluding recipe source checkouts, mutable sccache contents (while retaining the `build/podman` container `/root` toolchain home), and the final disk image. The image is published as its own immutable artifact with SHA-256 and kernel provenance. Guest acceptance resolves, downloads and verifies that artifact independently of the source/build cache.
 
 Build Redox and the WS-10 guest consumer share an identical cache path manifest. The guest consumer may seed a cache after a successful SFTP package build; a cache miss only affects package compilation time. It must never fall back to a full OS image build. The cache remains unverified until the workflow reports a real restored key and its matched-key/size evidence.
