@@ -15,6 +15,14 @@ source_url="https://raw.githubusercontent.com/${repo_path}/${REDOX_REVISION}/pod
 curl --fail --silent --show-error --location --retry 2 --retry-delay 1 \
   "$source_url" -o "$tmp/podman/redox-base-containerfile"
 
+# Validate the pinned snapshot metadata before any expensive Redox build starts.
+curl --fail --silent --show-error --location --retry 2 --retry-delay 1 \
+  "https://snapshot.debian.org/archive/debian/20261218T000000Z/dists/trixie/Release" -o /dev/null
+curl --fail --silent --show-error --location --retry 2 --retry-delay 1 \
+  "https://snapshot.debian.org/archive/debian/20261218T000000Z/dists/trixie-updates/Release" -o /dev/null
+curl --fail --silent --show-error --location --retry 2 --retry-delay 1 \
+  "https://snapshot.debian.org/archive/debian-security/20261218T000000Z/dists/trixie-security/Release" -o /dev/null
+
 patch_file="$ROOT/patches/redox/0005-pin-debian-build-container.patch"
 patch --dry-run --silent -p1 -d "$tmp" < "$patch_file"
 patch --silent -p1 -d "$tmp" < "$patch_file"
