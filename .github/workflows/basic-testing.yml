@@ -44,6 +44,10 @@ jobs:
           grep -Fq 'make -C "$REDOX_CHECKOUT" "r.orbutils"' scripts/redox/build-orbutils-package.sh
           ! grep -Eq 'scripts/redox/build\.sh|make all|harddrive\.img|make image' scripts/redox/build-orbutils-package.sh
           grep -Fq 'ORUN_PACKAGE_BUILD_REASON' scripts/redox/build-orbutils-package.sh
+          grep -Fq 'ORUN_PACKAGE_ONLY=1' scripts/redox/build-orbutils-package.sh
+          grep -Fq 'ORUN_PACKAGE_ONLY' scripts/redox/prepare.sh
+          grep -Fq 'build/container.tag' scripts/redox/build-orbutils-package.sh
+          grep -Fq 'ensure-container-toolchain.sh' scripts/redox/build-orbutils-package.sh
           grep -Fq 'workflow_dispatch:' .github/workflows/build-orbutils-package.yml
           grep -Fq 'bash scripts/redox/build-orbutils-package.sh' .github/workflows/build-orbutils-package.yml
           grep -Fq '!.cache/redox/build/x86_64/desktop/harddrive.img' .github/workflows/build-orbutils-package.yml
