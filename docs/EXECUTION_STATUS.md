@@ -108,4 +108,4 @@ The host OpenSSH transport contract now runs in an independent GitHub Actions jo
 
 **Safety:** no Redox checkout preparation, Podman/Make/QEMU invocation, OS-image rebuild, host configuration change or accepted-image mutation was performed.
 
-**Validation:** Basic Testing for commit `200c74f588f7b5d4f80229ee8510817cf71276ab` was still running at the time of this update. Earlier M8 foundation Basic Testing and Engineering acceptance passed; the new L1/L2 test suite is awaiting its own completed CI result.
+**Validation:** Basic Testing for commit `200c74f588f7b5d4f80229ee8510817cf71276ab` found a composition-manifest serialization defect: the L2 JSON writer emitted a literal backslash-n after the closing object. The failing regression test exposed it; the writer now emits a real newline in commit `dc23d5c779751c63c6bedafad0f2e15846321801`. The corrected L1/L2 suite is being rerun. Earlier M8 foundation Basic Testing and Engineering acceptance passed.
