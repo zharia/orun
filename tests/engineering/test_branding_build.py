@@ -108,7 +108,7 @@ class BrandingBuildTests(unittest.TestCase):
             bundle_link.symlink_to(real_bundle, target_is_directory=True)
             result = self.run_command(OVERLAY, "--bundle", bundle_link, "--output", output)
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("bundle directory must not be a symlink", result.stderr)
+            self.assertIn("L1 bundle path contains a symlink", result.stderr)
 
     def test_overlay_rejects_symlinked_output_root(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -120,7 +120,7 @@ class BrandingBuildTests(unittest.TestCase):
             output_link.symlink_to(output_target, target_is_directory=True)
             result = self.run_command(OVERLAY, "--bundle", bundle, "--output", output_link)
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("output must not be a symlink", result.stderr)
+            self.assertIn("overlay output path contains a symlink", result.stderr)
             self.assertEqual(list(output_target.iterdir()), [])
 
     def test_overlay_rejects_duplicate_targets(self):
