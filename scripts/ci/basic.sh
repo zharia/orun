@@ -256,7 +256,7 @@ assert 'timeout-minutes: 120' in workflow
 assert 'timeout 8m sudo apt-get' in workflow and 'timeout 20m sudo env DEBIAN_FRONTEND=noninteractive apt-get install' in workflow
 assert 'dpkg-query -W' in workflow and 'missing[@]' in workflow
 assert 'cache-matched-key' in workflow and 'redox_cache_hit=' in workflow
-assert 'Largest Redox cache directories' in workflow and 'Largest Redox cache files' in workflow
+assert 'Largest cached paths' in workflow and 'find .cache/redox/recipes' in workflow
 PY
 ! grep -q '^  push:' .github/workflows/ws10-redox-guest-integration.yml
 grep -A5 '^  workflow_dispatch:' .github/workflows/build-redox.yml | grep -Fq 'build_reason:'
