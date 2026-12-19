@@ -60,6 +60,7 @@ WS-10 is an **outbound SFTP client scheme for Redox**: Redox applications access
 - Preserve exact host-key pinning, password/secret-file protections, root confinement, symlink safety, correct POSIX mutation semantics and bounded failure behaviour.
 - SFTP is optional auxiliary tooling. It must never become a prerequisite for the Redox/QEMU golden path.
 - The host OpenSSH contract and adapter tests are necessary but do not replace live acceptance in an unmodified Redox guest. See [the SFTP specification](docs/specifications/storage/REDOX_SFTP_CLIENT_SCHEME.md) and [acceptance guide](docs/engineering/ACCEPTANCE.md).
+- **Redox pkgutils semantics are not POSIX package-manager semantics.** Before using package operations in guest automation, inspect the exact pinned pkgutils source. `pkg remove` resolves reverse dependencies and may plan a broad dependent-package cascade; never use it to simulate a clean install when the target is part of the image's dependency graph. For an image-provided package, validate repository delivery with a targeted `pkg --yes update <package>` and verify the resulting installed state/content (for example, a pre/post executable digest), not merely the CLI exit status: the pinned pkg CLI can print an error and still return zero.
 
 ## 5. Current milestone and open-work register
 
