@@ -83,6 +83,14 @@ The correction extends `0003-fstools-cargo-workspace-boundary.patch` to give `in
 The run successfully exported the OCI base container and saved its run-scoped cache (the cache archive completed at 100%; the earlier sccache archive failure belongs to #50344650215, not this run). It uploaded build diagnostics but no disk-image artifact. Both automatic post-build workflows were therefore correctly skipped because the build conclusion was failure; no QEMU boot or guest SFTP acceptance occurred. The next image build must pass before either acceptance gate can execute.
 
 
-## Execution status — 2026-12-19 00:25 UTC
+## Execution status — 2026-12-19 00:47 UTC
 
-The canonical live status, CI run references and acceptance boundary are maintained in [Execution status](EXECUTION_STATUS.md). Build Redox run [#50415412713](https://github.com/zharia/orun/actions/runs/50415412713) is active from the installer-GUI workspace correction commit; its cache restore missed and it is rebuilding cold. The cache-aware host-tool invalidation correction is committed at `7c7f4772ef9b69c35077242f05d9f44964d0b873`; its follow-up build [#50416027051](https://github.com/zharia/orun/actions/runs/50416027051) is queued behind the active build. Basic, Engineering, Integration and WS-10 host acceptance checks have passed on the relevant commits. No new image, QEMU persistence pass or full WS-10 guest pass is claimed. M1 and WS-10 remain open; M0 remains subject to owner/security decisions.
+The authoritative status, current CI evidence and acceptance boundary are maintained in [Execution status](EXECUTION_STATUS.md).
+
+- **M1:** Build Redox [#50415412713](https://github.com/zharia/orun/actions/runs/50415412713) is still active from a cold cache; the image has not yet been produced. The installer-GUI workspace defect is corrected. QEMU userspace and restart-persistence acceptance remain pending.
+- **WS-10:** host/adapter acceptance [#50416027134](https://github.com/zharia/orun/actions/runs/50416027134) passed. Full live-guest acceptance remains gated on the new ABI-compatible image.
+- **Cache:** the previous archive was 11.8 GB, above GitHub's default 10 GB repository allowance. The compact-cache policy excludes the OCI base archive, final disk image, host Cargo registries and sccache; Build Redox is the sole writer and WS-10 workflows restore from its broad prefix. Validation build [#50418977306](https://github.com/zharia/orun/actions/runs/50418977306) is queued behind the active cold build; the new archive size has not yet been measured.
+- **Website:** browser gate and first screenshot inspection passed; Pages [#50419376475](https://github.com/zharia/orun/actions/runs/50419376475) deployed successfully. The verified photo-credit refresh and expanded nine-screenshot browser suite are running in [#50420063008](https://github.com/zharia/orun/actions/runs/50420063008).
+- **CI:** Basic [#50420180435](https://github.com/zharia/orun/actions/runs/50420180435), Engineering [#50420180419](https://github.com/zharia/orun/actions/runs/50420180419) and Integration [#50420063248](https://github.com/zharia/orun/actions/runs/50420063248) passed.
+
+M0 remains blocked on explicit owner/security approval of the proposed Apache-2.0/DCO model and residual-risk dispositions. No licence or risk acceptance is inferred.
