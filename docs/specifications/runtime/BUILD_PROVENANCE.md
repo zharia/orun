@@ -104,3 +104,8 @@ The collector is corrected to use read-only `git -c safe.directory=<exact-checko
 The current image will not be rebuilt merely to regenerate missing metadata. The corrected collector's real-container output remains unverified until a future task explicitly authorises a new image build. TD-010 therefore remains partially open. The provider-managed GitHub runner and a unified transitive cookbook source SBOM also remain residual provenance limitations.
 
 The same successful image build restored a compatible cache archive of 14,877,738,546 bytes and saved a new archive of 14,878,510,430 bytes. The build evidence says `container_image_reused=false`: the source/build cache was restored, but the Redox OCI build container itself was recreated. Guest acceptance uses the separately published disk-image artifact and does not invoke the OS build.
+
+
+## Publication gate
+
+A successful image build is not publishable unless the provenance collector exits successfully and produces the required container package manifest, source/recipe/lockfile inventory, and capture-status records. `scripts/redox/build.sh` enforces this: collector failure after a successful `make all` fails the build before the image can be published. Failed builds still attempt best-effort provenance capture so diagnostic evidence is retained. This guard does not authorise a new image build; it applies only when a future task explicitly requires one.
