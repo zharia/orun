@@ -1,7 +1,7 @@
 # Execution status
 
-**As of:** 2026-12-19 14:38 UTC  
-**Branch:** `main`  
+**As of:** 2026-12-19 14:38 UTC
+**Branch:** `main`
 **Governing rule:** do not build or rebuild the Redox OS image unless an explicit task requires an OS-image change and a manual Build Redox dispatch supplies a task-specific reason. All current guest workflows reuse the published image.
 
 ## Acceptance summary
