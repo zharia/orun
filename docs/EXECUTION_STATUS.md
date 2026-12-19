@@ -1,8 +1,8 @@
 # Execution status
 
-**As of:** 2026-12-19 14:15 UTC
+**As of:** 2026-12-19 14:38 UTC
 **Branch:** `main`
-**Latest source changes:** Redox image reuse, guest cache compaction, prerequisite detection and acceptance documentation.
+**Latest source changes:** Redox image reuse, guest cache manifest alignment, SFTP transport failure semantics, guest verifier expansion and documentation reconciliation.
 **Governing rule:** do not build or rebuild the Redox OS image unless a task explicitly requires an OS-image change and a manual Build Redox dispatch supplies a task-specific reason.
 
 ## Acceptance summary
