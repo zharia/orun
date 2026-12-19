@@ -32,9 +32,9 @@ jobs:
         id: redox-cache
         uses: actions/cache/restore@v4
         with:
-          # Keep the cache payload under the repository's default 10 GB quota.
-          # The base OCI image is rebuilt from its pinned Containerfile; the
-          # disk image is uploaded separately and is not an incremental input.
+          # Exclude the base OCI image, mutable sccache and final disk image.
+          # Record the actual archive size; do not assume a fixed cache quota.
+          # The disk image is uploaded separately and is not a cache input.
           path: |
             .cache/redox
             !.cache/redox/build/podman/.cache/sccache
