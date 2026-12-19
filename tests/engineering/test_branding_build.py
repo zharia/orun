@@ -39,6 +39,9 @@ class BrandingBuildTests(unittest.TestCase):
             self.assertEqual(one["provenance"]["generator"], "scripts/redox/generate-wallpaper.py")
             self.assertEqual((first / "usr/share/ui/login.png").read_bytes(), image.read_bytes())
             self.assertIn("usr/share/ui/login.png", {asset["path"] for asset in one["assets"]})
+            fingerprints = self.run_command(BRANDING, "fingerprint", "--layer", "L3")
+            self.assertEqual(fingerprints.returncode, 0, fingerprints.stderr)
+            self.assertTrue(fingerprints.stdout.startswith("L3 "))
 
     def test_l2_overlay_isolated_and_has_path_hash_mode_manifest(self):
         with tempfile.TemporaryDirectory() as temp:
