@@ -126,7 +126,7 @@ source config/redox.env
 grep -q 'PODMAN_BUILD=1' scripts/redox/build.sh
 grep -q 'make container_touch' scripts/redox/build.sh
 grep -q 'mkdir -p "$REDOX_CHECKOUT/build/podman"' scripts/redox/build.sh
-grep -q 'mkdir -p build/podman' .github/workflows/ws10-redox-sftp-guest.yml
+grep -q 'mkdir -p "$checkout/build/podman"' scripts/redox/build-sftp-package-repository.sh
 grep -q 'mkdir -p build/podman' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'ensure-container-toolchain.sh' .github/workflows/ws10-redox-guest-integration.yml
 grep -q 'ensure-container-toolchain.sh' scripts/redox/build.sh
