@@ -8,6 +8,8 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 checkout="${1:-$root/.cache/redox}"
 output="${2:-$root/.cache/orun-sftp-package-repo}"
 [[ -d "$checkout/.git" ]] || { echo "Prepared Redox checkout missing: $checkout" >&2; exit 2; }
+checkout="$(cd "$checkout" && pwd)"
+if [[ "$output" != /* ]]; then output="$root/$output"; fi
 source "$root/config/redox.env"
 mkdir -p "$checkout/build/podman"
 rm -rf "$checkout/repo"
@@ -58,7 +60,7 @@ missing = [
     or (root / f"{name}{suffix}").stat().st_size == 0
 ]
 if missing:
-    raise SystemExit("incomplete package repository:\\n" + "\\n".join(missing))
+    raise SystemExit("incomplete package repository:\n" + "\n".join(missing))
 if "orun-sftp-daemon" not in packages:
     raise SystemExit("SFTP daemon absent from generated package index")
 print(f"Validated {len(packages)} packages, including orun-sftp-daemon")
