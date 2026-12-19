@@ -1,7 +1,7 @@
 # Execution status
 
-**As of:** 2026-12-19 11:58 UTC  
-**Canonical branch:** `main`  
+**As of:** 2026-12-19 11:58 UTC
+**Canonical branch:** `main`
 **Last fully evidenced source commit:** `75e6c519b8d129a265fd24c66d2952193bd08e6a`
 
 This is the canonical current execution record. Older run notes below are historical chronology; the table here supersedes stale run-state summaries. **The Redox OS image must not be rebuilt unless a task expressly requires an OS-image change.** Current boot and guest acceptance consume the existing published image artifact.
