@@ -37,6 +37,8 @@ class BrandingBuildTests(unittest.TestCase):
             self.assertEqual(header[:8], bytes.fromhex("89504e470d0a1a0a"))
             self.assertEqual((int.from_bytes(header[16:20], "big"), int.from_bytes(header[20:24], "big")), (1920, 1080))
             self.assertEqual(one["provenance"]["generator"], "scripts/redox/generate-wallpaper.py")
+            self.assertEqual((first / "usr/share/ui/login.png").read_bytes(), image.read_bytes())
+            self.assertIn("usr/share/ui/login.png", {asset["path"] for asset in one["assets"]})
 
     def test_l2_overlay_isolated_and_has_path_hash_mode_manifest(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -49,7 +51,7 @@ class BrandingBuildTests(unittest.TestCase):
             manifest = json.loads((output / "composition-manifest.json").read_text())
             self.assertEqual(manifest["layer"], "L2")
             files = {entry["path"]: entry for entry in manifest["files"]}
-            self.assertEqual(set(files), {"usr/share/ui/background.png", "usr/share/orun/brand.json"})
+            self.assertEqual(set(files), {"usr/share/ui/background.png", "usr/share/ui/login.png", "usr/share/orun/brand.json"})
             wallpaper = output / "usr/share/ui/background.png"
             self.assertEqual(files["usr/share/ui/background.png"]["sha256"], __import__("hashlib").sha256(wallpaper.read_bytes()).hexdigest())
             self.assertEqual(files["usr/share/ui/background.png"]["mode"], "0644")
