@@ -31,6 +31,14 @@ The previous Redox cache upload was 11,815,989,905 bytes, above GitHub's default
 Pages run #50419376475 passed the browser gate and deployed successfully; its desktop/mobile screenshot set was inspected. The homepage, Why and security-operations photo credits are now verified and displayed adjacent to their imagery. The Why-page parallax image was replaced with a source-verified photograph, and the expanded browser suite checks image loading, credits, reduced-motion page fade and mobile navigation. The expanded Pages run #50420799641 passed, deployed the final site and uploaded ten screenshots; the artifact was inspected and manual visual acceptance is complete.
 
 
-## Execution update — 2026-12-19 11:50 UTC
+## Execution update — 2026-12-19 11:50 UTC (historical snapshot)
 
 Sprint S02's Redox/QEMU acceptance gate is complete: Build Redox #50477156823 and independent Boot Verification #50483152360 prove a running userspace and restart persistence. TD-010 remains a separate provenance residual because the build artifact omitted the package manifest; the collector correction is under Basic CI and will be exercised on a future explicitly authorised image build. WS-10 live guest acceptance remains active in #50482122384 and is not complete until the full filesystem/security matrix passes. The image rebuild prohibition is normative: ordinary code, documentation, CI and test changes use the existing published image and never run the full OS build.
+
+
+## Current execution reconciliation — 2026-12-19 12:10 UTC
+
+- S02's hosted Redox/QEMU acceptance is complete. The existing image passed independent login, userspace, filesystem write/read and restart-persistence checks. No further image build is required for the remaining WS-10 work.
+- The actual image package-manifest provenance defect remains under TD-010; the collector and synthetic regression fixture are corrected, but the baseline image is not rebuilt solely to regenerate metadata.
+- WS-10 host acceptance passed. The first guest run timed out during prerequisite/package toolchain bootstrap. Sentinel rerun #50484386552 restores the cached source/build tree, verifies and consumes the published image, and has a 120-minute limit. Its package build and guest matrix remain unverified until the workflow finishes.
+- S03–S06 remain future implementation work. Specifications and ADRs define constraints; they do not constitute implementation. M0 remains blocked on explicit owner licence and security-risk decisions.
