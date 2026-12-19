@@ -469,11 +469,13 @@ grep -q 'verify-sftp-guest.py' .github/workflows/ws10-redox-guest-integration.ym
 python3 - <<'PY'
 from pathlib import Path
 verifier = Path('tests/redox/verify-sftp-guest.py').read_text()
-assert 'pkg --curl --yes update orun-sftp-daemon' in verifier
+assert 'pkg --curl --yes install orun-sftp-daemon' in verifier
+assert 'pkg --curl --yes update orun-sftp-daemon' not in verifier
 assert 'pkg --yes remove orun-sftp-daemon' not in verifier
+assert 'install_root = "/tmp/orun-sftp-package-install"' in verifier
 assert 'installed_hash' in verifier and 'remote_hash' in verifier
-assert 'pkg --curl --yes update orun-sftp-daemon' in verifier
-assert 'download error' in verifier and 'update_output' in verifier
+assert 'aborting changes' in verifier and 'install_output' in verifier
+assert 'guest_package_repository_install=passed' in verifier
 assert 'base image unexpectedly contains the SFTP daemon' not in verifier
 PY
 grep -q 'ssh_wrong_host_key_rejection=passed' tests/redox/verify-sftp-guest.py
