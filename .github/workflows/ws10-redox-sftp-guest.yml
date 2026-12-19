@@ -43,6 +43,24 @@ jobs:
           restore-keys: |
             ws10-redox-build-${{ runner.os }}-
             redox-build-${{ runner.os }}-
+      - name: Report restored Redox cache selection and footprint
+        if: always()
+        shell: bash
+        env:
+          CACHE_HIT: ${{ steps.redox-cache.outputs.cache-hit }}
+          CACHE_MATCHED_KEY: ${{ steps.redox-cache.outputs.cache-matched-key }}
+        run: |
+          set -euo pipefail
+          printf 'redox_cache_hit=%s\\n' "${CACHE_HIT:-unknown}"
+          printf 'redox_cache_matched_key=%s\\n' "${CACHE_MATCHED_KEY:-none}"
+          if [[ -d .cache/redox ]]; then
+            echo '--- Largest Redox cache directories (depth 3) ---'
+            du -xhd3 .cache/redox 2>/dev/null | sort -h | tail -40 || true
+            echo '--- Largest Redox cache files (over 256 MiB) ---'
+            find .cache/redox -xdev -type f -size +256M -printf '%s %p\\n' 2>/dev/null | sort -n | tail -30 || true
+          else
+            echo 'No Redox source/build cache restored.'
+          fi
       - name: Install CI build and guest-test prerequisites
         shell: bash
         run: |
@@ -508,4 +526,4 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          du -sh .cache/redox .cache/redox/build/* 2>/dev/null || true
+          du -xhd3 .cache/redox 2>/dev/null | sort -h | tail -40 || true
