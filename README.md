@@ -148,3 +148,7 @@ The project licence has not yet been selected. No licence is implied by the pres
 
 
 The independent boot verifier also exposed a stale-image selection defect: run [#50352677228](https://github.com/zharia/orun/actions/runs/50352677228) selected the historical image because its source configuration matched, then correctly rejected it because the build evidence did not contain the pinned kernel revision. It failed before QEMU and did not test the guest. The resolver now filters candidate builds by source configuration, exact kernel provenance, successful build status and unexpired image/evidence artifacts before downloading the disk image. Basic and Integration Testing include regression guards for this selection contract. M1 and WS-10 remain open until the current compatible image build and their respective guest acceptance runs pass.
+
+### Guest acceptance cache hand-off — 2026-12-19
+
+The WS-10 guest workflow now restores the Build Redox cache using the same broad \`redox-build-\${runner.os}-\` prefix as the image builder. It no longer assumes that the Redox target configuration hash is the first cache-key component; the builder's key also fingerprints local patches and build scripts. On a restored cache, only a changed Redox target configuration invalidates compiled outputs. Application, recipe and kernel-patch changes are left to Cookbook's package fingerprints, preserving the expensive toolchain and base build for the post-image SFTP acceptance run.

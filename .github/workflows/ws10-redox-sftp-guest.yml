@@ -40,7 +40,7 @@ jobs:
           path: |
             .cache/redox
             .cache/redox-base.oci.tar
-          key: ws10-redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-${{ github.sha }}
+          key: ws10-redox-build-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
             ws10-redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
             redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env') }}-
@@ -80,10 +80,10 @@ jobs:
               fi
               if [[ "$cached_source_revision" =~ ^[0-9a-f]{40}$ ]]; then
                 git fetch --no-tags origin "$cached_source_revision"
-                if git diff --quiet "$cached_source_revision" HEAD -- config/redox.env scripts/redox recipes patches/redox Cargo.lock crates; then
-                  echo "Redox build inputs unchanged since cache creation; retaining compiled outputs."
+                if git diff --quiet "$cached_source_revision" HEAD -- config/redox.env; then
+                  echo "Redox target configuration unchanged since cache creation; retaining compiled outputs. Cookbook dependency fingerprints rebuild packages affected by application, recipe and kernel-patch changes."
                 else
-                  echo "Redox build inputs changed since cache creation; discarding compiled outputs."
+                  echo "Redox target configuration changed since cache creation; discarding compiled outputs."
                   rm -rf .cache/redox/build
                 fi
               else
