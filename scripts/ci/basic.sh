@@ -196,6 +196,8 @@ for label, workflow, expected_count in [('producer', producer, 2), ('consumer', 
 assert 'cancel-in-progress: true' in consumer, 'new explicit guest run must supersede a stale guest run'
 assert 'actions/cache/save@v4' in consumer, 'guest package build must seed the compatible source/build cache'
 assert 'steps.package-build.outcome == \'success\'' in consumer, 'guest cache save must require a successful package build'
+assert 'steps.cache-fingerprint.outcome == \'success\'' in consumer, 'guest cache save must require provenance fingerprint capture'
+assert consumer.index('Record Redox build fingerprint for resumable cache') < consumer.index('Save reusable Redox source and compiled-package cache'), 'guest cache must be saved after its fingerprint is recorded'
 assert 'scripts/ci/install-redox-guest-prerequisites.sh' in consumer
 
 PY
