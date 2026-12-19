@@ -31,9 +31,11 @@ try {
   // and reinitialisation after Astro swaps the document body.
   const explore = page.locator('.nav-explore > summary');
   await explore.click();
+  await page.waitForFunction(() => document.querySelector('.nav-explore > summary')?.getAttribute('aria-expanded') === 'true');
   assert.equal(await explore.getAttribute('aria-expanded'), 'true');
   assert.equal(await page.locator('#explore-menu').isVisible(), true);
   await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('.nav-explore > summary')?.getAttribute('aria-expanded') === 'false');
   assert.equal(await explore.getAttribute('aria-expanded'), 'false');
   assert.equal(await explore.evaluate(el => el === document.activeElement), true);
   await explore.click();
@@ -42,6 +44,7 @@ try {
   assert.match(await page.locator('main h1').innerText(), /fragile/i);
   assert.equal(await page.locator('.nav-explore').evaluate(el => el.open), false);
   await page.locator('.nav-explore > summary').click();
+  await page.waitForFunction(() => document.querySelector('.nav-explore > summary')?.getAttribute('aria-expanded') === 'true');
   assert.equal(await page.locator('.nav-explore > summary').getAttribute('aria-expanded'), 'true');
   await page.keyboard.press('Escape');
   await page.locator('.brand').first().click();
@@ -113,9 +116,11 @@ try {
   await mobile.screenshot({ path: `${output}/home-mobile.png`, fullPage: true });
   const menu = mobile.locator('.mobile-nav > summary');
   await menu.click();
+  await mobile.waitForFunction(() => document.querySelector('.mobile-nav > summary')?.getAttribute('aria-expanded') === 'true');
   assert.equal(await menu.getAttribute('aria-expanded'), 'true');
   assert.equal(await mobile.locator('#mobile-menu').isVisible(), true);
   await mobile.keyboard.press('Escape');
+  await mobile.waitForFunction(() => document.querySelector('.mobile-nav > summary')?.getAttribute('aria-expanded') === 'false');
   assert.equal(await menu.getAttribute('aria-expanded'), 'false');
   assert.equal(await menu.evaluate(el => el === document.activeElement), true);
 
