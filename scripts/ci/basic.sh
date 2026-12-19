@@ -178,6 +178,9 @@ grep -Fq 'Enforce committed Cargo lockfiles' .github/workflows/ws10-redox-sftp-g
 grep -q 'Record Redox build fingerprint for resumable cache' .github/workflows/build-redox.yml
 grep -Fq 'actions/cache/save@v4' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'steps.cache-fingerprint.outcome == '\''success'\''' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'clean_metadata_output' tests/redox/verify-sftp-guest.py
+grep -Fq 'blake3\\s*=\\s*' tests/redox/verify-sftp-guest.py
+grep -Fq 'ANSI CSI/OSC' tests/redox/verify-sftp-guest.py || grep -Fq 'terminal control sequences' tests/redox/verify-sftp-guest.py
 ! grep -Fq 'steps.package-build.outcome == '\''success'\''' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'scripts/ci/install-redox-guest-prerequisites.sh' .github/workflows/ws10-redox-sftp-guest.yml
 bash -n scripts/ci/install-redox-guest-prerequisites.sh
