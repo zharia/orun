@@ -25,6 +25,7 @@ A new image may be built only where the requested task expressly requires an OS-
 5. **Reuse on test failure:** rerun the failed acceptance job against the same image. Rebuild only if an OS-image defect is established and a task explicitly authorises that image change.
 6. **Separate package compilation:** guest SFTP workflows may restore the resumable Redox source/toolchain cache to compile Ọ̀run's package and dependencies. That is not an OS-image build. They must not call `scripts/redox/build.sh` or `make all`.
 7. **Explicit cached-image boot rerun:** `.github/workflows/redox-boot-verification.yml` may also be invoked by changing only `tests/redox/boot-verification-trigger`. Basic CI asserts this is its sole push path. This runs QEMU against the latest compatible published image; it cannot trigger the Build Redox workflow.
+8. **Explicit cached-image WS-10 rerun:** `.github/workflows/ws10-redox-sftp-guest.yml` may also be invoked by changing only `tests/redox/ws10-guest-acceptance-trigger`. Basic CI asserts this is its sole push path. It may compile the SFTP package against the restored source/toolchain cache and test it in the published image, but cannot build the OS image.
 
 ## Enforcement
 
