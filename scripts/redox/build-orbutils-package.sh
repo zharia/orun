@@ -63,7 +63,7 @@ archive_list="$evidence/package-archives.list"
 : > "$archive_list"
 for output_dir in "$recipe_target" "$config_packages"; do
   if [[ -d "$output_dir" ]]; then
-    find "$output_dir" -type f \\( -name '*.pkgar' -o -name '*.tar.gz' \\) -print >> "$archive_list"
+    find "$output_dir" -type f \( -name '*.pkgar' -o -name '*.tar.gz' \) -print >> "$archive_list"
   fi
 done
 sort -u -o "$archive_list" "$archive_list"
