@@ -68,6 +68,12 @@ grep -Fq '/tmp/orun-dpkg-manifest.txt' scripts/redox/capture-container-provenanc
 # A successful provenance record must contain an actual package inventory.
 # Keep the artifact collector's privacy and package inventory contract explicit.
 bash -n scripts/ci/test-redox-container-patch.sh
+bash -n scripts/redox/capture-container-provenance.sh
+grep -Fq 'safe.directory=$repo' scripts/redox/capture-container-provenance.sh
+grep -Fq 'capture-status.txt' scripts/redox/capture-container-provenance.sh
+grep -Fq 'recipe-and-lockfile-sha256.txt' scripts/redox/capture-container-provenance.sh
+grep -Fq 'container-manifest.txt' scripts/redox/capture-container-provenance.sh
+grep -Fq 'container manifest capture failed' scripts/redox/capture-container-provenance.sh
 bash scripts/ci/test-redox-container-patch.sh
 grep -q 'unzip -p "\$evidence_zip" .*/run.env' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'Skipping legacy/incompatible Redox image' .github/workflows/ws10-redox-sftp-guest.yml
@@ -123,6 +129,7 @@ grep -q 'rootless' scripts/redox/prepare.sh
 grep -q 'script -qefc' scripts/redox/run.sh
 grep -q 'persistent guest state' .github/workflows/redox-boot-verification.yml
 grep -q 'workflow_run:' .github/workflows/redox-boot-verification.yml
+grep -Fq 'github.event_name == '\''push'\'' ' .github/workflows/redox-boot-verification.yml || grep -Fq "github.event_name == 'push'" .github/workflows/redox-boot-verification.yml
 grep -q 'workflow_dispatch:' .github/workflows/redox-boot-verification.yml
 grep -q 'actions/download-artifact@v4' .github/workflows/redox-boot-verification.yml
 grep -q 'persistence_across_qemu_restart' scripts/redox/verify-boot.py
@@ -208,7 +215,8 @@ grep -q 'channel_read_retries_partial_would_block_without_losing_bytes' crates/o
 grep -q 'truncate-test.txt' tests/redox/verify-sftp-guest.py
 grep -q '^  workflow_dispatch:' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -q '^  push:' .github/workflows/build-redox.yml
-! grep -q '^  push:' .github/workflows/redox-boot-verification.yml
+grep -A4 '^  push:' .github/workflows/redox-boot-verification.yml | grep -Fq 'tests/redox/boot-verification-trigger'
+! grep -q '^      - .*' .github/workflows/redox-boot-verification.yml
 ! grep -q '^  push:' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -q '^  push:' .github/workflows/ws10-redox-guest-integration.yml
 grep -A5 '^  workflow_dispatch:' .github/workflows/build-redox.yml | grep -Fq 'build_reason:'
