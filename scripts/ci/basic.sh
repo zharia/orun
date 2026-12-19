@@ -216,6 +216,16 @@ grep -q 'channel_read_retries_partial_would_block_without_losing_bytes' crates/o
 grep -q 'truncate-test.txt' tests/redox/verify-sftp-guest.py
 grep -q '^  workflow_dispatch:' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -q '^  push:' .github/workflows/build-redox.yml
+grep -Fq 'ORUN_BUILD_REASON: ${{ inputs.build_reason }}' .github/workflows/build-redox.yml
+grep -Fq 'build_authorization_reason=%s' scripts/redox/build.sh
+python3 - <<'PY'
+from pathlib import Path
+workflow = Path('.github/workflows/build-redox.yml').read_text()
+events = workflow.split('on:', 1)[1].split('permissions:', 1)[0]
+assert events.count('workflow_dispatch:') == 1, 'Build Redox must have one manual trigger'
+for forbidden in ('push:', 'pull_request:', 'schedule:', 'workflow_run:'):
+    assert forbidden not in events, f'Build Redox must not have automatic trigger {forbidden}'
+PY
 python3 - <<'PY'
 from pathlib import Path
 workflow = Path('.github/workflows/redox-boot-verification.yml').read_text()
