@@ -268,12 +268,6 @@ impl SftpScheme {
             "orun-sftp-redox: OPEN request path={:?} flags=0x{flags:x} fcntl_flags=0x{fcntl_flags:x}",
             resolved.remote_path
         );
-        let access = match flags & O_ACCMODE {
-            O_RDONLY => AccessMode::ReadOnly,
-            O_WRONLY => AccessMode::WriteOnly,
-            O_RDWR => AccessMode::ReadWrite,
-            _ => return Err(Error::new(EINVAL)),
-        };
         let create = flags & O_CREAT != 0;
         let exclusive = flags & O_EXCL != 0;
         let truncate = flags & O_TRUNC != 0;
@@ -309,6 +303,12 @@ impl SftpScheme {
                 return Err(Error::new(EEXIST));
             }
             if metadata.kind == RemoteObjectKind::Directory {
+                let access = match flags & O_ACCMODE {
+                    O_RDONLY => AccessMode::ReadOnly,
+                    O_WRONLY => AccessMode::WriteOnly,
+                    O_RDWR => AccessMode::ReadWrite,
+                    _ => return Err(Error::new(EINVAL)),
+                };
                 if access.can_write() {
                     return Err(Error::new(EISDIR));
                 }
@@ -370,6 +370,15 @@ impl SftpScheme {
         if flags & O_DIRECTORY != 0 {
             return Err(Error::new(ENOTDIR));
         }
+        // Redox mkdir is represented as O_CREAT | O_EXCL | O_DIRECTORY
+        // with no O_RDONLY/O_WRONLY/O_RDWR access bits. Directory creation
+        // returned above; only ordinary file opens require an access mode.
+        let access = match flags & O_ACCMODE {
+            O_RDONLY => AccessMode::ReadOnly,
+            O_WRONLY => AccessMode::WriteOnly,
+            O_RDWR => AccessMode::ReadWrite,
+            _ => return Err(Error::new(EINVAL)),
+        };
         let backend_handle = backend
             .open(&resolved.remote_path, access, options)
             .map_err(|error| {
@@ -425,7 +434,28 @@ pub fn serve(mut scheme: SftpScheme) -> Result<()> {
 
         match request.kind() {
             RequestKind::Call(call) => {
-                let response = call.handle_sync(&mut scheme, &mut state);
+                let caller = call.caller();
+                let response = match call.op() {
+                    Ok(op) => {
+                        if matches!(
+                            &op,
+                            redox_scheme::scheme::Op::ParseError { .. }
+                                | redox_scheme::scheme::Op::StdFsCall(_)
+                                | redox_scheme::scheme::Op::Frenameat(_)
+                                | redox_scheme::scheme::Op::Frename(_)
+                        ) {
+                            eprintln!("orun-sftp-redox: decoded filesystem operation: {op:?}");
+                        }
+                        op.handle_sync(caller, &mut scheme, &mut state)
+                    }
+                    Err(unparsed) => {
+                        eprintln!("orun-sftp-redox: unrecognised scheme call opcode");
+                        Response::new(
+                            Err(syscall::error::Error::new(syscall::error::ENOSYS)),
+                            unparsed,
+                        )
+                    }
+                };
                 if !socket.write_response(response, SignalBehavior::Restart)? {
                     break;
                 }
@@ -1344,6 +1374,24 @@ mod tests {
             })
             .collect();
         assert_eq!(entries, vec!["file.txt"]);
+    }
+
+    #[test]
+    fn mkdir_openat_without_access_mode_creates_remote_directory() {
+        let mut scheme = scheme();
+        let ctx = context();
+        let result = scheme
+            .openat(0, "archive/sub/new-directory", O_CREAT | O_EXCL | O_DIRECTORY | 0o755, 0, &ctx)
+            .unwrap();
+        let id = opened_id(result);
+        let metadata = scheme
+            .backends
+            .get_mut(&ProfileName::parse("archive").unwrap())
+            .unwrap()
+            .metadata("/srv/root/sub/new-directory")
+            .unwrap();
+        assert_eq!(metadata.kind, RemoteObjectKind::Directory);
+        scheme.on_close(id);
     }
 
     #[test]
