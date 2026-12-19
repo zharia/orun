@@ -286,10 +286,7 @@ mod tests {
             base.join("./child/./file").unwrap().as_relative_str(),
             "team/project/child/file"
         );
-        assert_eq!(
-            base.join(".").unwrap().as_relative_str(),
-            "team/project"
-        );
+        assert_eq!(base.join(".").unwrap().as_relative_str(), "team/project");
         assert_eq!(base.join("child\0name"), Err(PathError::InvalidPath));
     }
 
