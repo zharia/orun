@@ -34,3 +34,8 @@ A restored Redox build cache can contain an existing `build/fstools` directory. 
 ## Execution update — 2026-12-19 00:25 UTC
 
 See [canonical execution status](../EXECUTION_STATUS.md). The current cold image build has a cache miss rather than a code/preflight failure; the workspace patch and narrow cache invalidation are guarded by Basic CI. Do not claim M1 or WS-10 complete until their separate live-guest workflows produce passing evidence. TD-010 (hermetic upstream container and transitive package provenance) remains a distinct reproducibility debt; it is not silently waived by the current build.
+
+
+## Cache storage finding — 2026-12-19
+
+The Build Redox cache upload in #50349038770 transmitted 11,815,989,905 bytes. GitHub's default repository cache allowance is 10 GB, so the subsequent cache miss in #50415412713 is consistent with automatic eviction. The cache path is now reduced by excluding the base OCI archive, final disk image, host Cargo registry/git directories and sccache. The WS-10 guest workflow no longer writes a duplicate full source/build cache and now restores from the canonical broad Build Redox prefix. The next Build Redox run reports uncompressed component sizes; the cache work remains open until the saved archive is actually restored by a subsequent run.
