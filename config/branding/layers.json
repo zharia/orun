@@ -28,6 +28,21 @@
       "outputs": [
         "L2 staged overlay tree and composition-manifest.json"
       ]
+    },
+    "L3": {
+      "name": "orbutils-package",
+      "dependencies": [
+        "L1",
+        "L2"
+      ],
+      "inputs": [
+        "scripts/redox/patch-orbutils-recipe.py",
+        "config/redox.env",
+        "patches/redox/"
+      ],
+      "outputs": [
+        "Pinned and themed OrbUtils Cookbook package"
+      ]
     }
   }
 }
