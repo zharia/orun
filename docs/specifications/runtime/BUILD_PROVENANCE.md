@@ -117,3 +117,10 @@ The Build Redox producer successfully restored and saved a 14.8 GB compressed ca
 
 
 The producer's cache manifest has now been narrowed to exclude pinned `recipes/**/source` checkouts while retaining compiled target state, and its diagnostics report top-level and per-recipe source/target sizes. Basic CI verifies that restore and save use the same exclusions. This is a prospective mitigation only: the current guest consumer still has no demonstrated cache hit, and the reduced archive size can be confirmed only on a future explicitly authorised image build. The existing disk image remains reusable independently of this source/build cache.
+
+
+## Cache boundaries and reuse
+
+The reusable source/build cache is not the Redox OS image. It retains compiled Cookbook/toolchain outputs needed to build Ọ̀run packages, while excluding recipe source checkouts, the Podman graphroot (OCI layers and sccache), and the final disk image. The image is published as its own immutable artifact with SHA-256 and kernel provenance. Guest acceptance resolves, downloads and verifies that artifact independently of the source/build cache.
+
+Build Redox and the WS-10 guest consumer share an identical cache path manifest. The guest consumer may seed a cache after a successful SFTP package build; a cache miss only affects package compilation time. It must never fall back to a full OS image build. The cache remains unverified until the workflow reports a real restored key and its matched-key/size evidence.
