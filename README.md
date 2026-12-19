@@ -109,28 +109,7 @@ This is an architectural direction, not a declaration that these capabilities ar
 
 ## Project status
 
-**Status: Redox local boot is established; automated persistence and WS-10 live SFTP acceptance remain open.**
-
-The latest full guest SFTP attempt [#50341183777](https://github.com/zharia/orun/actions/runs/50341183777) reached the live SFTP scheme and passed package installation, deliberate host-key rejection, TCP reachability, SSH authentication, SFTP initialisation, scheme registration, directory listing, symlink confinement, dangling-link handling, host-file reading and guest write/read-back. It failed at remote rename with `EINVAL`. The verifier was subsequently improved to continue through the complete filesystem matrix and preserve per-operation evidence, so a single failure will no longer hide the status of truncate, append, unlink, mkdir or rmdir.
-
-**Root cause identified:** the guest image used kernel revision `260f55f076d2fe62c03ec30c1378ca7546336c73`, which predates `StdFsCallKind::Frenameat = 15` and `Flinkat = 16`. The kernel rejected the standard filesystem call before forwarding it to the userspace scheme. The adapter-level workaround was removed; the pinned kernel source is now `24b4775f12f23b2fe3b86c31085fa1cc8edec52a`.
-
-The first corrected image build [#50344650215](https://github.com/zharia/orun/actions/runs/50344650215) reached its original 30-minute limit before producing a disk image. The Redox base container export succeeded, but the source/build cache save failed because the live sccache directory changed while the cache archive was being created. Follow-up build [#50349038770](https://github.com/zharia/orun/actions/runs/50349038770) consequently found no compatible cache and is rebuilding the container/toolchain from a cold start under the corrected 210-minute timeout. The workflow now excludes the mutable sccache directory from future cache snapshots so a timed-out build cannot invalidate the resumable cache. The prior guest workflow selected the older successful image because it matched the Redox source configuration, but its historical build evidence had no kernel-revision provenance; the checksum passed and the subsequent ABI check correctly rejected it. The guest resolver now inspects build evidence before selecting an image and skips legacy artifacts unless their recorded kernel revision matches the pinned kernel. A successful main-branch image build automatically triggers one consolidated guest acceptance run; ordinary code pushes do not boot QEMU. The image build script records that revision in `run.env`; the build workflow's cache fingerprint recorder has also been aligned with the full build-input fingerprint.
-
-The next acceptance is one consolidated run against the newly built, provenance-verified image. It must establish package installation and authentication, confinement, host/guest file interoperability, absolute and relative rename, truncate, append ordering, unlink, mkdir and rmdir. The separate Redox boot verifier must also demonstrate bootloader selection, userspace command execution and restart persistence. **Neither gate is claimed complete until its machine-readable evidence is green.**
-
-
-## Current execution update — 2026-12-19
-
-The extended image build [#50349038770](https://github.com/zharia/orun/actions/runs/50349038770) completed its 210-minute job without producing an image. This was a real source-build failure, not a timeout: the upstream `installer-gui` Cargo manifest is nested under the separately built `installer` package. The existing host-tools patch makes the parent installer an explicit Cargo workspace root, while the GUI package is deliberately excluded from that parent package. Cargo consequently refused to build `gui/Cargo.toml` because it detected the parent workspace but the GUI package was not a member. The ordinary installer package itself compiled successfully.
-
-The correction extends `0003-fstools-cargo-workspace-boundary.patch` to give `installer/source/gui/Cargo.toml` its own explicit `[workspace]` boundary, matching the existing treatment of the installer and RedoxFS packages. Patch validation and Basic CI now guard this exact path. The build workflow's cache invalidation has also been narrowed: a change to Ọ̀run's Redox target configuration discards compiled outputs, while local recipe/kernel patches retain the large compatible build tree and rely on Cookbook's dependency fingerprints to rebuild affected packages. This preserves the reusable cache produced by #50349038770 instead of needlessly repeating the multi-hour toolchain build.
-
-The run successfully exported the OCI base container and saved its run-scoped cache (the cache archive completed at 100%; the earlier sccache archive failure belongs to #50344650215, not this run). It uploaded build diagnostics but no disk-image artifact. Both automatic post-build workflows were therefore correctly skipped because the build conclusion was failure; no QEMU boot or guest SFTP acceptance occurred. The next image build must pass before either acceptance gate can execute.
-
-
-
-The host-tools workspace correction is cache-aware: `prepare.sh` hashes the patch and invalidates only the cached `build/fstools` Make target when the hash differs, preserving `build/fstools-target`, the compiler/toolchain and the rest of the Redox build. `build.sh` records the patch hash in `run.env` and writes the marker only after a successful image build. This prevents a restored cache from silently skipping the modified `fstools.mk` recipe.
+**Status: M1 and WS-10 live-guest acceptance remain open; M0 awaits owner/security decisions.** The authoritative, timestamped execution record, current CI evidence, build-run state and exact acceptance boundaries are maintained in [Execution status](docs/EXECUTION_STATUS.md). This project status is evidence-based: an image build or host-side test does not establish guest acceptance.
 
 ## Getting started
 
