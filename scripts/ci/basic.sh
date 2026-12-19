@@ -44,6 +44,12 @@ grep -q 'artifact_name=redox-x86_64-desktop-' .github/workflows/redox-boot-verif
 grep -Fq 'child.send("\r")' scripts/redox/verify-boot.py
 grep -q 'filesystem_failures' tests/redox/verify-sftp-guest.py
 grep -q 'remote_rename_relative' tests/redox/verify-sftp-guest.py
+grep -q 'remote_rename_absolute' tests/redox/verify-sftp-guest.py
+grep -q 'rename-absolute-target.txt' tests/redox/verify-sftp-guest.py
+grep -q 'rename-relative-target.txt' tests/redox/verify-sftp-guest.py
+grep -q 'rename-absolute-target.txt' tests/redox/verify-sftp-guest.sh
+grep -q 'rename-relative-target.txt' tests/redox/verify-sftp-guest.sh
+! grep -q 'if absolute_rename is None' tests/redox/verify-sftp-guest.py
 grep -q 'local_rename' tests/redox/verify-sftp-guest.py
 grep -q 'sftp-guest-checks.json' tests/redox/verify-sftp-guest.py
 grep -q 'Arrow keys and enter select mode' tests/redox/verify-sftp-guest.py
