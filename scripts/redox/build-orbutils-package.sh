@@ -45,9 +45,14 @@ fi
 bash "$ORUN_ROOT/scripts/redox/ensure-container-toolchain.sh" "$REDOX_CHECKOUT"
 
 {
+  # Upstream's r.% rule depends on the cross-compiler prefix. On a cold cache,
+  # PREFIX_BINARY=0 compiles binutils/GCC/LLVM/relibc before the OrbUtils recipe.
+  # Make that cost explicit; warm runs reuse the cached build/prefix tree.
+  printf 'Toolchain bootstrap: make prefix (PREFIX_BINARY=%s)\n' "$REDOX_PREFIX_BINARY"
+  make -C "$REDOX_CHECKOUT" prefix "${make_args[@]}"
   printf 'Pinned Redox source: %s\n' "$REDOX_REVISION"
   printf 'OrbUtils source: %s\n' "$(grep -E '^rev = ' "$REDOX_CHECKOUT/recipes/gui/orbutils/recipe.toml" | head -n1)"
-  printf 'Build target: make r.orbutils\n'
+  printf 'Recipe build: make r.orbutils\n'
   printf 'Image target: not invoked\n'
   make -C "$REDOX_CHECKOUT" "r.orbutils" "ARCH=$REDOX_ARCH" "CONFIG_NAME=$REDOX_CONFIG" PODMAN_BUILD=1 \
     "PREFIX_BINARY=$REDOX_PREFIX_BINARY" "PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER" \
