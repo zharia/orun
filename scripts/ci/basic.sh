@@ -215,8 +215,13 @@ grep -q 'channel_read_retries_partial_would_block_without_losing_bytes' crates/o
 grep -q 'truncate-test.txt' tests/redox/verify-sftp-guest.py
 grep -q '^  workflow_dispatch:' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -q '^  push:' .github/workflows/build-redox.yml
-grep -A4 '^  push:' .github/workflows/redox-boot-verification.yml | grep -Fq 'tests/redox/boot-verification-trigger'
-! grep -q '^      - .*' .github/workflows/redox-boot-verification.yml
+python3 - <<'PY'
+from pathlib import Path
+workflow = Path('.github/workflows/redox-boot-verification.yml').read_text()
+assert "github.event_name == 'push'" in workflow, 'explicit cached-image boot trigger is not enabled'
+push = workflow.split('  push:\\n', 1)[1].split('  workflow_run:', 1)[0]
+assert push == "    paths:\\n      - 'tests/redox/boot-verification-trigger'\\n", 'boot verification may only be push-triggered by its explicit sentinel'
+PY
 ! grep -q '^  push:' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -q '^  push:' .github/workflows/ws10-redox-guest-integration.yml
 grep -A5 '^  workflow_dispatch:' .github/workflows/build-redox.yml | grep -Fq 'build_reason:'
