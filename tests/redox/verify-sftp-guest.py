@@ -319,9 +319,9 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             )
             if f"{install_root}/usr/bin/orun-sftp-daemon" not in output:
                 raise RuntimeError("isolated repository installation did not create the daemon binary")
-            output = run_command(child, "pkg info orun-sftp-daemon", timeout=30)
+            output = run_command(child, f"cd {install_root} && pkg info orun-sftp-daemon", timeout=30)
             if "orun-sftp-daemon" not in output:
-                raise RuntimeError("pkg info did not report the repository-updated SFTP daemon")
+                raise RuntimeError("isolated pkg info did not report the repository-installed SFTP daemon")
             output = run_command(child, "ls /usr/bin/orun-sftp-daemon", timeout=30)
             if "/usr/bin/orun-sftp-daemon" not in output:
                 raise RuntimeError("repository-updated SFTP daemon binary is missing")
@@ -740,7 +740,7 @@ def main() -> int:
     finished = time.time()
     checks = [
         "compatible_package_repository_verified",
-        "guest_package_repository_update",
+        "guest_package_repository_install",
         "libssh2_guest_transport",
         "wrong_host_key_rejected",
         "password_authentication",
@@ -786,7 +786,7 @@ def main() -> int:
                 "host_endpoint=10.0.2.2:2222",
                 f"package_repository={args.repo_url}",
                 "package_repository_test=passed",
-                "guest_package_repository_update=passed",
+                "guest_package_repository_install=passed",
                 "libssh2_guest_transport=passed",
                 "guest_scheme=/scheme/sftp/archive",
                 "ssh_host_key_pinning_acceptance=passed",
