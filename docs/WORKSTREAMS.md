@@ -35,7 +35,7 @@ The product boundary is strict: Redox applications access remote SFTP filesystem
 - Host OpenSSH protocol tests cover authentication, host-key rejection, file/directory operations and failure handling.
 - Short writes are returned rather than replayed; ambiguous transport failures do not retry a possibly partial non-idempotent write.
 - The initial profile lifecycle is single-session. Terminal transport loss leaves handles unusable; recovery requires daemon restart. In-process reconnect is deferred.
-- Host adapter, daemon configuration/secrets, Cookbook patch validation and Redox-target cross-compilation passed in [WS-10 host acceptance #50499771925](https://github.com/zharia/orun/actions/runs/50499771925). Basic Testing [#50499823415](https://github.com/zharia/orun/actions/runs/50499823415) and Engineering Acceptance [#50499823447](https://github.com/zharia/orun/actions/runs/50499823447) passed on the subsequent main revision.
+- Host adapter, daemon configuration/secrets, Cookbook patch validation and Redox-target cross-compilation passed in [WS-10 host acceptance #50499771925](https://github.com/zharia/orun/actions/runs/50499771925) and [#50500625576](https://github.com/zharia/orun/actions/runs/50500625576). Basic Testing [#50501240281](https://github.com/zharia/orun/actions/runs/50501240281), Integration Testing [#50501067426](https://github.com/zharia/orun/actions/runs/50501067426) and Engineering Acceptance [#50501240338](https://github.com/zharia/orun/actions/runs/50501240338) passed on the compact-cache workflow/documentation revisions.
 
 ### Live guest acceptance — active, not yet accepted
 
