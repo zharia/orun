@@ -435,6 +435,17 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 expected_output="ORUN_FROM_REDOX",
             )
 
+            record_command(
+                "remote_stat_directory",
+                "ls -ld /scheme/sftp/archive",
+                expected_output="/scheme/sftp/archive",
+            )
+            record_command(
+                "remote_lstat_symlink",
+                "ls -ld /scheme/sftp/archive/outside-link",
+                expected_output="outside-link",
+            )
+
             # Exercise both local and remote rename paths independently.
             # The guest-side local operation distinguishes Redox syscall ABI
             # failures from failures specific to the SFTP scheme.
@@ -670,6 +681,8 @@ def main() -> int:
         "dangling_symlink_returns_enoent",
         "host_file_read",
         "guest_file_write_and_readback",
+        "remote_stat_directory",
+        "remote_lstat_symlink",
         "local_rename",
         "existing_file_truncate",
         "append_preserves_write_order",
