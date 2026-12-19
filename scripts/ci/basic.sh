@@ -8,7 +8,7 @@ while IFS= read -r -d '' file; do
   bash -n "$file"
 done < <(find scripts -type f -name '*.sh' -print0)
 
-python3 -m py_compile scripts/redox/verify-boot.py tests/redox/verify-sftp-guest.py
+python3 -m py_compile scripts/redox/verify-boot.py scripts/redox/patch-orbutils-recipe.py tests/redox/verify-sftp-guest.py
 python3 - <<'PY'
 import ast
 from pathlib import Path
