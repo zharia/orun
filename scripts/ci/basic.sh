@@ -235,7 +235,15 @@ index = lines.index('  push:')
 assert lines[index:index + 3] == ['  push:', '    paths:', "      - 'tests/redox/boot-verification-trigger'"], 'boot verification may only be push-triggered by its explicit sentinel'
 assert lines[index + 3] == '  workflow_run:'
 PY
-! grep -q '^  push:' .github/workflows/ws10-redox-sftp-guest.yml
+python3 - <<'PY'
+from pathlib import Path
+workflow = Path('.github/workflows/ws10-redox-sftp-guest.yml').read_text()
+assert "github.event_name == 'push'" in workflow, 'explicit WS-10 cached-image rerun is not enabled'
+lines = workflow.splitlines()
+index = lines.index('  push:')
+assert lines[index:index + 3] == ['  push:', '    paths:', "      - 'tests/redox/ws10-guest-acceptance-trigger'"], 'WS-10 guest acceptance may only be push-triggered by its explicit sentinel'
+assert 'timeout-minutes: 120' in workflow
+PY
 ! grep -q '^  push:' .github/workflows/ws10-redox-guest-integration.yml
 grep -A5 '^  workflow_dispatch:' .github/workflows/build-redox.yml | grep -Fq 'build_reason:'
 grep -A5 'build_reason:' .github/workflows/build-redox.yml | grep -Fq 'required: true'
