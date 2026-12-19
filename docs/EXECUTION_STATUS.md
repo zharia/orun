@@ -1,6 +1,6 @@
 # Execution status
 
-**As of:** 2026-12-19 14:50 UTC
+**As of:** 2026-12-19 14:52 UTC
 **Branch:** `main`
 **Governing rule:** do not build or rebuild the Redox OS image unless an explicit task requires an OS-image change and a manual Build Redox dispatch supplies a task-specific reason. All current guest workflows reuse the published image.
 
@@ -30,7 +30,7 @@ This image is the baseline for all current guest acceptance. Routine WS-10, cach
 
 ## WS-10 — live guest acceptance
 
-Host-side implementation is accepted. The current host acceptance [#50499771925](https://github.com/zharia/orun/actions/runs/50499771925) passed. Basic Testing [#50499823415](https://github.com/zharia/orun/actions/runs/50499823415) and Engineering Acceptance [#50499823447](https://github.com/zharia/orun/actions/runs/50499823447) passed on main revision `034d6ad5`; Integration Testing [#50499685930](https://github.com/zharia/orun/actions/runs/50499685930) passed the expanded short-write/ambiguous-failure contract. The compact-cache manifest and migration workflow subsequently passed Basic Testing [#50501067491](https://github.com/zharia/orun/actions/runs/50501067491) and Integration Testing [#50501067426](https://github.com/zharia/orun/actions/runs/50501067426). A transient Basic failure [#50499734101](https://github.com/zharia/orun/actions/runs/50499734101) caught the fallback package source pin lagging the new transport-test source revision. The fallback pin was refreshed to `80eeb933b012da3b895daaa9ef08df70f36d5747`; the subsequent Basic and Engineering checks passed.
+Host-side implementation is accepted. The current host acceptance [#50499771925](https://github.com/zharia/orun/actions/runs/50499771925) passed. Basic Testing [#50499823415](https://github.com/zharia/orun/actions/runs/50499823415) and Engineering Acceptance [#50499823447](https://github.com/zharia/orun/actions/runs/50499823447) passed on main revision `034d6ad5`; Integration Testing [#50499685930](https://github.com/zharia/orun/actions/runs/50499685930) passed the expanded short-write/ambiguous-failure contract. The compact-cache manifest and migration workflow subsequently passed Basic Testing [#50501240281](https://github.com/zharia/orun/actions/runs/50501240281), Integration Testing [#50501067426](https://github.com/zharia/orun/actions/runs/50501067426) and Engineering Acceptance [#50501240338](https://github.com/zharia/orun/actions/runs/50501240338). A transient Basic failure [#50499734101](https://github.com/zharia/orun/actions/runs/50499734101) caught the fallback package source pin lagging the new transport-test source revision. The fallback pin was refreshed to `80eeb933b012da3b895daaa9ef08df70f36d5747`; the subsequent Basic and Engineering checks passed.
 
 The active guest run [#50498222175](https://github.com/zharia/orun/actions/runs/50498222175):
 
