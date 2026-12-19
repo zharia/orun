@@ -71,13 +71,20 @@ fn openssh_sftp_file_and_directory_round_trip() {
         )
         .expect("create existing rename destination");
     assert_eq!(backend.write(existing, 0, b"keep"), Ok(4));
-    backend.close(existing).expect("close existing rename destination");
+    backend
+        .close(existing)
+        .expect("close existing rename destination");
     assert!(
-        matches!(backend.rename(path, collision, false), Err(BackendError::AlreadyExists)),
+        matches!(
+            backend.rename(path, collision, false),
+            Err(BackendError::AlreadyExists)
+        ),
         "rename must preserve an existing destination"
     );
     assert_eq!(backend.metadata(collision).unwrap().size, 4);
-    backend.remove_file(collision).expect("remove rename collision fixture");
+    backend
+        .remove_file(collision)
+        .expect("remove rename collision fixture");
     let replace_target = backend
         .open(
             renamed,
@@ -91,7 +98,9 @@ fn openssh_sftp_file_and_directory_round_trip() {
         )
         .expect("create replaceable rename destination");
     assert_eq!(backend.write(replace_target, 0, b"old"), Ok(3));
-    backend.close(replace_target).expect("close replaceable destination");
+    backend
+        .close(replace_target)
+        .expect("close replaceable destination");
     backend
         .rename(path, renamed, true)
         .expect("rename with destination replacement");
