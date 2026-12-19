@@ -17,11 +17,15 @@ rootless="$(podman info --format '{{.Host.Security.Rootless}}' 2>/dev/null)" ||
   die "Podman is unavailable; verify the user Podman service and storage configuration"
 [[ "$rootless" == "true" ]] || die "Podman must be running rootless; refusing a rootful build"
 
-if [[ ! -e /dev/fuse ]]; then
-  die "/dev/fuse is unavailable; Redox image assembly currently requires host FUSE"
-fi
-if ! command -v fusermount3 >/dev/null 2>&1 && ! command -v fusermount >/dev/null 2>&1; then
-  die "fusermount3 or fusermount is required for host-side image assembly"
+# Package-only Cookbook builds do not mount or assemble a filesystem image.
+# Keep host FUSE requirements confined to workflows that actually assemble one.
+if [[ "${ORUN_PACKAGE_ONLY:-0}" != "1" ]]; then
+  if [[ ! -e /dev/fuse ]]; then
+    die "/dev/fuse is unavailable; Redox image assembly currently requires host FUSE"
+  fi
+  if ! command -v fusermount3 >/dev/null 2>&1 && ! command -v fusermount >/dev/null 2>&1; then
+    die "fusermount3 or fusermount is required for host-side image assembly"
+  fi
 fi
 
 patch_files=( "$ORUN_ROOT"/patches/redox/*.patch )
