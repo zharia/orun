@@ -502,8 +502,8 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             )
             record_command(
                 "remote_lstat_symlink",
-                "ls -ld /scheme/sftp/archive/outside-link",
-                expected_output="outside-link",
+                "test -L /scheme/sftp/archive/outside-link",
+
             )
 
             # Exercise both local and remote rename paths independently.
