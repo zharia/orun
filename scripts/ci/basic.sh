@@ -590,6 +590,8 @@ python3 tests/engineering/test_orbutils_recipe_patch.py
 # WS-10 package publication and guest acceptance are separate jobs. The
 # consumer must verify the repository artifact and provision its own SSH fixture.
 bash -n scripts/ci/install-ws10-guest-runtime-prerequisites.sh
+python3 -m py_compile scripts/ci/aggregate-ws10-evidence.py
+python3 tests/engineering/test_ws10_evidence_aggregation.py
 grep -Fq 'package-repository:' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'guest-sftp:' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'needs: package-repository' .github/workflows/ws10-redox-sftp-guest.yml
@@ -601,3 +603,8 @@ grep -Fq 'scripts/redox/start-ws10-host-sftp-fixture.sh' <(sed -n '/  guest-sftp
 grep -Fq 'install-ws10-guest-runtime-prerequisites.sh' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'Verify the downloaded base image' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -Fq 'Verify the downloaded base image' <(sed -n '/  package-repository:/,/  guest-sftp:/p' .github/workflows/ws10-redox-sftp-guest.yml)
+
+# WS-10 run-level evidence aggregation must retain stage outcomes and redact secrets.
+grep -Fq 'ws10-redox-sftp-evidence-${{ github.run_id }}' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'aggregate-ws10-evidence.py' .github/workflows/ws10-redox-sftp-guest.yml
+grep -Fq 'needs: [host-sftp, package-repository, guest-sftp]' .github/workflows/ws10-redox-sftp-guest.yml
