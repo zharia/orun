@@ -2,7 +2,7 @@
 
 **As of:** 2026-12-19 00:25 UTC  
 **Canonical branch:** `main`  
-**Observed HEAD:** `651e9fcced115f53e8c6351281d95c4b9bb4e271`
+**Observed HEAD:** `5c3739756db30104acd1ba9edaa2c2aa5452df96`
 
 This file is the concise, current execution record. Milestone completion is evidence-based; a successful source build, host test, cross-compile or workflow configuration check is not a substitute for live guest acceptance.
 
@@ -13,8 +13,11 @@ This file is the concise, current execution record. Milestone completion is evid
 | M0 — governance and security baseline | **Blocked on owner review** | ADR-0005 proposes Apache-2.0 with DCO; no licence is selected or implied. The threat model is a review draft. The owner/security reviewer must disposition critical residual risks, especially authority/fencing, identity-key custody and recovery, malicious-host confidentiality, and supply-chain trust roots. |
 | M1 — Redox/QEMU golden path | **Build in progress; guest acceptance pending** | Build run [#50415412713](https://github.com/zharia/orun/actions/runs/50415412713) is running from commit `94dea51956e05aba9b556487ced065f27e8fbabf`. Its cache-restore step reported a miss, so this is a cold build; the image-build step is active. No image or boot/persistence acceptance is yet evidenced. |
 | WS-10 — Redox SFTP client scheme | **Host acceptance green; live guest acceptance pending** | Host/adapter workflow [#50416027134](https://github.com/zharia/orun/actions/runs/50416027134) passed. The consolidated guest workflow must still prove package installation, host-key rejection and authentication, scheme registration, confinement, read/write, rename, truncate, append ordering, unlink, mkdir and rmdir on the ABI-compatible guest. |
-| Redox build-cache correction | **Implemented; follow-up build queued** | Commit `7c7f4772ef9b69c35077242f05d9f44964d0b873` invalidates only cached `build/fstools` when the workspace-boundary patch hash changes, preserving the host Cargo target cache and toolchain. Build run [#50416027051](https://github.com/zharia/orun/actions/runs/50416027051) is pending behind #50415412713. |
-| Basic / engineering / integration checks | **Green** | At observed HEAD, Basic Testing [#50416180695](https://github.com/zharia/orun/actions/runs/50416180695) and Engineering Acceptance [#50416180676](https://github.com/zharia/orun/actions/runs/50416180676) passed. On the cache-correction commit, Basic [#50416027044](https://github.com/zharia/orun/actions/runs/50416027044), Integration [#50416027082](https://github.com/zharia/orun/actions/runs/50416027082), Engineering [#50416027151](https://github.com/zharia/orun/actions/runs/50416027151), and WS-10 host acceptance [#50416027134](https://github.com/zharia/orun/actions/runs/50416027134) passed. |
+| Public website browser acceptance | **Implemented; Pages workflow queued** | Commit `7c7f4772ef9b69c35077242f05d9f44964d0b873` invalidates only cached `build/fstools` when the workspace-boundary patch hash changes, preserving the host Cargo target cache and toolchain. Build run [#50416027051](https://github.com/zharia/orun/actions/runs/50416027051) is pending behind #50415412713. |
+| Redox build-cache correction | **Implemented; follow-up build queued** | At observed HEAD, Basic Testing [#50416180695](https://github.com/zharia/orun/actions/runs/50416180695) and Engineering Acceptance [#50416180676](https://github.com/zharia/orun/actions/runs/50416180676) passed. On the cache-correction commit, Basic [#50416027044](https://github.com/zharia/orun/actions/runs/50416027044), Integration [#50416027082](https://github.com/zharia/orun/actions/runs/50416027082), Engineering [#50416027151](https://github.com/zharia/orun/actions/runs/50416027151), and WS-10 host acceptance [#50416027134](https://github.com/zharia/orun/actions/runs/50416027134) passed. |
+
+| Basic / engineering / integration checks | **Green on the relevant code commits; latest checks running** | At observed HEAD, Engineering Acceptance [#50418547743](https://github.com/zharia/orun/actions/runs/50418547743) is running and Basic Testing [#50418547763](https://github.com/zharia/orun/actions/runs/50418547763) is pending. Integration Testing [#50418540641](https://github.com/zharia/orun/actions/runs/50418540641) is queued. The immediately preceding source checks passed except where superseded/cancelled by newer commits. |
+| Public website browser acceptance | **Implemented; Pages workflow queued** | Pages run [#50418508556](https://github.com/zharia/orun/actions/runs/50418508556) is queued to run Astro check/build, Chromium responsive/interaction/reduced-motion/image-loading tests, upload seven screenshots and deploy only if browser acceptance passes. The prior website deployment [#50044183198](https://github.com/zharia/orun/actions/runs/50044183198) passed before this new gate existed. |
 
 ## Build findings and corrective actions
 
@@ -34,3 +37,8 @@ This file is the concise, current execution record. Milestone completion is evid
 ## Scope and authority
 
 M2–M7 are future roadmap capabilities, not prerequisites for declaring the current M1/WS-10 execution gates complete. M0 cannot be self-approved by an implementation agent. No `LICENSE` file, Apache-2.0 grant, DCO requirement or security-risk acceptance is to be created without the owner's decision.
+
+
+## Public website acceptance
+
+The public roadmap now reflects the actual Redox build and SFTP guest status rather than the stale previous-build narrative. The Pages workflow has been strengthened with a pinned Playwright/Chromium smoke suite. It exercises desktop/mobile layouts, navigation disclosure and focus, Astro route transitions, accordion accessibility state, reduced-motion fallbacks, actual homepage/industry image loads and browser runtime errors. It retains desktop/mobile screenshots as a run artifact and blocks deployment on failed assertions. The first run is queued as [#50418508556](https://github.com/zharia/orun/actions/runs/50418508556); screenshot inspection and the final deployment result remain pending.
