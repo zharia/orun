@@ -211,7 +211,8 @@ grep -q '^  workflow_dispatch:' .github/workflows/ws10-redox-sftp-guest.yml
 ! grep -q '^  push:' .github/workflows/ws10-redox-guest-integration.yml
 grep -A5 '^  workflow_dispatch:' .github/workflows/build-redox.yml | grep -Fq 'build_reason:'
 grep -A5 'build_reason:' .github/workflows/build-redox.yml | grep -Fq 'required: true'
-grep -Fq 'retention-days: 30' .github/workflows/build-redox.yml
+test "$(grep -Fc 'retention-days: 30' .github/workflows/build-redox.yml)" -eq 2
+! grep -Fq 'upload_image' .github/workflows/build-redox.yml
 grep -Fq 'actions/download-artifact@v4' .github/workflows/redox-boot-verification.yml
 grep -Fq 'actions/download-artifact@v4' .github/workflows/ws10-redox-sftp-guest.yml
 grep -Fq 'redox-x86_64-desktop-' .github/workflows/ws10-redox-sftp-guest.yml
