@@ -22,7 +22,7 @@ rootless="$(podman info --format '{{.Host.Security.Rootless}}' 2>/dev/null)" ||
 # Reuse the pinned preparation path, including the immutable OrbUtils source
 # revision and fail-closed source patch. This prepares a checkout; it does not
 # invoke the full image target or modify the accepted disk image.
-bash "$ORUN_ROOT/scripts/redox/prepare.sh"
+ORUN_PACKAGE_ONLY=1 bash "$ORUN_ROOT/scripts/redox/prepare.sh"
 
 mkdir -p "$REDOX_CHECKOUT/build/podman"
 evidence="$ORUN_EVIDENCE_DIR/orbutils-package"
@@ -30,13 +30,19 @@ mkdir -p "$evidence"
 log="$evidence/build.log"
 container_reused=false
 podman image exists redox-base && container_reused=true
+make_args=("ARCH=$REDOX_ARCH" "CONFIG_NAME=$REDOX_CONFIG" PODMAN_BUILD=1
+  "PREFIX_BINARY=$REDOX_PREFIX_BINARY"
+  "PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER"
+  "REPO_BINARY=$REDOX_REPO_BINARY" "USE_SELINUX=$REDOX_USE_SELINUX")
 
 if [[ "$container_reused" == true ]]; then
-  make -C "$REDOX_CHECKOUT" container_touch "ARCH=$REDOX_ARCH" "CONFIG_NAME=$REDOX_CONFIG" PODMAN_BUILD=1 \
-    "PREFIX_BINARY=$REDOX_PREFIX_BINARY" "PREFIX_USE_UPSTREAM_RUST_COMPILER=$REDOX_PREFIX_USE_UPSTREAM_RUST_COMPILER" \
-    "REPO_BINARY=$REDOX_REPO_BINARY" "USE_SELINUX=$REDOX_USE_SELINUX"
-  bash "$ORUN_ROOT/scripts/redox/ensure-container-toolchain.sh" "$REDOX_CHECKOUT"
+  make -C "$REDOX_CHECKOUT" container_touch "${make_args[@]}"
+else
+  # The documented container tag target bootstraps redox-base without building
+  # the OS image. The recipe target then reuses that container.
+  make -C "$REDOX_CHECKOUT" build/container.tag "${make_args[@]}"
 fi
+bash "$ORUN_ROOT/scripts/redox/ensure-container-toolchain.sh" "$REDOX_CHECKOUT"
 
 {
   printf 'Pinned Redox source: %s\n' "$REDOX_REVISION"
