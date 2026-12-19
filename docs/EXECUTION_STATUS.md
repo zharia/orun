@@ -172,3 +172,10 @@ The sentinel-triggered rerun [#50484386552](https://github.com/zharia/orun/actio
 Build Redox [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823) restored and saved a 14.8 GB compressed cache archive. The first WS-10 guest run [#50482122384](https://github.com/zharia/orun/actions/runs/50482122384) nevertheless reported `Cache not found` for its exact and prefix restore keys. The guest therefore bootstrapped package-build prerequisites from pinned sources. This is not a Redox disk-image rebuild: it downloaded and verified the already-published image #50477156823, and it did not invoke `make all`.
 
 The archive size exceeds the nominal 10 GB Actions cache allowance and is not reliably retained/available. This is now a distinct cache-retention issue (TD-012). The active guest retry [#50484386552](https://github.com/zharia/orun/actions/runs/50484386552) continues against the same published image with a 120-minute timeout. The cache must be slimmed and a real guest cache hit demonstrated before claiming source/build cache reuse.
+
+
+## CI and guest status — 2026-12-19 12:26 UTC
+
+Basic Testing [#50486718809](https://github.com/zharia/orun/actions/runs/50486718809) and Integration Testing [#50486718821](https://github.com/zharia/orun/actions/runs/50486718821) passed after the repository-wide no-OS-build guard, exact cache-exclusion checks and provenance fixture changes. Engineering Acceptance [#50486588825](https://github.com/zharia/orun/actions/runs/50486588825) also passed.
+
+WS-10 guest run [#50484386552](https://github.com/zharia/orun/actions/runs/50484386552) has verified the existing image and is still building the SFTP package and recursive dependencies. The source/build cache hit is not yet confirmed; the first guest run demonstrated a cache miss. This is package/toolchain bootstrap only. The guest workflow does not call `scripts/redox/build.sh` or `make all`, and no Redox disk image is being rebuilt.
