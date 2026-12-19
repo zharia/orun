@@ -5,6 +5,10 @@ on:
   # must never launch this multi-hour job.
   workflow_dispatch:
     inputs:
+      build_reason:
+        description: Why this task explicitly requires a new Redox OS image
+        required: true
+        type: string
       upload_image:
         description: Publish the newly built Redox disk image for downstream reuse
         required: true
