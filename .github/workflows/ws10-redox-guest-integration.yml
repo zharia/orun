@@ -1,21 +1,7 @@
 name: WS-10 Redox guest SFTP integration
 
 on:
-  push:
-    branches:
-      - workstream/ws-10-redox-sftp
-    paths:
-      - ".github/workflows/ws10-redox-guest-integration.yml"
-      - "scripts/redox/**"
-      - "tests/redox/verify-sftp-guest.py"
-      - "config/redox.env"
-      - "recipes/**"
-      - "patches/redox/**"
-      - "crates/orun-sftp-daemon/**"
-      - "crates/orun-sftp-libssh2/**"
-      - "crates/orun-sftp-core/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
+  # This package/guest test is opt-in and consumes an existing image artifact.
   workflow_dispatch:
     inputs:
       base_run_id:
