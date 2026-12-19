@@ -41,14 +41,13 @@ jobs:
         id: redox-cache
         uses: actions/cache/restore@v4
         with:
-          # sccache is mutable and may still be writing after a timeout;
-          # exclude it so resumable cache snapshots remain stable.
+          # Keep the cache payload under the repository's default 10 GB quota.
+          # The base OCI image is rebuilt from its pinned Containerfile; the
+          # disk image is uploaded separately and is not an incremental input.
           path: |
             .cache/redox
             !.cache/redox/build/podman/.cache/sccache
-            .cache/redox-base.oci.tar
-            ~/.cargo/registry
-            ~/.cargo/git
+            !.cache/redox/build/x86_64/desktop/harddrive.img
           key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh', 'scripts/redox/common.sh', 'scripts/redox/prepare.sh', 'scripts/redox/ensure-container-toolchain.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             redox-build-${{ runner.os }}-
@@ -106,16 +105,6 @@ jobs:
           pkg-config --modversion fuse3
           command -v fusermount3
 
-      - name: Restore cached Redox base container image
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -s .cache/redox-base.oci.tar ]]; then
-            podman load --input .cache/redox-base.oci.tar
-          else
-            echo 'No cached Redox base image archive; the upstream build will create it.'
-          fi
-
       - name: Build pinned Redox image
         shell: bash
         env:
@@ -130,19 +119,6 @@ jobs:
         env:
           REDOX_CACHE_FINGERPRINT: ${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh', 'scripts/redox/common.sh', 'scripts/redox/prepare.sh', 'scripts/redox/ensure-container-toolchain.sh') }}
         run: printf '%s\n' "$REDOX_CACHE_FINGERPRINT" > .cache/redox/.orun-cache-fingerprint
-
-      - name: Export Redox base container image for future runs
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p .cache
-          if command -v podman >/dev/null 2>&1 && podman image exists redox-base; then
-            podman save --format oci-archive --output .cache/redox-base.oci.tar redox-base
-            echo 'Redox base image exported to the reusable cache.'
-          else
-            echo 'Redox base image is not present; no container image cache was exported.'
-          fi
 
       - name: Summarise build result
         if: always()
@@ -165,8 +141,19 @@ jobs:
             else
               echo '- Image checksum evidence: not produced; inspect the uploaded build log.'
             fi
+            echo '- Cache payload excludes the base OCI image and final disk image; both are reproducible outputs.'
             echo '- A successful image build does not establish that the guest boots or reaches userspace.'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report resumable cache footprint
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '--- Redox cache components (uncompressed) ---'
+          du -sh .cache/redox .cache/redox/build/* 2>/dev/null || true
+          echo '--- Largest cached paths ---'
+          du -sh .cache/redox/build/* .cache/redox/build/podman/.cache/* 2>/dev/null | sort -h | tail -20 || true
 
       - name: Save Redox source and build cache
         if: always() && hashFiles('.cache/redox/.git/HEAD') != ''
@@ -177,9 +164,7 @@ jobs:
           path: |
             .cache/redox
             !.cache/redox/build/podman/.cache/sccache
-            .cache/redox-base.oci.tar
-            ~/.cargo/registry
-            ~/.cargo/git
+            !.cache/redox/build/x86_64/desktop/harddrive.img
           key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh', 'scripts/redox/common.sh', 'scripts/redox/prepare.sh', 'scripts/redox/ensure-container-toolchain.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload build evidence
