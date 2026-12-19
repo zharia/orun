@@ -189,6 +189,11 @@ grep -q '24b4775f12f23b2fe3b86c31085fa1cc8edec52a' patches/redox/0004-pin-kernel
 grep -q 'kernel_source_revision=' scripts/redox/build.sh
 grep -q 'Base image kernel ABI mismatch' .github/workflows/ws10-redox-sftp-guest.yml
 grep -q 'timeout-minutes: 300' .github/workflows/build-redox.yml
+grep -Fq '0006-mount-host-ca-bundle.patch' scripts/redox/prepare.sh
+grep -Fq 'host_ca_mount_patch_sha256=' scripts/redox/build.sh
+grep -Fq 'build/.orun-host-ca-patch' scripts/redox/prepare.sh
+grep -Fq -- '--volume /etc/ssl/certs:/etc/ssl/certs:ro' patches/redox/0006-mount-host-ca-bundle.patch
+grep -Fq '0006-mount-host-ca-bundle.patch' scripts/ci/test-redox-container-patch.sh
 grep -q 'patches/redox/\*\*' .github/workflows/build-redox.yml
 grep -q 'frenameat_noreplace_preserves_an_existing_destination' crates/orun-sftp-redox/src/lib.rs
 grep -q 'frenameat_replaces_existing_destination_without_noreplace_flag' crates/orun-sftp-redox/src/lib.rs
