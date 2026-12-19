@@ -20,7 +20,7 @@ find "$redox_checkout" \( -type d -name .git -prune -print0 \) -o \( -type f -na
     remote="$(git -C "$repo_dir" remote get-url origin 2>/dev/null || echo unknown)"
     revision="$(git -C "$repo_dir" rev-parse HEAD 2>/dev/null || echo unknown)"
     dirty="$(git -C "$repo_dir" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
-    printf '%s\t%s\t%s\t%s\\n' "$repo_dir" "$remote" "$revision" "$dirty"
+    printf '%s\t%s\t%s\t%s\n' "$repo_dir" "$remote" "$revision" "$dirty"
   done | sort > "$out/nested-checkouts.tsv"
 find "$redox_checkout" -type f \( -name recipe.toml -o -name Cargo.lock \) -print0 |
   sort -z | xargs -0 -r sha256sum > "$out/recipe-and-lockfile-sha256.txt"
