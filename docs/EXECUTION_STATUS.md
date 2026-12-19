@@ -1,6 +1,6 @@
 # Execution status
 
-**As of:** 2026-12-19 16:36 UTC  
+**As of:** 2026-12-19 16:46 UTC  
 **Branch:** `main`  
 **Governing rule:** reuse the accepted Redox image. Do not rebuild it without an explicit OS-image change and a manual Build Redox dispatch with a task-specific reason.
 
@@ -12,7 +12,7 @@
 | QEMU userspace and persistence | **Accepted** | Boot Verification [#50483152360](https://github.com/zharia/orun/actions/runs/50483152360). |
 | Website build, browser QA and deployment | **Accepted** | Pages [#50420799641](https://github.com/zharia/orun/actions/runs/50420799641). |
 | WS-10 host adapter / libssh2 | **Accepted** | Host acceptance [#50503235869](https://github.com/zharia/orun/actions/runs/50503235869); host OpenSSH, adapter, package patch and Redox target checks passed. |
-| WS-10 live Redox guest | **Open — verifier corrected, rerun pending** | Guest [#50509361411](https://github.com/zharia/orun/actions/runs/50509361411) restored the compact cache, built/published the SFTP package and passed host transport acceptance. It failed before installation because the verifier expected the daemon binary to be absent. Build evidence proves the accepted image already contains `orun-sftp-daemon`; the verifier now removes that image-provided package in the disposable guest, verifies removal, and reinstalls it from the test repository. The full guest security/filesystem matrix has not yet started. |
+| WS-10 live Redox guest | **Open — package-update verifier under validation** | Guest [#50511873855](https://github.com/zharia/orun/actions/runs/50511873855) built/published the package, verified the libssh2 patch and passed host OpenSSH. Guest evidence exposed a bad removal test: pkgutils planned a reverse-dependency cascade, then aborted on DNS resolution while returning exit status zero. The verifier now updates only the daemon from the signed test repository and requires its executable SHA-256 to change. The next live run must validate this replacement before SFTP traffic. |
 | Compact guest cache (TD-012) | **Migrated and restored; exact-key hit pending** | Migration [#50509069762](https://github.com/zharia/orun/actions/runs/50509069762) saved a ~2.9 GB compressed compact cache, removed signing-key files and purged one legacy broad cache. Guest [#50509361411](https://github.com/zharia/orun/actions/runs/50509361411) restored it successfully by migration restore key; uncompressed restored tree was ~7.8 GB. This was a restore-key match, not an exact-key cache hit. |
 | Signing-key cache mitigation (TD-013) | **Legacy cache purge completed; owner disposition open** | Migration [#50509069762](https://github.com/zharia/orun/actions/runs/50509069762) removed both private and public key files before compact save and purged one legacy broad cache. Historical copies remain potentially exposed; owner/security review must decide trust-root rotation. |
 | Build provenance (TD-010) | **Partially complete** | Image checksum, Redox/kernel revisions and core toolchain provenance are verified; complete package/container manifest, provider runner identity and transitive Cookbook SBOM remain open. |
@@ -27,7 +27,7 @@
 - SHA-256: `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`.
 - Boot/persistence proof: [#50483152360](https://github.com/zharia/orun/actions/runs/50483152360).
 
-**Important image fact:** the Build Redox log records `orun-sftp-daemon` in the image package manifest and shows it extracted into the desktop image. Therefore a pre-install assertion that `/usr/bin/orun-sftp-daemon` is absent is invalid for this accepted image. The guest verifier now removes the image-provided package at runtime in its disposable QEMU guest, verifies it is no longer installed, then installs the package from the test repository. This validates package retrieval/installation without changing or rebuilding the canonical image.
+**Important image fact:** the Build Redox log records `orun-sftp-daemon` in the image package manifest and shows it extracted into the desktop image. The package is part of the accepted image's dependency graph. Do not uninstall it in the disposable guest: pinned pkgutils resolves reverse dependencies and may plan to remove a large part of the desktop. The verifier instead updates only the daemon from the signed test repository and compares pre/post executable SHA-256 digests. This exercises repository delivery without mutating or rebuilding the canonical OS image.
 
 ## WS-10 — live guest acceptance
 
@@ -43,13 +43,13 @@ It failed at the verifier's initial `ls /usr/bin/orun-sftp-daemon` assertion. Th
 
 The verifier correction on current `main` now:
 - confirms the image package database lists `orun-sftp-daemon`;
-- configures and tests the remote repository;
-- runs `pkg --yes remove orun-sftp-daemon`;
-- verifies the package is absent from `pkg list` and the binary is gone;
-- runs `pkg --yes install orun-sftp-daemon` from the test repository;
-- confirms package metadata and executable presence before continuing.
+- configures and tests the signed test repository;
+- captures the image-provided daemon executable SHA-256;
+- runs `pkg --yes update orun-sftp-daemon`, avoiding the reverse-dependency removal cascade;
+- confirms the package remains registered and the executable digest changes;
+- checks package metadata and executable presence before continuing.
 
-Fresh guest run [#50511873855](https://github.com/zharia/orun/actions/runs/50511873855) is now running on commit `60bc82fc`; its compact-cache restore passed and prerequisite installation is in progress. Basic [#50511873887](https://github.com/zharia/orun/actions/runs/50511873887) and Integration [#50511873932](https://github.com/zharia/orun/actions/runs/50511873932) passed on the same commit. This run must pass the package lifecycle, wrong-host-key rejection, valid authentication, scheme registration/listing, root confinement, symlink and dangling-link behaviour, stat/lstat, host-to-guest read, guest write/read-back, absolute and relative rename, truncate, append ordering, unlink, mkdir and rmdir. Preserve per-operation JSON and host/guest diagnostics. WS-10 remains open until this complete live matrix passes.
+The preceding guest run [#50511873855](https://github.com/zharia/orun/actions/runs/50511873855) completed cache restore, package build/publication, libssh2 source-flag verification and host OpenSSH protocol acceptance. It failed at `pkg remove`: the guest console shows pkgutils planned removal of numerous desktop dependents, aborted with a DNS lookup failure, and still returned exit status zero. The verifier then correctly caught that the daemon remained installed. This is a package-manager/harness strategy failure; no SFTP daemon traffic or filesystem checks were reached. The updated verifier and Basic CI assertions are committed to `main`; validation and a new guest run are pending. Basic, Integration and Engineering results from the previous verifier do not validate this new change. WS-10 remains open until the full guest matrix passes.
 
 ## TD-012 — compact cache
 
