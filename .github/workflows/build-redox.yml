@@ -37,6 +37,10 @@ jobs:
           # The disk image is uploaded separately and is not a cache input.
           path: |
             .cache/redox
+            # Recipe sources are pinned in recipe.toml and fetched on demand.
+            # Keep compiled target state, not duplicate source checkouts.
+            !.cache/redox/recipes/**/source
+            !.cache/redox/recipes/**/source.tar.gz
             !.cache/redox/build/podman/.cache/sccache
             !.cache/redox/build/x86_64/desktop/harddrive.img
           key: redox-build-${{ runner.os }}-${{ hashFiles('config/redox.env', 'patches/redox/*.patch', 'scripts/redox/build.sh', 'scripts/redox/common.sh', 'scripts/redox/prepare.sh', 'scripts/redox/ensure-container-toolchain.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -145,7 +149,7 @@ jobs:
           set -euo pipefail
           echo '--- Redox cache components (uncompressed) ---'
           du -sh .cache/redox .cache/redox/* .cache/redox/build/* 2>/dev/null | sort -h || true
-          find .cache/redox/recipes -mindepth 2 -maxdepth 4 -type d \\( -name source -o -name target \\) -exec du -sh {} + 2>/dev/null | sort -h | tail -n 40 || true
+          find .cache/redox/recipes -mindepth 2 -maxdepth 4 -type d \( -name source -o -name target \) -exec du -sh {} + 2>/dev/null | sort -h | tail -n 40 || true
           echo '--- Largest cached paths ---'
           du -sh .cache/redox/build/* .cache/redox/build/podman/.cache/* 2>/dev/null | sort -h | tail -20 || true
 
