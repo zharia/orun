@@ -109,3 +109,8 @@ The same successful image build restored a compatible cache archive of 14,877,73
 ## Publication gate
 
 A successful image build is not publishable unless the provenance collector exits successfully and produces the required container package manifest, source/recipe/lockfile inventory, and capture-status records. `scripts/redox/build.sh` enforces this: collector failure after a successful `make all` fails the build before the image can be published. Failed builds still attempt best-effort provenance capture so diagnostic evidence is retained. This guard does not authorise a new image build; it applies only when a future task explicitly requires one.
+
+
+### Guest cache availability
+
+The Build Redox producer successfully restored and saved a 14.8 GB compressed cache archive, but WS-10 guest run [#50482122384](https://github.com/zharia/orun/actions/runs/50482122384) reported `Cache not found` for its exact and prefix keys. The archive is above the nominal 10 GB Actions cache allowance and is not reliably available to consumers. The guest therefore has to bootstrap package-build dependencies from the pinned Redox source; this is distinct from the disk image, which it downloads and verifies as a published artifact. Cache compaction and a verified consumer hit are tracked as TD-012. No OS rebuild is permitted as a cache-recovery mechanism.
