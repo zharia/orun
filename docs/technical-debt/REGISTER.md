@@ -131,3 +131,10 @@ The verifier now uses `pkg --yes update orun-sftp-daemon` against the signed tes
 ## TD-015 — pkgutils Ureq archive retrieval in Redox guest — 2026-12-19
 
 Guest [#50513377799](https://github.com/zharia/orun/actions/runs/50513377799) fetched repository metadata successfully but failed before requesting the package archive; pkgutils Ureq reported `failed to lookup address information`. The CLI returned zero despite aborting. The pinned CLI provides a cURL backend; the verifier now forces `--curl` and installs into a clean disposable sysroot under `/tmp`, avoiding changes to the accepted image's dependency graph. It rejects explicit transaction errors, compares the isolated package database BLAKE3 with signed repository metadata, and verifies the installed binary. Pending live guest confirmation. No OS rebuild.
+
+
+## TD-016 — WS-10 acceptance workflow decomposition
+
+The monolithic `Publish package repository and install it in an unmodified Redox guest` job is being decomposed into independently executable stages. First completed boundary: package build/publication extracted to `scripts/redox/build-sftp-package-repository.sh`. It consumes the prepared pinned Cookbook checkout, builds the recursive SFTP package, validates the repository index and every indexed package TOML/archive, copies the public repository key, writes SHA256SUMS and stages a standalone repository directory. The workflow invokes this script; Basic CI guards syntax and confirms that the script does not invoke the full OS builder or mutate the guest disk image.
+
+Status: first boundary implemented; multi-job independence and artifact hand-off are not yet complete. Host OpenSSH acceptance, guest installation/scheme acceptance and diagnostic collection remain in the same workflow job. Next: move host fixture and transport acceptance into an independent job, then make guest acceptance consume the package repository artifact. Preserve the existing image-reuse invariant; no OS rebuild.
