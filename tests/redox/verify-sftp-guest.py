@@ -272,12 +272,12 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             # the current prompt around command output. Metadata is still TOML;
             # match its field independent of terminal line-boundary artefacts.
             clean_metadata_output = re.sub(
-                r"\\x1B(?:\\[[0-?]*[ -/]*[@-~]|\\][^\\x07]*(?:\\x07|\\x1B\\\\))",
+                r"\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1B\\))",
                 "",
                 metadata_output,
             )
             remote_hash = re.search(
-                r'\\bblake3\\s*=\\s*"([0-9a-f]{64})"',
+                r'\bblake3\s*=\s*"([0-9a-f]{64})"',
                 clean_metadata_output,
             )
             if remote_hash is None:
@@ -297,7 +297,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                     "guest pkgutils state has no orun-sftp-daemon installation after update"
                 )
             installed_hash = re.search(
-                r'\\bblake3\\s*=\\s*"([0-9a-f]{64})"',
+                r'\bblake3\s*=\s*"([0-9a-f]{64})"',
                 installed_section.group(1),
             )
             if installed_hash is None or installed_hash.group(1) != remote_hash.group(1):
