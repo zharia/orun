@@ -100,39 +100,6 @@ def restore_package_transport_modes(root: Path) -> None:
         os.chmod(root / relative, mode)
 
 
-def partition_geometry(image: Path, partition_number: int = 3) -> tuple[int, int]:
-    """Return byte offset and byte length for the RedoxFS GPT partition."""
-    result = subprocess.run(
-        ["sfdisk", "--json", str(image)],
-        check=True, capture_output=True, text=True,
-    )
-    data = json.loads(result.stdout)
-    table = data.get("partitiontable", {})
-    if table.get("label") != "gpt":
-        raise ValueError("accepted disk is not GPT-partitioned")
-    partitions = table.get("partitions")
-    if not isinstance(partitions, list):
-        raise ValueError("GPT partition table has no partition list")
-    selected = None
-    for item in partitions:
-        node = item.get("node", "")
-        # Avoid treating partition 13 as partition 3.
-        if isinstance(node, str) and re.search(r"(?<![0-9])" + str(partition_number) + r"$", node):
-            if selected is not None:
-                raise ValueError(f"GPT partition {partition_number} is ambiguous")
-            selected = item
-    if selected is None:
-        raise ValueError(f"GPT partition {partition_number} is missing")
-    start, size = selected.get("start"), selected.get("size")
-    sector_size = table.get("sectorsize", 512)
-    if not all(isinstance(value, int) and value > 0 for value in (start, size, sector_size)):
-        raise ValueError("GPT RedoxFS partition geometry is invalid")
-    image_sectors = image.stat().st_size // sector_size
-    if start + size > image_sectors:
-        raise ValueError("GPT RedoxFS partition extends beyond the disk image")
-    return start * sector_size, size * sector_size
-
-
 def copy_declared_files(source: Path, destination: Path, expected: dict[str, int]) -> list[dict]:
     records = []
     for relative, mode in sorted(expected.items()):
@@ -209,30 +176,28 @@ def compose(args: argparse.Namespace) -> dict:
     if output.stat().st_size != base.stat().st_size or sha256(output) != base_digest:
         raise ValueError("disposable image copy failed byte-for-byte verification")
 
-    offset, length = partition_geometry(output)
+    # Match the upstream Redox build system: mk/disk.mk mounts the complete
+    # harddrive.img with redoxfs. RedoxFS scans its header ring itself; mounting
+    # a guessed GPT partition as a standalone filesystem changes the block
+    # address space and can expose an empty/wrong root.
     mountpoint = args.mountpoint
     if mountpoint.is_symlink():
         raise ValueError("RedoxFS mountpoint must not be a symlink")
     mountpoint.mkdir(parents=True, exist_ok=True)
     if any(mountpoint.iterdir()):
         raise ValueError("RedoxFS mountpoint must be empty")
-    loop_device = None
     mounted = False
     try:
-        attached = subprocess.run(
-            ["losetup", "--find", "--show", "--offset", str(offset),
-             "--sizelimit", str(length), str(output)],
-            check=True, capture_output=True, text=True,
-        )
-        loop_device = attached.stdout.strip()
-        if not loop_device.startswith("/dev/loop"):
-            raise ValueError(f"losetup returned an unexpected device: {loop_device}")
-        subprocess.run([str(args.redoxfs), loop_device, str(mountpoint)], check=True)
+        subprocess.run([str(args.redoxfs), str(output), str(mountpoint)], check=True)
         mounted = os.path.ismount(mountpoint)
         if not mounted:
-            raise ValueError("RedoxFS command returned without mounting the candidate partition")
+            raise ValueError("RedoxFS command returned without mounting the accepted disk image")
         if not (mountpoint / "boot/kernel").is_file():
-            raise ValueError("mounted filesystem does not contain the expected Redox /boot/kernel")
+            entries = sorted(item.name for item in mountpoint.iterdir())
+            raise ValueError(
+                "mounted RedoxFS root does not contain boot/kernel; "
+                f"root entries={entries[:40]}"
+            )
         package_installed = copy_declared_files(args.package_stage, mountpoint, PACKAGE_FILES)
         overlay_installed = copy_declared_files(args.overlay_root, mountpoint, OVERLAY_FILES)
         for record in package_installed + overlay_installed:
@@ -241,17 +206,12 @@ def compose(args: argparse.Namespace) -> dict:
                 raise ValueError(f"installed guest file checksum mismatch: {record['path']}")
         subprocess.run(["sync", "-f", str(output)], check=True)
     finally:
-        try:
-            if mounted or os.path.ismount(mountpoint):
-                unmount = shutil.which("fusermount3") or shutil.which("fusermount")
-                if unmount:
-                    command = [unmount, "-u", str(mountpoint)]
-                    subprocess.run(command, check=True)
-                else:
-                    subprocess.run(["umount", str(mountpoint)], check=True)
-        finally:
-            if loop_device:
-                subprocess.run(["losetup", "-d", loop_device], check=True)
+        if mounted or os.path.ismount(mountpoint):
+            unmount = shutil.which("fusermount3") or shutil.which("fusermount")
+            command = [unmount, "-u", str(mountpoint)] if unmount else ["umount", str(mountpoint)]
+            subprocess.run(command, check=True)
+            if os.path.ismount(mountpoint):
+                raise ValueError("RedoxFS mount remained active after unmount")
 
     candidate_digest = sha256(output)
     if sha256(base) != base_digest:
@@ -282,9 +242,8 @@ def compose(args: argparse.Namespace) -> dict:
         "redoxfs_host_tool": {
             "revision": REDOXFS_REVISION,
             "path": str(args.redoxfs),
-            "partition_number": 3,
-            "partition_offset_bytes": offset,
-            "partition_size_bytes": length,
+            "mount_source": "complete disposable disk image",
+            "filesystem_discovery": "RedoxFS header-ring scan, matching upstream mk/disk.mk",
         },
         "orbutils_package_files": package_installed,
         "l2_overlay_files": overlay_installed,
