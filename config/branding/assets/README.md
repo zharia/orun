@@ -1,8 +1,8 @@
 # Branding assets
 
 The desktop wallpaper is generated from the repository-owned deterministic source
-`scripts/redox/generate-wallpaper.py`. It is original Ọ̀run artwork: dark figured
-walnut with a restrained deep-Azure horizon accent. No third-party image, font
+`scripts/redox/generate-wallpaper.py`. It is original Ọ̀run artwork: one continuous field of Deep Azure-dyed figured timber, with near-black blue
+recesses and richer Azure ridges. No third-party image, font
 or icon licence is inherited.
 
 The generator uses only the Python standard library and a fixed seed. Its output
