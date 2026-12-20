@@ -401,3 +401,13 @@ The first parameter-free candidate dispatch successfully discovered the intended
 The run then stopped immediately before image composition because the shell command referenced `COMPOSITION_REASON` under `set -u`, but the generated value from the discovery step had not been exported into that step's environment. This was a workflow wiring defect, not an artifact, image-integrity, RedoxFS or branding-generation failure. No candidate image was composed and the accepted image was not modified.
 
 Fixed on `main` in `8bfed839dc93eb952062e2f907bfa2e6aa0038d5`: the compose step now receives `COMPOSITION_REASON` directly from `steps.discover.outputs.composition_reason`. The next candidate dispatch should reuse automatic artifact discovery and proceed past this failure point. Composition and QEMU acceptance are not yet claimed; they require a successful rerun.
+
+
+### M8 candidate composition — Redox root-layout correction (2026-12-20)
+
+The first candidate run with automatic artifact discovery and the generated composition reason reached the composer. Immutable image/package provenance checks, the pinned RedoxFS host build, L1 asset generation and L2 overlay validation all passed. Composition then mounted the complete disposable disk image and exposed the RedoxFS userspace root, but failed because the composer incorrectly required `/boot/kernel` beneath that mount. The observed root contained `filesystem.toml`, `etc`, `usr`, and `var`; the boot payload is not part of this mounted root. The composer now validates the actual userspace-root contract (`filesystem.toml`, `etc`, `usr`, `usr/bin`, and `var`) instead of conflating the root filesystem with the boot partition.
+
+- Failed candidate run: [#50572793413](https://github.com/zharia/orun/actions/runs/50572793413). The accepted image remained unchanged; candidate boot and upload steps were correctly skipped.
+- Composer correction: `866b31310b63c5d3e7859adfa3662505abbe6bd1`.
+- Regression coverage for a valid userspace root without `boot/kernel`, and for missing required directories: `4eb92287933aef93cf043205f82582d5d74bb3d8`.
+- Basic CI and Engineering acceptance must pass on the corrected commits. The candidate workflow must then be rerun to establish that filesystem composition, two-boot persistence and evidence upload succeed. Visual acceptance and package-database registration remain separate gates. No OS build was invoked and the accepted image was not modified.
