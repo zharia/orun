@@ -411,3 +411,12 @@ The first candidate run with automatic artifact discovery and the generated comp
 - Composer correction: `866b31310b63c5d3e7859adfa3662505abbe6bd1`.
 - Regression coverage for a valid userspace root without `boot/kernel`, and for missing required directories: `4eb92287933aef93cf043205f82582d5d74bb3d8`.
 - Basic CI and Engineering acceptance must pass on the corrected commits. The candidate workflow must then be rerun to establish that filesystem composition, two-boot persistence and evidence upload succeed. Visual acceptance and package-database registration remain separate gates. No OS build was invoked and the accepted image was not modified.
+
+
+### M8 — first composed candidate and persistence-verifier diagnosis (2026-12-20)
+
+Candidate workflow [#50573110121](https://github.com/zharia/orun/actions/runs/50573110121) passed every composition stage. It selected the accepted image and package artifacts automatically, verified immutable provenance, built the pinned RedoxFS host utility, generated L1/L2 branding assets, and composed a disposable disk image. The candidate SHA-256 is `f777941c9f7a3f3e2c178277dfe434bd870869db41ed510afd190bb963138d7d`. The accepted source image remained byte-identical at `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`.
+
+The subsequent QEMU check completed the first boot and ordinary userspace interaction, but the second boot reached the user shell without the persistence marker being observed. This is an acceptance failure, not a pass. The candidate and evidence artifact was uploaded (artifact ID `17344291883`; 681,620,944 bytes). The boot verifier previously captured guest output but not host-sent serial input, making the exact failing command sequence unnecessarily opaque. Commit `66ad4ee1347112094a4f6b937e317ccbc78de802` now captures both directions and includes the last 4,000 console characters in its raised failure diagnostic. This is an observability correction only; it does not relax or alter the persistence assertion.
+
+Next: rerun Basic/Engineering CI, then rerun the disposable candidate workflow and use the expanded second-boot trace to identify whether the marker write, sync, shutdown, image reuse or readback is responsible. Do not promote this candidate, alter the accepted image, or claim persistence acceptance until the two-boot round-trip passes. Package database registration and visual acceptance remain separate gates.
