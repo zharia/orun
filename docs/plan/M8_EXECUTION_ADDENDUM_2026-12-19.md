@@ -159,3 +159,10 @@ Added `tests/engineering/test_branding_candidate.py` for exact staged-file/mode 
 - Replace direct staged-file copying with a package-manager-aware installation/promotion path before any production image is published.
 
 The accepted baseline remains immutable. No full OS build or candidate composition has been executed by this implementation commit.
+
+
+## GPT partition identity hardening — 2026-12-20
+
+A final code review found that the candidate composer's GPT lookup used a suffix comparison (`endswith("3")`). That could misidentify partition 13 as partition 3 if the GPT entries were ordered with partition 13 first. Replaced it with an exact numeric-boundary match and an ambiguity rejection. The partition-geometry regression fixture now places partition 13 before partition 3, so it fails under the former implementation and selects the intended RedoxFS partition under the corrected implementation.
+
+The change is isolated to disposable candidate composition; it does not alter the accepted image, package contents or OS build path. CI runs for the corrected code are recorded in the execution status and must complete before this increment is marked CI-accepted. The manual candidate-composition workflow remains undispatched, so guest composition, two-boot QEMU and visual acceptance remain open.
