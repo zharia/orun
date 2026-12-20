@@ -100,6 +100,11 @@ def restore_package_transport_modes(root: Path) -> None:
         os.chmod(root / relative, mode)
 
 
+def mount_redoxfs(redoxfs: Path, image: Path, mountpoint: Path) -> None:
+    """Mount a complete Redox disk image, allowing RedoxFS to locate its header."""
+    subprocess.run([str(redoxfs), str(image), str(mountpoint)], check=True)
+
+
 def copy_declared_files(source: Path, destination: Path, expected: dict[str, int]) -> list[dict]:
     records = []
     for relative, mode in sorted(expected.items()):
@@ -188,7 +193,7 @@ def compose(args: argparse.Namespace) -> dict:
         raise ValueError("RedoxFS mountpoint must be empty")
     mounted = False
     try:
-        subprocess.run([str(args.redoxfs), str(output), str(mountpoint)], check=True)
+        mount_redoxfs(args.redoxfs, output, mountpoint)
         mounted = os.path.ismount(mountpoint)
         if not mounted:
             raise ValueError("RedoxFS command returned without mounting the accepted disk image")
