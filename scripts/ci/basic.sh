@@ -577,6 +577,17 @@ grep -Fq 'Validated ' scripts/redox/build-sftp-package-repository.sh
 grep -Fq 'SHA256SUMS' scripts/redox/build-sftp-package-repository.sh
 ! grep -Eq 'scripts/redox/build\.sh|make all|harddrive\.img' scripts/redox/build-sftp-package-repository.sh
 
+# M8 disposable candidate composition is manual-only, operates on an immutable
+# baseline copy, and is followed by QEMU guest acceptance.
+python3 -m py_compile scripts/redox/compose-branding-candidate.py
+python3 tests/engineering/test_branding_candidate.py
+grep -Fq 'workflow_dispatch:' .github/workflows/compose-branding-candidate.yml
+! grep -Eq '^  (push|pull_request|workflow_run):' .github/workflows/compose-branding-candidate.yml
+! grep -Eq 'scripts/redox/build\\.sh|make all|make image' .github/workflows/compose-branding-candidate.yml scripts/redox/compose-branding-candidate.py
+grep -Fq 'ACCEPTED_IMAGE_SHA256 = "701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374"' scripts/redox/compose-branding-candidate.py
+grep -Fq 'package_database' scripts/redox/compose-branding-candidate.py
+grep -Fq 'REDOXFS_REVISION = "581378a4d6f4e2750478c1d010a65cdaca24cf03"' scripts/redox/compose-branding-candidate.py
+
 # M8 branding validation is host-only and must never invoke the Redox image builder.
 python3 scripts/redox/branding.py validate
 python3 scripts/redox/branding.py fingerprint --layer all
