@@ -12,7 +12,6 @@ on:
         description: Successful OrbUtils package-only run containing the branded package
         required: true
         type: string
-        default: "50555390748"
       composition_reason:
         description: Why this disposable candidate is being composed and tested
         required: true
@@ -100,8 +99,17 @@ jobs:
           package_stage_manifest=".candidate/package/.orun/evidence/orbutils-package/package-stage-manifest.json"
           package_archive=".candidate/package/.cache/redox/recipes/gui/orbutils/target/x86_64-unknown-redox/stage.pkgar"
           package_stage=".candidate/package/.cache/redox/recipes/gui/orbutils/target/x86_64-unknown-redox/stage"
-          [[ -s "$base_image" && -s "$base_env" && -s "$base_checksum" ]]
-          [[ -s "$package_env" && -s "$package_checksums" && -s "$package_stage_manifest" && -s "$package_archive" && -d "$package_stage" ]]
+          for required in "$base_image" "$base_env" "$base_checksum"; do
+            [[ -s "$required" ]] || { echo "Accepted-image artifact is incomplete; missing: $required" >&2; exit 1; }
+          done
+          for required in "$package_env" "$package_checksums" "$package_archive"; do
+            [[ -s "$required" ]] || { echo "OrbUtils package artifact is incomplete; missing: $required. Re-run the manual package-only workflow on current main; do not reuse pre-manifest artifacts." >&2; exit 1; }
+          done
+          [[ -d "$package_stage" ]] || { echo "OrbUtils package stage is missing: $package_stage" >&2; exit 1; }
+          [[ -s "$package_stage_manifest" ]] || {
+            echo "OrbUtils package-stage manifest is missing. This artifact predates the manifest-producing package workflow and is incompatible. Run the manual package-only workflow on current main, then use its new run ID." >&2
+            exit 1
+          }
           expected_base="$(awk 'NR==1 {print $1}' "$base_checksum")"
           actual_base="$(sha256sum "$base_image" | awk '{print $1}')"
           base_redox_revision="$(sed -n 's/^redox_revision=//p' "$base_env" | head -n1)"
