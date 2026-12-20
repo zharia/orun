@@ -433,3 +433,26 @@ Candidate workflow [#50573949339](https://github.com/zharia/orun/actions/runs/50
 - Basic Testing [#50573826743](https://github.com/zharia/orun/actions/runs/50573826743), Engineering acceptance [#50573826754](https://github.com/zharia/orun/actions/runs/50573826754), and WS-10 host acceptance [#50573815276](https://github.com/zharia/orun/actions/runs/50573815276) passed on the current implementation/documentation lineage.
 
 **Remaining M8 gates:** the candidate is a successfully composed and boot-verified disposable artifact, not a production installation. Visual review of the actual guest desktop has not been performed. OrbUtils files were staged directly into the disposable RedoxFS root; this does not register/update them in the guest package database. A supported package-database publication/install strategy and its verification are still required before promotion. Do not alter or rebuild the accepted image; do not treat this candidate as promoted.
+
+
+## M8 — branded candidate wired into the local QEMU launcher (2026-12-20)
+
+The local launcher previously selected only the ordinary `Build Redox` workflow. Consequently, running `scripts/redox/boot-latest.sh` downloaded the accepted unbranded image even though the branded disposable candidate had passed its two-boot persistence gate. This was the direct cause of the missing theme/background observed during local testing.
+
+The launcher now selects the latest successful `Compose Branding Candidate` run on the configured branch by default and downloads its matching `orun-branded-disposable-candidate-<run-id>` artifact. Before installing the candidate into its guest cache, it requires the embedded `composition.json`, checks the schema/result and immutable accepted-base identity, confirms the accepted base was not modified, and verifies the candidate disk SHA-256 against the composition evidence.
+
+Branded and ordinary images now use separate persistent guest roots and metadata files:
+
+- Branded candidate: `.cache/redox-runtime/branded/build/x86_64/desktop/harddrive.img`.
+- Ordinary upstream image: `.cache/redox-runtime/upstream/build/x86_64/desktop/harddrive.img`.
+- Select the ordinary image explicitly with `ORUN_QEMU_BRANDED=0 bash scripts/redox/boot-latest.sh`.
+
+The existing QEMU setup, OVMF handling, KVM/TCG selection, secondary disk and persistence behaviour remain in place. The launcher does not modify the accepted image. Candidate package-database state remains explicitly unpromoted; this path is for visual/runtime acceptance only.
+
+Implementation was committed directly to `main` in:
+- `7a9c73fc104d641f154fedb81e8c26e3044acbb0` — candidate workflow discovery.
+- `2a27bd6244905d1c47b31395d65a9cd70ab4eba9` — separate guest cache and composition/checksum verification.
+- `0341bbbcd43fac278f2883ec3cf03b9f303ef0f7` — selection and evidence-flow correction.
+- `1208838416db8308ba3f3c6fb3b550c0d82ef0c5` — launcher usage and identity.
+
+**Verification still required:** the push-triggered Basic Testing and Engineering acceptance workflows must pass, and the launcher must be exercised on the CachyOS host. In particular, the first branded run will download the candidate into the new branded cache; subsequent runs preserve that guest disk unless `--update-image` is supplied. This change does not register the staged OrbUtils files in the guest package database and does not promote the candidate to production.
