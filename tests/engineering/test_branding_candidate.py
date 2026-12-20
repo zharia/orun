@@ -114,6 +114,19 @@ class BrandingCandidateTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "symlink"):
                 CANDIDATE.regular_tree(root, {"usr/bin": 0o644}, "package")
 
+    def test_redoxfs_unmount_falls_back_to_umount(self):
+        with tempfile.TemporaryDirectory() as temp:
+            mountpoint = Path(temp) / "mount"
+            with mock.patch.object(CANDIDATE.shutil, "which", return_value="fusermount3"), \
+                 mock.patch.object(
+                     CANDIDATE.subprocess, "run",
+                     side_effect=[CANDIDATE.subprocess.CalledProcessError(1, ["fusermount3"]), None],
+                 ) as run, \
+                 mock.patch.object(CANDIDATE.os.path, "ismount", side_effect=[True, False]):
+                CANDIDATE.unmount_redoxfs(mountpoint)
+            self.assertEqual(run.call_count, 2)
+            self.assertEqual(run.call_args_list[1].args[0], ["umount", str(mountpoint)])
+
     def test_redoxfs_mount_uses_complete_disk_image(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
