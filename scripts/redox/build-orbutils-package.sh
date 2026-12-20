@@ -92,6 +92,7 @@ stage="$recipe_target/x86_64-unknown-redox/stage"
 python3 - "$stage" "$evidence/package-stage-manifest.json" <<'PY'
 import hashlib
 import json
+import stat
 from pathlib import Path
 import sys
 
@@ -117,6 +118,9 @@ if found != set(expected):
 records = []
 for relative, mode in sorted(expected.items()):
     path = root / relative
+    actual_mode = stat.S_IMODE(path.stat().st_mode)
+    if actual_mode != mode:
+        raise SystemExit(f"OrbUtils stage mode mismatch for {relative}: expected {mode:04o}, got {actual_mode:04o}")
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     records.append({
         "path": relative,
