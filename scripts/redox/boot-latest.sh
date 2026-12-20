@@ -215,6 +215,7 @@ if [[ "$download_image" == true ]]; then
   install -m 0644 "$downloaded_image" "$image.new"
   mv -f "$image.new" "$image"
   cat > "$RUN_METADATA" <<META
+image_flavour=$([[ "$IMAGE_FLAVOUR" == 1 ]] && printf branded || printf upstream)
 build_run_id=$run_id
 build_branch=$BUILD_BRANCH
 build_run_number=$run_number
