@@ -163,6 +163,7 @@ jobs:
           printf 'BRANDING_OVERLAY_ROOT=%s\n' "$branding_stage/l2" >> "$GITHUB_ENV"
 
       - name: Compose branding into a disposable image copy
+        id: compose
         shell: bash
         run: |
           set -euo pipefail
@@ -196,8 +197,8 @@ jobs:
             --evidence .orun/evidence/branding-candidate/boot \
             --timeout "$ORUN_BOOT_TIMEOUT_SECONDS"
 
-      - name: Upload disposable candidate and acceptance evidence
-        if: always()
+      - name: Upload composed candidate and acceptance evidence
+        if: always() && steps.compose.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: orun-branded-disposable-candidate-${{ github.run_id }}
@@ -207,3 +208,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
           compression-level: 0
+
+      - name: Upload failure diagnostics without an unaccepted image
+        if: always() && steps.compose.outcome != 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: orun-branding-candidate-failure-evidence-${{ github.run_id }}
+          path: .orun/evidence/branding-candidate/
+          if-no-files-found: ignore
+          retention-days: 30
+          compression-level: 6
