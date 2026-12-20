@@ -156,6 +156,9 @@ def compose(args: argparse.Namespace) -> dict:
         for item in overlay_manifest.get("files", [])
         if isinstance(item, dict)
     }
+    manifest_files = overlay_manifest.get("files")
+    if not isinstance(manifest_files, list) or len(manifest_files) != len(declared_overlay):
+        raise ValueError("L2 composition manifest contains malformed or duplicate file records")
     if declared_overlay != {item["path"]: item["sha256"] for item in overlay_records}:
         raise ValueError("L2 composition manifest does not bind the supplied overlay files")
     if not args.package_archive.is_file() or args.package_archive.is_symlink():
@@ -175,6 +178,8 @@ def compose(args: argparse.Namespace) -> dict:
 
     offset, length = partition_geometry(output)
     mountpoint = args.mountpoint
+    if mountpoint.is_symlink():
+        raise ValueError("RedoxFS mountpoint must not be a symlink")
     mountpoint.mkdir(parents=True, exist_ok=True)
     if any(mountpoint.iterdir()):
         raise ValueError("RedoxFS mountpoint must be empty")
@@ -233,6 +238,11 @@ def compose(args: argparse.Namespace) -> dict:
             "path": str(output),
             "sha256": candidate_digest,
             "size_bytes": output.stat().st_size,
+        },
+        "orbutils_package_archive": {
+            "path": str(args.package_archive),
+            "sha256": sha256(args.package_archive),
+            "size_bytes": args.package_archive.stat().st_size,
         },
         "redoxfs_host_tool": {
             "revision": REDOXFS_REVISION,
