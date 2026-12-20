@@ -166,7 +166,7 @@ jobs:
             --package-stage "${{ steps.inputs.outputs.package_stage }}" \
             --package-archive "${{ steps.inputs.outputs.package_archive }}" \
             --expected-package-sha256 "${{ steps.inputs.outputs.package_sha }}" \
-            --overlay-root .candidate/l2 \
+            --overlay-root "$BRANDING_OVERLAY_ROOT" \
             --output-image .candidate/output/harddrive.img \
             --evidence .orun/evidence/branding-candidate/composition.json \
             --redoxfs "$REDOXFS_BINARY" \
