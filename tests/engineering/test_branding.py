@@ -37,6 +37,16 @@ class BrandingManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cycle"):
             branding._check_acyclic(graph)
 
+    def test_candidate_workflow_stages_l1_and_l2_outside_checkout(self):
+        workflow = (ROOT / ".github/workflows/compose-branding-candidate.yml").read_text()
+        self.assertIn('branding_stage="$RUNNER_TEMP/orun-branding"', workflow)
+        self.assertIn('--output "$branding_stage/l1"', workflow)
+        self.assertIn('--output "$branding_stage/l2"', workflow)
+        self.assertIn('--overlay-root "$BRANDING_OVERLAY_ROOT"', workflow)
+        self.assertNotIn('--output .candidate/l1', workflow)
+        self.assertNotIn('--output .candidate/l2', workflow)
+        self.assertNotIn('--overlay-root .candidate/l2', workflow)
+
     def test_cli_is_host_only_and_does_not_need_redox_tools(self):
         result = subprocess.run(
             [sys.executable, str(SCRIPT), "validate"],
