@@ -71,15 +71,29 @@ def regular_tree(root: Path, expected: dict[str, int], label: str, metadata_file
     return records
 
 
-def restore_package_transport_modes(root: Path) -> None:
-    """Restore declared modes lost when Actions transports individual files.
-
-    Content is still checked against the package artifact's independently
-    verified archive digest. This routine changes metadata only; it refuses
-    symlinks, special files, missing files and unexpected paths.
-    """
+def restore_package_transport_modes(root: Path, manifest_path: Path) -> None:
+    """Verify package-stage bytes against build evidence, then restore transport modes."""
     if root.is_symlink() or not root.is_dir():
         raise ValueError("OrbUtils package stage must be a real directory")
+    if manifest_path.is_symlink() or not manifest_path.is_file():
+        raise ValueError("OrbUtils package-stage manifest is missing or is a symlink")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or manifest.get("schema_version") != 1:
+        raise ValueError("OrbUtils package-stage manifest schema is unsupported")
+    entries = manifest.get("files")
+    if not isinstance(entries, list):
+        raise ValueError("OrbUtils package-stage manifest files must be an array")
+    declared = {}
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+            raise ValueError("OrbUtils package-stage manifest contains a malformed file record")
+        relative = entry["path"]
+        if relative in declared:
+            raise ValueError(f"duplicate package-stage manifest path: {relative}")
+        declared[relative] = entry
+    if set(declared) != set(PACKAGE_FILES):
+        raise ValueError("OrbUtils package-stage manifest file set differs from declared inventory")
+
     found: set[str] = set()
     for item in root.rglob("*"):
         relative = item.relative_to(root).as_posix()
@@ -89,20 +103,21 @@ def restore_package_transport_modes(root: Path) -> None:
             found.add(relative)
         elif not item.is_dir():
             raise ValueError(f"OrbUtils package stage contains a special file: {relative}")
-    expected = set(PACKAGE_FILES)
-    if found != expected:
-        missing = sorted(expected - found)
-        unexpected = sorted(found - expected)
+    if found != set(PACKAGE_FILES):
+        missing = sorted(set(PACKAGE_FILES) - found)
+        unexpected = sorted(found - set(PACKAGE_FILES))
         raise ValueError(
             f"OrbUtils package stage file set mismatch; missing={missing}, unexpected={unexpected}"
         )
-    for relative, mode in PACKAGE_FILES.items():
-        os.chmod(root / relative, mode)
 
-
-def mount_redoxfs(redoxfs: Path, image: Path, mountpoint: Path) -> None:
-    """Mount a complete Redox disk image, allowing RedoxFS to locate its header."""
-    subprocess.run([str(redoxfs), str(image), str(mountpoint)], check=True)
+    for relative, expected_mode in PACKAGE_FILES.items():
+        record = declared[relative]
+        path = root / relative
+        if record.get("mode") != format(expected_mode, "04o"):
+            raise ValueError(f"package-stage manifest has an unexpected mode: {relative}")
+        if record.get("size") != path.stat().st_size or record.get("sha256") != sha256(path):
+            raise ValueError(f"package-stage content does not match build manifest: {relative}")
+        os.chmod(path, expected_mode)
 
 
 def copy_declared_files(source: Path, destination: Path, expected: dict[str, int]) -> list[dict]:
@@ -146,7 +161,7 @@ def compose(args: argparse.Namespace) -> dict:
     if base_digest != args.expected_base_sha256:
         raise ValueError(f"accepted image digest mismatch: {base_digest}")
 
-    restore_package_transport_modes(args.package_stage)
+    restore_package_transport_modes(args.package_stage, args.package_stage_manifest)
     package_records = regular_tree(args.package_stage, PACKAGE_FILES, "OrbUtils package stage")
     overlay_records = regular_tree(
         args.overlay_root, OVERLAY_FILES, "L2 overlay", ("composition-manifest.json",)
@@ -267,6 +282,7 @@ def main() -> int:
     parser.add_argument("--expected-base-sha256", required=True)
     parser.add_argument("--package-stage", required=True, type=Path)
     parser.add_argument("--package-archive", required=True, type=Path)
+    parser.add_argument("--package-stage-manifest", required=True, type=Path)
     parser.add_argument("--expected-package-sha256", required=True)
     parser.add_argument("--overlay-root", required=True, type=Path)
     parser.add_argument("--output-image", required=True, type=Path)
