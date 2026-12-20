@@ -136,11 +136,14 @@ jobs:
         run: |
           set -euo pipefail
           revision="581378a4d6f4e2750478c1d010a65cdaca24cf03"
-          git clone --filter=blob:none https://github.com/redox-os/redoxfs.git .candidate/redoxfs
-          git -C .candidate/redoxfs checkout --detach "$revision"
-          [[ "$(git -C .candidate/redoxfs rev-parse HEAD)" == "$revision" ]]
-          cargo build --locked --release --manifest-path .candidate/redoxfs/Cargo.toml --bin redoxfs
-          test -x .candidate/redoxfs/target/release/redoxfs
+          redoxfs_checkout="$RUNNER_TEMP/orun-redoxfs"
+          git clone --filter=blob:none https://github.com/redox-os/redoxfs.git "$redoxfs_checkout"
+          git -C "$redoxfs_checkout" checkout --detach "$revision"
+          [[ "$(git -C "$redoxfs_checkout" rev-parse HEAD)" == "$revision" ]]
+          cargo build --locked --release --manifest-path "$redoxfs_checkout/Cargo.toml" --bin redoxfs
+          redoxfs_binary="$redoxfs_checkout/target/release/redoxfs"
+          test -x "$redoxfs_binary"
+          printf 'REDOXFS_BINARY=%s\n' "$redoxfs_binary" >> "$GITHUB_ENV"
 
       - name: Generate L1 assets and validate L2 overlay
         shell: bash
@@ -163,7 +166,7 @@ jobs:
             --overlay-root .candidate/l2 \
             --output-image .candidate/output/harddrive.img \
             --evidence .orun/evidence/branding-candidate/composition.json \
-            --redoxfs .candidate/redoxfs/target/release/redoxfs \
+            --redoxfs "$REDOXFS_BINARY" \
             --mountpoint .candidate/mount \
             --reason "$COMPOSITION_REASON"
 
