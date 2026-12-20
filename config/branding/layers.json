@@ -9,6 +9,7 @@
         "docs/design/IDENTITY.md",
         "docs/design/REDOX_GUEST_BRANDING.md",
         "scripts/redox/generate-wallpaper.py",
+        "scripts/redox/branding.py",
         "config/branding/assets/README.md"
       ],
       "outputs": [
