@@ -153,7 +153,7 @@ jobs:
           mkdir -p "$branding_stage"
           python3 scripts/redox/branding.py build-assets --output "$branding_stage/l1"
           python3 scripts/redox/compose-branding-overlay.py --bundle "$branding_stage/l1" --output "$branding_stage/l2"
-          printf 'BRANDING_OVERLAY_ROOT=%s\\n' "$branding_stage/l2" >> "$GITHUB_ENV"
+          printf 'BRANDING_OVERLAY_ROOT=%s\n' "$branding_stage/l2" >> "$GITHUB_ENV"
 
       - name: Compose branding into a disposable image copy
         shell: bash
