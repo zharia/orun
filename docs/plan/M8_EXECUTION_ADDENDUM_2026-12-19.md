@@ -128,3 +128,34 @@ This successful run did not invoke `make image`, `make all`, image filesystem as
 ### Downloaded artifact integrity check
 
 Downloaded artifact `17336548609` and independently inspected its ZIP contents. The ZIP's computed SHA-256 matches the Actions artifact digest above. The evidence inventory contains the checkout-relative entry `recipes/gui/orbutils/target/x86_64-unknown-redox/stage.pkgar`; its companion checksum records `1f73153e50d2eaf79a6ff1409d62a9918a4d3641cd0fb906f02626f857135feb`. Recomputing SHA-256 over the extracted 14,931,222-byte `stage.pkgar` produced the identical value. The evidence `run.env` records the pinned Redox and OrbUtils revisions, `full_image_build=not-invoked`, and the accepted image checksum. This verifies artifact transport integrity and package archive/evidence consistency; it does not constitute installation or guest execution acceptance.
+
+
+## Disposable candidate composition path implemented — 2026-12-20
+
+The next M8 blocker was the absence of a safe route from the staged L1/L2 assets and compiled OrbUtils package to a bootable candidate. The accepted image build log for [Build Redox #50477156823](https://github.com/zharia/orun/actions/runs/50477156823) establishes that the 650 MiB image is GPT-partitioned and that the RedoxFS filesystem occupies partition 3. Its provenance bundle records the exact RedoxFS host-tool source checkout at `581378a4d6f4e2750478c1d010a65cdaca24cf03`.
+
+Added `scripts/redox/compose-branding-candidate.py` and the manual-only workflow `.github/workflows/compose-branding-candidate.yml`. The workflow defaults to the accepted baseline image run `50477156823` and branded package run `50555390748`; both run IDs are explicit inputs and can be changed only by an operator dispatch. It:
+
+1. Downloads the accepted image, its provenance/checksum evidence and the branded OrbUtils package artifact.
+2. Checks the accepted image against the fixed approved digest `701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374`, and checks Redox/OrbUtils source revisions and the package archive hash against their evidence.
+3. Builds the host-side RedoxFS mount tool from the exact RedoxFS commit recorded in the accepted image's nested-checkout provenance.
+4. Generates L1 assets and validates the L2 composition manifest.
+5. Creates a byte-for-byte verified copy of the accepted image, maps only GPT partition 3 from that copy, mounts that RedoxFS partition, and installs the exact declared OrbUtils stage files and L2 assets.
+6. Unmounts and detaches the candidate partition, verifies the original image digest is unchanged, and records candidate/package/file hashes and provenance.
+7. Places the candidate at the existing QEMU verifier's expected path and runs its two-boot userspace/filesystem/persistence acceptance.
+
+The composer fails closed on an unexpected base digest, output collision, invalid partition geometry, unexpected package/overlay files, symlinks, incorrect modes, missing kernel, checksum mismatch or mount/cleanup failure. It writes only the new output image; it never invokes `scripts/redox/build.sh`, `make all` or `make image`.
+
+**Important qualification:** this is a disposable acceptance candidate, not a package-manager promotion. It copies the package's declared staged files into the guest filesystem without updating the guest package database. The evidence labels this explicitly. It is suitable for testing the visual/runtime result; it is not yet the production installation/promotion mechanism.
+
+Added `tests/engineering/test_branding_candidate.py` for exact staged-file/mode validation, symlink rejection and GPT partition geometry. Basic CI now runs these tests, compiles the composer and asserts that the candidate workflow is manual-only and cannot invoke the OS image builder. The workflow has been corrected to valid YAML; its execution has not yet been dispatched. The current Basic Testing and Integration Testing runs are tracked against the latest commit; their results must be checked before calling the implementation CI-accepted.
+
+### Still open
+
+- Dispatch **Compose disposable Orun branding candidate** and confirm composition plus two-boot QEMU acceptance.
+- Capture a graphical desktop screenshot and inspect wallpaper, login, launcher colours and actual Orbital presentation; serial/userspace boot acceptance alone is not visual acceptance.
+- Verify rollback by retaining the original baseline artifact and checking its digest after candidate testing.
+- Prove exact-key package-cache reuse with a second unchanged package-only workflow run.
+- Replace direct staged-file copying with a package-manager-aware installation/promotion path before any production image is published.
+
+The accepted baseline remains immutable. No full OS build or candidate composition has been executed by this implementation commit.
