@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -145,7 +146,7 @@ def build_assets(output: Path) -> None:
     shutil.copyfile(wallpaper, ui / 'login.png')
     records = {
         'schema_version': 1, 'layer': 'L1', 'identity': brand['identity'],
-        'generator_version': '1',
+        'generator_version': runpy.run_path(str(generator))["VERSION"],
         'assets': [
             {'path': 'usr/share/ui/background.png', 'format': 'PNG', 'width': width, 'height': height, 'sha256': hashlib.sha256(wallpaper.read_bytes()).hexdigest()},
             {'path': 'usr/share/ui/login.png', 'format': 'PNG', 'width': width, 'height': height, 'sha256': hashlib.sha256((ui / 'login.png').read_bytes()).hexdigest()},
