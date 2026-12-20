@@ -120,6 +120,25 @@ def restore_package_transport_modes(root: Path, manifest_path: Path) -> None:
         os.chmod(path, expected_mode)
 
 
+def unmount_redoxfs(mountpoint: Path) -> None:
+    """Try the FUSE helper first, then umount; never silently leave a live mount."""
+    commands = []
+    fusermount = shutil.which("fusermount3") or shutil.which("fusermount")
+    if fusermount:
+        commands.append([fusermount, "-u", str(mountpoint)])
+    commands.append(["umount", str(mountpoint)])
+    failures = []
+    for command in commands:
+        try:
+            subprocess.run(command, check=True)
+        except subprocess.CalledProcessError as error:
+            failures.append(f"{command[0]} exited {error.returncode}")
+        if not os.path.ismount(mountpoint):
+            return
+    detail = "; ".join(failures) if failures else "mount remained active"
+    raise RuntimeError(f"unable to unmount RedoxFS at {mountpoint}: {detail}")
+
+
 def mount_redoxfs(redoxfs: Path, image: Path, mountpoint: Path) -> None:
     """Mount a complete Redox disk image; RedoxFS discovers its filesystem header."""
     subprocess.run([str(redoxfs), str(image), str(mountpoint)], check=True)
@@ -232,11 +251,7 @@ def compose(args: argparse.Namespace) -> dict:
         subprocess.run(["sync", "-f", str(output)], check=True)
     finally:
         if mounted or os.path.ismount(mountpoint):
-            unmount = shutil.which("fusermount3") or shutil.which("fusermount")
-            command = [unmount, "-u", str(mountpoint)] if unmount else ["umount", str(mountpoint)]
-            subprocess.run(command, check=True)
-            if os.path.ismount(mountpoint):
-                raise ValueError("RedoxFS mount remained active after unmount")
+            unmount_redoxfs(mountpoint)
 
     candidate_digest = sha256(output)
     if sha256(base) != base_digest:
