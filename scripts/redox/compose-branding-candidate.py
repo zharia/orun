@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
@@ -86,9 +87,11 @@ def partition_geometry(image: Path, partition_number: int = 3) -> tuple[int, int
     selected = None
     for item in partitions:
         node = item.get("node", "")
-        if node.endswith(str(partition_number)):
+        # Avoid treating partition 13 as partition 3.
+        if isinstance(node, str) and re.search(r"(?<![0-9])" + str(partition_number) + r"$", node):
+            if selected is not None:
+                raise ValueError(f"GPT partition {partition_number} is ambiguous")
             selected = item
-            break
     if selected is None:
         raise ValueError(f"GPT partition {partition_number} is missing")
     start, size = selected.get("start"), selected.get("size")
