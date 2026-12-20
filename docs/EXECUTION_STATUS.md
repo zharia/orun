@@ -343,3 +343,15 @@ The package hand-off was also hardened. The package-only build now emits package
 Regression coverage now checks that the RedoxFS invocation receives the complete disk image, that stage transport modes are restored only after manifest verification, and that tampered bytes and symlinks are rejected. The candidate workflow requires the stage manifest and no longer installs fdisk solely for the abandoned partition-selection approach.
 
 **Validation state:** code and tests are committed to main; fresh Basic Testing, Engineering acceptance and Integration Testing runs must pass before another candidate composition is warranted. The existing package artifact [#50555390748](https://github.com/zharia/orun/actions/runs/50555390748) predates the new stage manifest and is therefore not eligible for the corrected workflow. A new package-only run is required after CI passes. No full Redox OS build is authorized or required. Visual acceptance and package-database registration remain separate gates after a candidate boots.
+
+
+### M8 follow-up audit — package selection and CI closure
+
+The broader review found one further latent hand-off defect: the candidate workflow previously paired the first checksum line with whichever stage.pkgar happened to be selected. That assumption was unsafe if Cookbook emitted more than one archive. The workflow now selects the exact OrbUtils recipe-local stage directory and resolves the checksum by its repository-relative archive path. It fails closed if that exact entry is absent or malformed. The package build also verifies the five source-stage POSIX modes before emitting the stage manifest; candidate transport normalisation therefore cannot conceal an incorrectly-modeled build output.
+
+A test-helper omission discovered by Basic Testing during this correction was fixed before acceptance. The focused branding-candidate suite now passes. Current CI on commit f101bea4e7bd1fff9fdf9a7d865f2f9dade2710d:
+- Basic Testing [#50562294505](https://github.com/zharia/orun/actions/runs/50562294505): passed.
+- Integration Testing [#50562293980](https://github.com/zharia/orun/actions/runs/50562293980): passed.
+- WS-10 host acceptance [#50562294134](https://github.com/zharia/orun/actions/runs/50562294134): passed.
+
+The corrected candidate workflow now requires a new package-only artifact because package artifact #50555390748 predates package-stage-manifest.json. The package-only workflow remains explicitly manual; no OS-image build is needed. Once the new package artifact exists, candidate composition can be dispatched against the unchanged accepted image #50477156823. Candidate boot, visual acceptance and package-database registration remain unproven gates.
