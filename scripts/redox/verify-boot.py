@@ -110,7 +110,11 @@ def run_guest(
     )
     child.delaybeforesend = 0.15
     with log_path.open("w", encoding="utf-8") as log:
+        # Capture both guest output and host-sent input. The latter is essential
+        # when diagnosing an interactive shell contract that reaches a prompt
+        # but does not return the expected file contents.
         child.logfile_read = log
+        child.logfile_send = log
         stage = "bootloader menu"
         try:
             # The pinned Redox image presents an interactive UEFI bootloader
@@ -159,8 +163,14 @@ def run_guest(
             child.send("x")
             child.expect(pexpect.EOF, timeout=20)
         except (pexpect.TIMEOUT, pexpect.EOF) as error:
+            log.flush()
+            try:
+                tail = log_path.read_text(encoding="utf-8", errors="replace")[-4000:]
+            except OSError:
+                tail = "<console log unavailable>"
             raise RuntimeError(
-                f"Redox guest failed the {stage} console contract; inspect {log_path}: {error}"
+                f"Redox guest failed the {stage} console contract; inspect {log_path}: "
+                f"{error}\\n--- console tail (sent + received) ---\\n{tail}"
             ) from error
         finally:
             if child.isalive():
