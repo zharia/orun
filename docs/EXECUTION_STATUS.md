@@ -444,15 +444,20 @@ The launcher now selects the latest successful `Compose Branding Candidate` run 
 Branded and ordinary images now use separate persistent guest roots and metadata files:
 
 - Branded candidate: `.cache/redox-runtime/branded/build/x86_64/desktop/harddrive.img`.
-- Ordinary upstream image: `.cache/redox-runtime/upstream/build/x86_64/desktop/harddrive.img`.
+- Ordinary upstream image: the original `.cache/redox-runtime/build/x86_64/desktop/harddrive.img` path is retained, preserving the existing unbranded guest disk and its state.
 - Select the ordinary image explicitly with `ORUN_QEMU_BRANDED=0 bash scripts/redox/boot-latest.sh`.
 
 The existing QEMU setup, OVMF handling, KVM/TCG selection, secondary disk and persistence behaviour remain in place. The launcher does not modify the accepted image. Candidate package-database state remains explicitly unpromoted; this path is for visual/runtime acceptance only.
+
+The launcher prints the selected flavour before querying Actions, and branded mode no longer queries or reports the ordinary Redox build at all. This makes an accidental fallback immediately visible. The original upstream cache path and `latest-redox-build.env` metadata name are retained; branded mode uses its isolated `branded/` cache and `latest-redox-branded.env` metadata.
 
 Implementation was committed directly to `main` in:
 - `7a9c73fc104d641f154fedb81e8c26e3044acbb0` — candidate workflow discovery.
 - `2a27bd6244905d1c47b31395d65a9cd70ab4eba9` — separate guest cache and composition/checksum verification.
 - `0341bbbcd43fac278f2883ec3cf03b9f303ef0f7` — selection and evidence-flow correction.
 - `1208838416db8308ba3f3c6fb3b550c0d82ef0c5` — launcher usage and identity.
+- `3f8a0afc8b403d7de2c6620df8b407e3ce04777f` — record image flavour in metadata.
+- `b6eaa06f8cfd62f993df5f720a7ffe4b7c770955` — explicit branded/upstream selection and preservation of the legacy upstream cache.
+- `9826c4345524f1c023685c4d9f6493f4e33eafb5` — correct status-line output.
 
-**Verification still required:** the push-triggered Basic Testing and Engineering acceptance workflows must pass, and the launcher must be exercised on the CachyOS host. In particular, the first branded run will download the candidate into the new branded cache; subsequent runs preserve that guest disk unless `--update-image` is supplied. This change does not register the staged OrbUtils files in the guest package database and does not promote the candidate to production.
+**Verification still required:** the push-triggered Basic Testing and Engineering acceptance workflows must pass, and the launcher must be exercised on the CachyOS host. The first branded run downloads the candidate into the separate branded cache; subsequent runs preserve that guest disk unless `--update-image` is supplied. Existing upstream guest state remains at its original cache path and is not moved or deleted. This change does not register the staged OrbUtils files in the guest package database and does not promote the candidate to production.
