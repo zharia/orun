@@ -144,6 +144,21 @@ def mount_redoxfs(redoxfs: Path, image: Path, mountpoint: Path) -> None:
     subprocess.run([str(redoxfs), str(image), str(mountpoint)], check=True)
 
 
+def validate_guest_root(root: Path) -> None:
+    """Validate the mounted Redox userspace root, not the separate boot partition."""
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError("mounted RedoxFS root is not a real directory")
+    required_directories = ("etc", "usr", "usr/bin", "var")
+    missing_directories = [name for name in required_directories if not (root / name).is_dir()]
+    if missing_directories:
+        raise ValueError(
+            "mounted RedoxFS root is missing required userspace directories: "
+            f"{missing_directories}"
+        )
+    if not (root / "filesystem.toml").is_file():
+        raise ValueError("mounted RedoxFS root is missing filesystem.toml")
+
+
 def copy_declared_files(source: Path, destination: Path, expected: dict[str, int]) -> list[dict]:
     records = []
     for relative, mode in sorted(expected.items()):
@@ -236,12 +251,7 @@ def compose(args: argparse.Namespace) -> dict:
         mounted = os.path.ismount(mountpoint)
         if not mounted:
             raise ValueError("RedoxFS command returned without mounting the accepted disk image")
-        if not (mountpoint / "boot/kernel").is_file():
-            entries = sorted(item.name for item in mountpoint.iterdir())
-            raise ValueError(
-                "mounted RedoxFS root does not contain boot/kernel; "
-                f"root entries={entries[:40]}"
-            )
+        validate_guest_root(mountpoint)
         package_installed = copy_declared_files(args.package_stage, mountpoint, PACKAGE_FILES)
         overlay_installed = copy_declared_files(args.overlay_root, mountpoint, OVERLAY_FILES)
         for record in package_installed + overlay_installed:
