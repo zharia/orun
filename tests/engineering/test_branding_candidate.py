@@ -28,6 +28,33 @@ class BrandingCandidateTests(unittest.TestCase):
             records = CANDIDATE.regular_tree(root, CANDIDATE.PACKAGE_FILES, "package")
             self.assertEqual({record["path"] for record in records}, set(CANDIDATE.PACKAGE_FILES))
 
+    def test_package_stage_restores_declared_modes_after_artifact_transport(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for relative in CANDIDATE.PACKAGE_FILES:
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"transported")
+                path.chmod(0o644)
+            CANDIDATE.restore_package_transport_modes(root)
+            for relative, mode in CANDIDATE.PACKAGE_FILES.items():
+                self.assertEqual((root / relative).stat().st_mode & 0o777, mode)
+            records = CANDIDATE.regular_tree(root, CANDIDATE.PACKAGE_FILES, "package")
+            self.assertEqual(len(records), len(CANDIDATE.PACKAGE_FILES))
+
+    def test_package_mode_restoration_rejects_symlinks_and_unexpected_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for relative in CANDIDATE.PACKAGE_FILES:
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"transported")
+            victim = root / "usr/bin/background"
+            victim.unlink()
+            victim.symlink_to(root / "usr/bin/launcher")
+            with self.assertRaisesRegex(ValueError, "symlink"):
+                CANDIDATE.restore_package_transport_modes(root)
+
     def test_overlay_accepts_its_composition_manifest_but_not_other_files(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
