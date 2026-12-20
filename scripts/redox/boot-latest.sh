@@ -11,7 +11,6 @@ REPO="${ORUN_GITHUB_REPOSITORY:-zharia/orun}"
 BUILD_BRANCH="${ORUN_QEMU_BUILD_BRANCH:-main}"
 CACHE_ROOT="${ORUN_CACHE_DIR:-$ROOT/.cache}"
 IMAGE_FLAVOUR="${ORUN_QEMU_BRANDED:-1}"
-[[ "$IMAGE_FLAVOUR" == 0 || "$IMAGE_FLAVOUR" == 1 ]] || die "ORUN_QEMU_BRANDED must be 0 or 1"
 GUEST_ROOT="$CACHE_ROOT/redox-runtime/$([[ "$IMAGE_FLAVOUR" == 1 ]] && printf branded || printf upstream)"
 BUILD_ROOT="$GUEST_ROOT/build/$REDOX_ARCH/$REDOX_CONFIG"
 EVIDENCE_ROOT="${ORUN_EVIDENCE_DIR:-$ROOT/.orun/evidence}"
@@ -23,6 +22,7 @@ ACCELERATOR="${ORUN_QEMU_ACCEL:-auto}"
 PACKET_CAPTURE="${ORUN_QEMU_PACKET_CAPTURE:-0}"
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+[[ "$IMAGE_FLAVOUR" == 0 || "$IMAGE_FLAVOUR" == 1 ]] || die "ORUN_QEMU_BRANDED must be 0 or 1"
 need() { command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"; }
 
 usage() {
@@ -99,17 +99,19 @@ if [[ "${ORUN_QEMU_BRANDED:-1}" == 1 ]]; then
   artifact_name="orun-branded-disposable-candidate-$run_id"
   evidence_name=""
 fi
-evidence_name="redox-build-evidence-$run_id"
+if [[ "$IMAGE_FLAVOUR" == 0 ]]; then evidence_name="redox-build-evidence-$run_id"; fi
 
 [[ "$run_sha" =~ ^[0-9a-f]{40}$ ]] || die "GitHub returned an invalid build commit"
 printf 'Build #%s | run %s | commit %s\n' "$run_number" "$run_id" "$run_sha"
 
-# Confirm the image was built with the same source/configuration pin.
+# Confirm the ordinary image was built with the same source/configuration pin.
+if [[ "$IMAGE_FLAVOUR" == 0 ]]; then
 build_config_json="$(gh api "repos/$REPO/contents/config/redox.env?ref=$run_sha")" ||
   die "cannot read config/redox.env from the image build commit"
 jq -r '.content' <<<"$build_config_json" | base64 --decode > "$CACHE_ROOT/build-redox.env"
 cmp -s "$ROOT/config/redox.env" "$CACHE_ROOT/build-redox.env" ||
   die "latest image build used a different config/redox.env; refusing an unverified boot"
+fi
 
 # Fetch the exact upstream make/qemu definitions for this image.
 # Published disk images are bootable artifacts; runtime use must not clone
