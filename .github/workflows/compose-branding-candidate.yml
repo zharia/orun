@@ -98,8 +98,8 @@ jobs:
           package_env=".candidate/package/.orun/evidence/orbutils-package/run.env"
           package_checksums=".candidate/package/.orun/evidence/orbutils-package/package-archives.sha256"
           package_stage_manifest=".candidate/package/.orun/evidence/orbutils-package/package-stage-manifest.json"
-          package_archive="$(find .candidate/package -type f -name stage.pkgar -print -quit)"
-          package_stage="$(find .candidate/package -type d -path '*/target/x86_64-unknown-redox/stage' -print -quit)"
+          package_archive=".candidate/package/.cache/redox/recipes/gui/orbutils/target/x86_64-unknown-redox/stage.pkgar"
+          package_stage=".candidate/package/.cache/redox/recipes/gui/orbutils/target/x86_64-unknown-redox/stage"
           [[ -s "$base_image" && -s "$base_env" && -s "$base_checksum" ]]
           [[ -s "$package_env" && -s "$package_checksums" && -s "$package_stage_manifest" && -s "$package_archive" && -d "$package_stage" ]]
           expected_base="$(awk 'NR==1 {print $1}' "$base_checksum")"
@@ -115,7 +115,12 @@ jobs:
           accepted_sha="$(sed -n 's/^accepted_image_sha256=//p' "$package_env" | head -n1)"
           expected_redox="$(sed -n 's/^REDOX_REVISION=//p' config/redox.env)"
           expected_orbutils="$(sed -n 's/^ORBUTILS_REVISION = "\([0-9a-f]*\)"/\1/p' scripts/redox/patch-orbutils-recipe.py)"
-          package_sha="$(awk 'NR==1 {print $1}' "$package_checksums")"
+          package_archive_relative="${package_archive#".candidate/package/.cache/redox/"}"
+          package_sha="$(awk -v target="$package_archive_relative" '$2 == target {print $1}' "$package_checksums")"
+          [[ "$package_sha" =~ ^[0-9a-f]{64}$ ]] || {
+            echo "Package checksum manifest does not contain the selected stage.pkgar path." >&2
+            exit 1
+          }
           actual_package_sha="$(sha256sum "$package_archive" | awk '{print $1}')"
           [[ "$base_redox_revision" == "$expected_redox" ]]
           [[ "$redox_revision" == "$expected_redox" ]]
