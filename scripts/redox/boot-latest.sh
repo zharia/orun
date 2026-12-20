@@ -88,6 +88,15 @@ run_id="$(jq -r '.id' <<<"$run_json")"
 run_sha="$(jq -r '.head_sha' <<<"$run_json")"
 run_number="$(jq -r '.run_number' <<<"$run_json")"
 artifact_name="redox-x86_64-desktop-$run_id"
+if [[ "${ORUN_QEMU_BRANDED:-1}" == 1 ]]; then
+  candidate_runs="$(gh api "repos/$REPO/actions/workflows/compose-branding-candidate.yml/runs?branch=$BUILD_BRANCH&status=completed&per_page=30")"
+  candidate_run="$(jq -ce --arg branch "$BUILD_BRANCH" '[.workflow_runs[] | select(.conclusion == "success" and .head_branch == $branch)] | sort_by(.run_number) | last' <<<"$candidate_runs")" || die "no successful branded candidate found"
+  run_id="$(jq -r '.id' <<<"$candidate_run")"
+  run_sha="$(jq -r '.head_sha' <<<"$candidate_run")"
+  run_number="$(jq -r '.run_number' <<<"$candidate_run")"
+  artifact_name="orun-branded-disposable-candidate-$run_id"
+  evidence_name=""
+fi
 evidence_name="redox-build-evidence-$run_id"
 
 [[ "$run_sha" =~ ^[0-9a-f]{40}$ ]] || die "GitHub returned an invalid build commit"
