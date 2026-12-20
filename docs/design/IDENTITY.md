@@ -456,7 +456,7 @@ Implementations should centralise semantic tokens. The following is a conceptual
 | `color.focus` | Cool Horizon, adjusted only where contrast requires |
 | `radius.default` | 0–2 px; square preferred |
 | `shadow.transient` | Restrained, functional elevation only |
-| `material.wallpaper.primary` | Dark figured walnut |
+| `material.wallpaper.primary` | Deep Azure-dyed figured timber |
 | `material.structure.primary` | Deep Azure; Navy if ratified |
 
 Implementation rules:
@@ -495,7 +495,7 @@ A design is conformant when the following can be answered affirmatively:
 - [ ] Uses shadows only where they communicate real elevation.
 
 ### Material
-- [ ] Uses dark figured walnut as the primary organic material expression.
+- [ ] Uses one continuous field of Deep Azure-dyed figured timber as the desktop's primary organic material expression, with no brown/amber undertones.
 - [ ] Keeps wood textures out of ordinary working canvases.
 - [ ] Uses deep Azure structural details with restraint.
 - [ ] Avoids rustic, repetitive or synthetic material treatments.
