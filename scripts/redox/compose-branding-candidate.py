@@ -120,6 +120,11 @@ def restore_package_transport_modes(root: Path, manifest_path: Path) -> None:
         os.chmod(path, expected_mode)
 
 
+def mount_redoxfs(redoxfs: Path, image: Path, mountpoint: Path) -> None:
+    """Mount a complete Redox disk image; RedoxFS discovers its filesystem header."""
+    subprocess.run([str(redoxfs), str(image), str(mountpoint)], check=True)
+
+
 def copy_declared_files(source: Path, destination: Path, expected: dict[str, int]) -> list[dict]:
     records = []
     for relative, mode in sorted(expected.items()):
