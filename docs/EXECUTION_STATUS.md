@@ -389,3 +389,15 @@ The disposable branding-candidate workflow no longer exposes three manual dispat
 - The workflow fails closed if either artifact is absent, expired or unsuccessful. It does not launch a Redox image build or package compilation; it consumes the latest eligible outputs.
 
 Implementation committed directly to `main` as `ecd7fcf968b8ae52ef8e9dd134deb21572c74d1d`. The workflow YAML was re-read after the update and contains no remaining `inputs.*` references. A fresh GitHub Actions run is still required to validate the discovery step in the hosted runner; candidate composition, two-boot QEMU acceptance, visual review and package-database registration remain pending. The accepted image checksum remains the immutable baseline.
+
+## M8 candidate run #50572570601 — composition environment failure
+
+The first parameter-free candidate dispatch successfully discovered the intended immutable inputs:
+
+- Accepted Redox image run: `50477156823` (`redox-x86_64-desktop-50477156823`).
+- Branded OrbUtils package run: `50567681250` (`orun-branded-orbutils-50567681250`).
+- Both run commits and artifact identities were emitted in the discovery log. The pinned RedoxFS utility compiled successfully; L1 branding assets and the L2 overlay were generated and validated.
+
+The run then stopped immediately before image composition because the shell command referenced `COMPOSITION_REASON` under `set -u`, but the generated value from the discovery step had not been exported into that step's environment. This was a workflow wiring defect, not an artifact, image-integrity, RedoxFS or branding-generation failure. No candidate image was composed and the accepted image was not modified.
+
+Fixed on `main` in `8bfed839dc93eb952062e2f907bfa2e6aa0038d5`: the compose step now receives `COMPOSITION_REASON` directly from `steps.discover.outputs.composition_reason`. The next candidate dispatch should reuse automatic artifact discovery and proceed past this failure point. Composition and QEMU acceptance are not yet claimed; they require a successful rerun.
