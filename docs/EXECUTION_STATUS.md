@@ -98,7 +98,7 @@ The host OpenSSH transport contract now runs in an independent GitHub Actions jo
 
 **State: implemented as isolated host-side build stages; no branded image accepted.**
 
-- `scripts/redox/generate-wallpaper.py` creates original deterministic 1920×1080 RGB PNG artwork using only the Python standard library. The artwork uses dark figured walnut with a restrained Azure horizon; no external image licence is involved.
+- `scripts/redox/generate-wallpaper.py` creates original deterministic 1920×1080 RGB PNG artwork using only the Python standard library. The artwork is Deep Azure-dyed figured timber throughout, with near-black blue recesses and richer Azure ridges; it contains no brown substrate or separate horizon panel. No external image licence is involved.
 - `scripts/redox/branding.py build-assets --output <directory>` builds an L1 bundle outside the source checkout. It emits the wallpaper, canonical `brand.json` and `asset-manifest.json` with SHA-256 hashes, dimensions, generator version and generator/input provenance. It refuses non-empty output directories.
 - `config/branding/overlay/overlay.json` defines the only permitted L2 payload paths, intended owner/group and restrictive 0644 mode.
 - `scripts/redox/compose-branding-overlay.py` verifies every L1 asset against its manifest and composes a separate L2 tree. It rejects symlinks, unsafe paths, undeclared sources and unsafe modes. It records hashes, sizes, owner/group/mode and source manifest identity. It does not chown, write to host system paths or merge into a Redox image.
