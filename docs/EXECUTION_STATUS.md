@@ -461,3 +461,12 @@ Implementation was committed directly to `main` in:
 - `9826c4345524f1c023685c4d9f6493f4e33eafb5` — correct status-line output.
 
 **Verification still required:** the push-triggered Basic Testing and Engineering acceptance workflows must pass, and the launcher must be exercised on the CachyOS host. The first branded run downloads the candidate into the separate branded cache; subsequent runs preserve that guest disk unless `--update-image` is supplied. Existing upstream guest state remains at its original cache path and is not moved or deleted. This change does not register the staged OrbUtils files in the guest package database and does not promote the candidate to production.
+
+
+### M8 wallpaper correction — Deep Azure-dyed figured timber (2026-12-20)
+
+Local visual acceptance identified a material-specification defect: the first wallpaper generator rendered dark brown walnut with a narrow Azure horizon, despite the later approved direction being one continuous field of Deep Azure-dyed figured timber. The original generated asset and candidate are therefore visually non-conformant and must not be reused.
+
+The corrected generator is version 2. It dyes the entire figure in the Ink Black/Steel Azure family, with near-black blue recesses, richer Azure ridges and restrained satin illumination. It contains no brown substrate and no separate horizon panel. The canonical brand manifest, identity guide, Redox guest specification, L1 asset documentation and M8 plan now carry the same material direction. The L1 manifest obtains its generator version directly from the generator source, avoiding stale hard-coded provenance.
+
+A regression test samples the generated pixel function across the frame and rejects warm/brown channel relationships. The next candidate must be recomposed from the corrected `main` revision; the prior candidate run and its wallpaper are superseded. Visual inspection of the newly booted candidate remains required before closing the wallpaper acceptance gate.
