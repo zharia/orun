@@ -85,4 +85,45 @@ sort -u -o "$archive_list" "$archive_list"
 while IFS= read -r archive; do
   (cd "$REDOX_CHECKOUT" && sha256sum "$archive")
 done < "$archive_list" > "$evidence/package-archives.sha256"
+# Artifact transport may normalise POSIX modes. Preserve a build-generated
+# inventory that binds every staged file's bytes, size and intended mode.
+stage="$recipe_target/x86_64-unknown-redox/stage"
+[[ -d "$stage" ]] || die "OrbUtils stage directory is missing: $stage"
+python3 - "$stage" "$evidence/package-stage-manifest.json" <<'PY'
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+output = Path(sys.argv[2])
+expected = {
+    "usr/bin/background": 0o755,
+    "usr/bin/launcher": 0o755,
+    "usr/bin/orblogin": 0o755,
+    "usr/bin/viewer": 0o755,
+    "usr/share/ui/apps/60_viewer": 0o644,
+}
+found = set()
+for item in root.rglob("*"):
+    if item.is_symlink():
+        raise SystemExit(f"OrbUtils stage contains symlink: {item.relative_to(root)}")
+    if item.is_file():
+        found.add(item.relative_to(root).as_posix())
+    elif not item.is_dir():
+        raise SystemExit(f"OrbUtils stage contains special file: {item.relative_to(root)}")
+if found != set(expected):
+    raise SystemExit(f"OrbUtils stage inventory mismatch: missing={sorted(set(expected)-found)}, unexpected={sorted(found-set(expected))}")
+records = []
+for relative, mode in sorted(expected.items()):
+    path = root / relative
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    records.append({
+        "path": relative,
+        "sha256": digest,
+        "size": path.stat().st_size,
+        "mode": format(mode, "04o"),
+    })
+output.write_text(json.dumps({"schema_version": 1, "files": records}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+PY
 printf 'OrbUtils package build completed; evidence: %s\n' "$evidence"
