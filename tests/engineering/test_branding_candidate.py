@@ -5,7 +5,6 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from types import SimpleNamespace
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -84,38 +83,19 @@ class BrandingCandidateTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "symlink"):
                 CANDIDATE.regular_tree(root, {"usr/bin": 0o644}, "package")
 
-    def test_partition_geometry_selects_third_gpt_partition(self):
+    def test_redoxfs_mount_uses_complete_disk_image(self):
         with tempfile.TemporaryDirectory() as temp:
-            image = Path(temp) / "harddrive.img"
-            image.write_bytes(b"x" * (10000 * 512))
-            payload = {
-                "partitiontable": {
-                    "label": "gpt",
-                    "sectorsize": 512,
-                    "partitions": [
-                        {"node": str(image) + "1", "start": 2048, "size": 2048},
-                        {"node": str(image) + "2", "start": 4096, "size": 2048},
-                        {"node": str(image) + "13", "start": 7000, "size": 500},
-                        {"node": str(image) + "3", "start": 6144, "size": 3000},
-                    ],
-                }
-            }
-            with mock.patch.object(
-                CANDIDATE.subprocess, "run",
-                return_value=SimpleNamespace(stdout=json.dumps(payload)),
-            ):
-                self.assertEqual(CANDIDATE.partition_geometry(image), (6144 * 512, 3000 * 512))
-
-    def test_partition_geometry_rejects_non_gpt_image(self):
-        with tempfile.TemporaryDirectory() as temp:
-            image = Path(temp) / "harddrive.img"
-            image.write_bytes(b"x" * (10000 * 512))
-            with mock.patch.object(
-                CANDIDATE.subprocess, "run",
-                return_value=SimpleNamespace(stdout=json.dumps({"partitiontable": {"label": "dos"}})),
-            ):
-                with self.assertRaisesRegex(ValueError, "not GPT"):
-                    CANDIDATE.partition_geometry(image)
+            root = Path(temp)
+            redoxfs = root / "redoxfs"
+            image = root / "harddrive.img"
+            mountpoint = root / "mount"
+            redoxfs.write_bytes(b"tool")
+            image.write_bytes(b"disk")
+            with mock.patch.object(CANDIDATE.subprocess, "run") as run:
+                CANDIDATE.mount_redoxfs(redoxfs, image, mountpoint)
+            run.assert_called_once_with(
+                [str(redoxfs), str(image), str(mountpoint)], check=True
+            )
 
 
 if __name__ == "__main__":
