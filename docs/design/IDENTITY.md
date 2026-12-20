@@ -144,11 +144,12 @@ Prefer solid dark surfaces and subtle, intentional tonal transitions.
 Deep Azure-dyed figured timber is the defining organic material for the Ọ̀run desktop identity. The dye must visibly permeate the timber: this is blue wood, not brown walnut decorated with a blue accent. Its natural figure introduces individuality and evidence of growth into an otherwise precise computational environment.
 
 Desired characteristics:
-- deep, almost-black walnut base;
-- expressive, naturally varied figure and grain;
+- near-black blue recesses rooted in Ink Black (`#020A13`);
+- rich, unmistakably Azure-dyed ridges derived from Steel Azure (`#084386`) and Steel Azure 2 (`#0B4587`);
+- expressive, naturally varied figure and flowing, irregular grain;
 - dark satin finish rather than glossy lacquer;
 - realistic grain scale and direction;
-- restrained highlights that reveal the figure without making it look wet or metallic.
+- restrained Cool Horizon (`#64A6F7`) reflections that reveal the figure without making it look wet or metallic.
 
 The grain must be genuine-looking and non-repetitive. The desktop wallpaper is one continuous piece of Azure-dyed figured timber from edge to edge: do not split it into diagonal wood/blue fields or place a separate blue horizon panel over brown wood. Avoid obvious tiled textures, synthetic wood patterns, rustic planks, cabin aesthetics and all brown, walnut, honey, copper, amber or orange undertones.
 
