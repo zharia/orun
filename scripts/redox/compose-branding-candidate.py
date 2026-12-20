@@ -71,6 +71,35 @@ def regular_tree(root: Path, expected: dict[str, int], label: str, metadata_file
     return records
 
 
+def restore_package_transport_modes(root: Path) -> None:
+    """Restore declared modes lost when Actions transports individual files.
+
+    Content is still checked against the package artifact's independently
+    verified archive digest. This routine changes metadata only; it refuses
+    symlinks, special files, missing files and unexpected paths.
+    """
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError("OrbUtils package stage must be a real directory")
+    found: set[str] = set()
+    for item in root.rglob("*"):
+        relative = item.relative_to(root).as_posix()
+        if item.is_symlink():
+            raise ValueError(f"OrbUtils package stage contains a symlink: {relative}")
+        if item.is_file():
+            found.add(relative)
+        elif not item.is_dir():
+            raise ValueError(f"OrbUtils package stage contains a special file: {relative}")
+    expected = set(PACKAGE_FILES)
+    if found != expected:
+        missing = sorted(expected - found)
+        unexpected = sorted(found - expected)
+        raise ValueError(
+            f"OrbUtils package stage file set mismatch; missing={missing}, unexpected={unexpected}"
+        )
+    for relative, mode in PACKAGE_FILES.items():
+        os.chmod(root / relative, mode)
+
+
 def partition_geometry(image: Path, partition_number: int = 3) -> tuple[int, int]:
     """Return byte offset and byte length for the RedoxFS GPT partition."""
     result = subprocess.run(
@@ -145,6 +174,7 @@ def compose(args: argparse.Namespace) -> dict:
     if base_digest != args.expected_base_sha256:
         raise ValueError(f"accepted image digest mismatch: {base_digest}")
 
+    restore_package_transport_modes(args.package_stage)
     package_records = regular_tree(args.package_stage, PACKAGE_FILES, "OrbUtils package stage")
     overlay_records = regular_tree(
         args.overlay_root, OVERLAY_FILES, "L2 overlay", ("composition-manifest.json",)
