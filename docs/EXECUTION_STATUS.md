@@ -1,6 +1,6 @@
 # Execution status
 
-**As of:** 2026-12-19
+**As of:** 2026-12-20
 **Branch:** `main`
 **Governing rule:** reuse the accepted Redox image. Do not rebuild it without an explicit OS-image change and a manual Build Redox dispatch with a task-specific reason.
 
@@ -364,3 +364,16 @@ Candidate run [#50562872889](https://github.com/zharia/orun/actions/runs/5056287
 Corrected the manual candidate workflow in commit `73f4c2d36b51f6b52ce755ac3d5f23ed8dda617a`: removed the obsolete package-run default to prevent accidental reuse, added individual preflight diagnostics, and explicitly identifies pre-manifest artifacts as incompatible. The package-only workflow already emits and uploads the manifest on current main; its archive and stage content are bound by the generated per-file SHA-256/size/mode manifest, with the archive independently checksummed.
 
 **Next required input:** run the manual package-only workflow on current `main`, then use that new run ID in the candidate workflow alongside the unchanged accepted image run [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823). Do not rebuild the OS. CI must validate the workflow diagnostic change before another candidate dispatch. No candidate image or guest acceptance is claimed.
+
+
+### M8 current package artifact rebuilt and verified — 2026-12-20
+
+The package-only workflow was rerun on current `main` after the stage-manifest and candidate preflight changes. Run [#50567681250](https://github.com/zharia/orun/actions/runs/50567681250) completed successfully on commit `8e12f56ccbf6cbc7764c7c7d53b20f34b1da9dcb`; all eight substantive job steps passed, including pinned toolchain bootstrap, OrbUtils compilation, evidence generation, cache save and artifact upload. The pinned Cookbook recipe reported `cook orbutils - successful`. The full Redox image build was not invoked.
+
+The new artifact is `orun-branded-orbutils-50567681250` (artifact ID `17341963202`, 203,667,580 bytes; ZIP SHA-256 `7fc52c87602d625b6db122df9b9894b1796e7456ed57c766060b09096a8cbb2f`). The archive was downloaded and inspected. It contains `package-stage-manifest.json` with exactly the five declared staged files, their SHA-256 hashes, byte sizes and intended modes. The package archive `stage.pkgar` is 14,931,222 bytes with SHA-256 `1f73153e50d2eaf79a6ff1409d62a9918a4d3641cd0fb906f02626f857135feb`. Its embedded run evidence binds the artifact to Redox revision `099f7e44f8a2c97f491c6de1acb9621e9c9db035`, OrbUtils revision `8ac499e054924b3445effe2c26ef4245b91e99cb`, and the accepted image SHA-256 recorded above.
+
+The package run restored the prior v2 cache by its broad fallback prefix and saved the newly computed deterministic key `redox-build-v2-Linux-9063aeab9973683f4a5e183398caa10e665dc8ff913ba7c97eb7afe11994fac4`. This is a successful cache seed, not an exact-key hit. A second package-only run with identical inputs is still required to prove exact-key reuse.
+
+CI closure for the workflow/documentation revision is now confirmed: Basic Testing [#50563166624](https://github.com/zharia/orun/actions/runs/50563166624) and Engineering acceptance [#50563166619](https://github.com/zharia/orun/actions/runs/50563166619) both passed on `8e12f56ccbf6cbc7764c7c7d53b20f34b1da9dcb`. The package workflow run itself also succeeded on that revision.
+
+**Next M8 action:** manually dispatch [Compose disposable Orun branding candidate](https://github.com/zharia/orun/actions/workflows/compose-branding-candidate.yml) using accepted image run ID `50477156823` and package run ID `50567681250`. The old package artifact `50555390748` is superseded and must not be selected. The candidate workflow remains manual-only; no workflow-dispatch action is available through this session. Candidate composition, two-boot QEMU acceptance, visual inspection, package-database registration and production promotion remain open. The accepted image has not been modified and no full OS build has run.
