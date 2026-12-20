@@ -21,14 +21,13 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Discover latest eligible immutable inputs
-        id: inputs
+        id: discover
         uses: actions/github-script@v7
         with:
           script: |
             const owner = context.repo.owner;
             const repo = context.repo.repo;
             const branch = 'main';
-            const expectedBase = '701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374';
             const workflows = await github.rest.actions.listRepoWorkflows({owner, repo});
             const workflowId = (path) => {
               const item = workflows.data.workflows.find(w => w.path === path);
@@ -89,29 +88,29 @@ jobs:
       - name: Download accepted Redox image
         uses: actions/download-artifact@v4
         with:
-          name: redox-x86_64-desktop-${{ steps.inputs.outputs.base_run_id }}
+          name: redox-x86_64-desktop-${{ steps.discover.outputs.base_run_id }}
           path: .candidate/base
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
-          run-id: ${{ steps.inputs.outputs.base_run_id }}
+          run-id: ${{ steps.discover.outputs.base_run_id }}
 
       - name: Download accepted image provenance
         uses: actions/download-artifact@v4
         with:
-          name: redox-build-evidence-${{ steps.inputs.outputs.base_run_id }}
+          name: redox-build-evidence-${{ steps.discover.outputs.base_run_id }}
           path: .candidate/base-evidence
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
-          run-id: ${{ steps.inputs.outputs.base_run_id }}
+          run-id: ${{ steps.discover.outputs.base_run_id }}
 
       - name: Download branded OrbUtils package artifact
         uses: actions/download-artifact@v4
         with:
-          name: orun-branded-orbutils-${{ steps.inputs.outputs.package_run_id }}
+          name: orun-branded-orbutils-${{ steps.discover.outputs.package_run_id }}
           path: .candidate/package
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
-          run-id: ${{ steps.inputs.outputs.package_run_id }}
+          run-id: ${{ steps.discover.outputs.package_run_id }}
 
       - name: Verify immutable inputs and package provenance
         id: inputs
