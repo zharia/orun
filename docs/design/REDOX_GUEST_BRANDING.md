@@ -20,7 +20,7 @@ The Redox guest must inherit the Ọ̀run identity:
 - Cool Horizon #64A6F7 only for focus and rare high-value highlights.
 - White #FFFFFF for essential foreground text.
 - Near-square geometry, restrained separators, compact hierarchy and no gratuitous glow.
-- Dark figured walnut as the desktop's organic material, with a precise Azure/Navy transition. It belongs in the desktop background, not behind working content.
+- One continuous desktop field of Deep Azure-dyed figured timber: near-black blue recesses, rich Steel Azure ridges and restrained satin highlights. No brown substrate, amber undertones or separate horizon panel. Keep this material in the desktop background, not behind working content.
 
 ## Implementation layers
 
