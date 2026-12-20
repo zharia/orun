@@ -355,3 +355,12 @@ A test-helper omission discovered by Basic Testing during this correction was fi
 - WS-10 host acceptance [#50562294134](https://github.com/zharia/orun/actions/runs/50562294134): passed.
 
 The corrected candidate workflow now requires a new package-only artifact because package artifact #50555390748 predates package-stage-manifest.json. The package-only workflow remains explicitly manual; no OS-image build is needed. Once the new package artifact exists, candidate composition can be dispatched against the unchanged accepted image #50477156823. Candidate boot, visual acceptance and package-database registration remain unproven gates.
+
+
+### M8 stale package artifact rejected — 2026-12-20
+
+Candidate run [#50562872889](https://github.com/zharia/orun/actions/runs/50562872889) downloaded the accepted image and the previously successful OrbUtils package artifact, then failed during input preflight. The selected package artifact [#50555390748](https://github.com/zharia/orun/actions/runs/50555390748) was produced at 23:45 UTC on 2026-12-19 from commit `27e83cdd5a4fd5be935d3b98d263b8c7419f599d`. It predates the package-stage manifest implementation (commit `fc37d43e37f108dbd09d47a8266ed806e6cb137a`), so it contains no `package-stage-manifest.json`. The candidate workflow's required-file compound test exited without identifying which input was absent. This was stale-artifact selection, not a composition failure; RedoxFS compilation, asset generation, image composition and QEMU were not reached. The accepted image remained untouched.
+
+Corrected the manual candidate workflow in commit `73f4c2d36b51f6b52ce755ac3d5f23ed8dda617a`: removed the obsolete package-run default to prevent accidental reuse, added individual preflight diagnostics, and explicitly identifies pre-manifest artifacts as incompatible. The package-only workflow already emits and uploads the manifest on current main; its archive and stage content are bound by the generated per-file SHA-256/size/mode manifest, with the archive independently checksummed.
+
+**Next required input:** run the manual package-only workflow on current `main`, then use that new run ID in the candidate workflow alongside the unchanged accepted image run [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823). Do not rebuild the OS. CI must validate the workflow diagnostic change before another candidate dispatch. No candidate image or guest acceptance is claimed.
