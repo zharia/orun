@@ -66,7 +66,7 @@ Use GitHub Actions cache or an equivalent content-addressed store for disposable
 
 ### Stage 1 — install the identity asset bundle
 
-- Produce the approved dark figured-walnut / deep-Azure desktop wallpaper at suitable resolutions, preserving the identity guide's composition and quiet regions.
+- Produce one continuous field of Deep Azure-dyed figured timber at suitable resolutions: near-black blue recesses, rich Azure ridges, irregular natural figure and restrained satin highlights. Brown walnut with a blue accent is explicitly non-conformant.
 - Include canonical palette tokens, licensed fonts/icons and asset provenance.
 - Install the wallpaper at the path actually consumed by OrbUtils, without replacing upstream files outside the repository-owned overlay.
 - Preserve upstream defaults as fallback if the branded asset is absent or fails validation.
@@ -175,7 +175,7 @@ These are primitives, not completed L1/L2 build stages: no branded asset bundle 
 
 The next two stages now have executable host-side implementations:
 
-- L1: `scripts/redox/generate-wallpaper.py` generates original deterministic 1920×1080 RGB PNG artwork (dark figured walnut and restrained Azure horizon). `scripts/redox/branding.py build-assets --output DIR` packages it with the canonical token manifest and a provenance/checksum manifest. The output directory must be empty and outside the source checkout.
+- L1: `scripts/redox/generate-wallpaper.py` generates original deterministic 1920×1080 RGB PNG artwork (continuous Deep Azure-dyed figured timber with near-black blue recesses and Azure ridges). `scripts/redox/branding.py build-assets --output DIR` packages it with the canonical token manifest and a provenance/checksum manifest. The output directory must be empty and outside the source checkout.
 - L2: `config/branding/overlay/overlay.json` is an explicit allowlist. `scripts/redox/compose-branding-overlay.py --bundle L1 --output DIR` verifies the L1 checksums, rejects unsafe paths/symlinks/undeclared files and modes, and stages a data-only overlay plus a composition manifest. Intended ownership is recorded but host ownership is never changed.
 - Layer fingerprints now include the generator, overlay mapping and composition code. Basic CI runs tests for deterministic generation, dimensions, provenance, output isolation, staged paths/modes and tamper rejection.
 
