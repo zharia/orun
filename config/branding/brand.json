@@ -17,9 +17,9 @@
     }
   },
   "material": {
-    "primary": "dark figured walnut",
-    "finish": "dark satin",
-    "usage": "desktop identity surfaces only"
+    "primary": "Deep Azure-dyed figured timber",
+    "finish": "dark satin; near-black blue recesses and Steel Azure ridges",
+    "usage": "one continuous desktop identity surface; no brown substrate or separate horizon panel"
   },
   "geometry": {
     "corner_radius_px_max": 2,
