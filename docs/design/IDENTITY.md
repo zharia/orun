@@ -112,7 +112,7 @@ The overall environment is predominantly dark.
 - Steel Azure provides recognisable identity and selected structural emphasis. It is not a general-purpose background for large bright panels.
 - Cool Horizon is scarce. Reserve it for focus, active selection, key affordances and small high-value highlights.
 - White is used for legible content, not as a large surface colour.
-- Wood tones belong to photographic/material assets and do not expand the brand palette.
+- The desktop timber is dyed Azure; its colour must remain within the Ink Black/Steel Azure family. Natural brown wood tones are not part of the desktop palette.
 
 Do not flood the interface with bright blue. Do not use Cool Horizon as a large-area background. Do not introduce amber, gold, purple, teal or arbitrary accent colours as competing brand colours.
 
@@ -139,9 +139,9 @@ Prefer solid dark surfaces and subtle, intentional tonal transitions.
 
 ## 4. Material identity
 
-### 4.1 Primary material: dark figured walnut
+### 4.1 Primary material: Deep Azure-dyed figured timber
 
-Dark figured walnut is the defining organic material. It introduces warmth, individuality and evidence of natural growth into an otherwise precise computational environment.
+Deep Azure-dyed figured timber is the defining organic material for the Ọ̀run desktop identity. The dye must visibly permeate the timber: this is blue wood, not brown walnut decorated with a blue accent. Its natural figure introduces individuality and evidence of growth into an otherwise precise computational environment.
 
 Desired characteristics:
 - deep, almost-black walnut base;
@@ -150,11 +150,11 @@ Desired characteristics:
 - realistic grain scale and direction;
 - restrained highlights that reveal the figure without making it look wet or metallic.
 
-The grain must be genuine-looking and non-repetitive. Avoid obvious tiled textures, synthetic wood patterns, rustic planks, cabin aesthetics and generic brown wallpaper.
+The grain must be genuine-looking and non-repetitive. The desktop wallpaper is one continuous piece of Azure-dyed figured timber from edge to edge: do not split it into diagonal wood/blue fields or place a separate blue horizon panel over brown wood. Avoid obvious tiled textures, synthetic wood patterns, rustic planks, cabin aesthetics and all brown, walnut, honey, copper, amber or orange undertones.
 
 ### 4.2 Secondary material explorations
 
-Macassar ebony and deep Azure-dyed figured maple may be explored as secondary material references. They are not required materials and must not displace dark walnut as the principal organic expression without a deliberate identity revision.
+Natural figured maple and other fine-grained timbers may inform the underlying figure, but the approved desktop material is the Azure-dyed treatment described above. Untreated brown timber is not an acceptable substitute.
 
 ### 4.3 Azure structural material
 
