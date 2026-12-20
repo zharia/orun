@@ -149,8 +149,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/redox/branding.py build-assets --output .candidate/l1
-          python3 scripts/redox/compose-branding-overlay.py --bundle .candidate/l1 --output .candidate/l2
+          branding_stage="$RUNNER_TEMP/orun-branding"
+          mkdir -p "$branding_stage"
+          python3 scripts/redox/branding.py build-assets --output "$branding_stage/l1"
+          python3 scripts/redox/compose-branding-overlay.py --bundle "$branding_stage/l1" --output "$branding_stage/l2"
+          printf 'BRANDING_OVERLAY_ROOT=%s\\n' "$branding_stage/l2" >> "$GITHUB_ENV"
 
       - name: Compose branding into a disposable image copy
         shell: bash
