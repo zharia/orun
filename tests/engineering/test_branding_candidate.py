@@ -68,6 +68,7 @@ class BrandingCandidateTests(unittest.TestCase):
                     "partitions": [
                         {"node": str(image) + "1", "start": 2048, "size": 2048},
                         {"node": str(image) + "2", "start": 4096, "size": 2048},
+                        {"node": str(image) + "13", "start": 7000, "size": 500},
                         {"node": str(image) + "3", "start": 6144, "size": 3000},
                     ],
                 }
