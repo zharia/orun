@@ -313,3 +313,11 @@ The disposable candidate composer now distinguishes GPT partition 3 from partiti
 ### M8 RedoxFS host-tool workspace isolation — 2026-12-20
 
 Manual candidate run [#50560551855](https://github.com/zharia/orun/actions/runs/50560551855) validated the selected image/package artifacts, immutable baseline checksum and source provenance, then failed while compiling the pinned RedoxFS host utility. The checkout had been placed under the Orun repository, so Cargo discovered the root Orun workspace and rejected the nested RedoxFS package as an unlisted workspace member. No composition or guest boot ran; the artifact upload correctly found no candidate output. Fixed in `53ecb8c00f0f59e97de8ee1f5e492937851bc2c0` by cloning/building RedoxFS under `$RUNNER_TEMP` and passing the resulting binary path to the composer. This preserves the pinned RedoxFS revision and avoids modifying Orun's workspace manifest. The manual candidate workflow must be rerun; composition and boot remain unverified. The accepted image remains unchanged.
+
+
+
+### M8 candidate asset staging boundary correction — 2026-12-20
+
+Manual candidate run [#50560990120](https://github.com/zharia/orun/actions/runs/50560990120) successfully validated the selected immutable image and OrbUtils package inputs and compiled the pinned RedoxFS host utility. It then failed at L1 asset generation because the workflow directed the generator to `.candidate/l1` inside the repository checkout, while `branding.py` deliberately requires asset output outside the source tree. L2 validation, image composition and guest boot were skipped; no candidate image was created and the accepted baseline was not modified.
+
+Corrected the manual workflow to generate L1 and L2 under `$RUNNER_TEMP/orun-branding`, export the isolated L2 path for the composer, and added a regression assertion preventing either layer from being staged inside the checkout. Commits: `ad669a137064dbbc8f98dbe2d7d6d3a04de6a30a`, `865cff48c87995d5721c078437d7b4eab49ea764`, `9dce0fbadb6fdb07b093ac9fe9ee48fea227d59d`, and `0fd8698c11254a9bf7ec4d0fd2ad7479c7393f83`. Fresh Basic/Engineering CI and another manual candidate dispatch are required; composition and boot remain unverified. The workflow remains manual-only and continues to use the same approved base image and package artifacts. No OS rebuild or accepted-image modification occurred.
