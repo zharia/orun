@@ -55,7 +55,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install --yes cargo rustc pkg-config libfuse3-dev fuse3 fdisk qemu-system-x86 ovmf python3-pexpect
+          sudo apt-get install --yes cargo rustc pkg-config libfuse3-dev fuse3 qemu-system-x86 ovmf python3-pexpect
           sudo modprobe fuse
           test -e /dev/fuse
           sudo chmod 0666 /dev/fuse
@@ -97,10 +97,11 @@ jobs:
           base_checksum="$(find .candidate/base-evidence -type f -name image.sha256 -print -quit)"
           package_env=".candidate/package/.orun/evidence/orbutils-package/run.env"
           package_checksums=".candidate/package/.orun/evidence/orbutils-package/package-archives.sha256"
+          package_stage_manifest=".candidate/package/.orun/evidence/orbutils-package/package-stage-manifest.json"
           package_archive="$(find .candidate/package -type f -name stage.pkgar -print -quit)"
           package_stage="$(find .candidate/package -type d -path '*/target/x86_64-unknown-redox/stage' -print -quit)"
           [[ -s "$base_image" && -s "$base_env" && -s "$base_checksum" ]]
-          [[ -s "$package_env" && -s "$package_checksums" && -s "$package_archive" && -d "$package_stage" ]]
+          [[ -s "$package_env" && -s "$package_checksums" && -s "$package_stage_manifest" && -s "$package_archive" && -d "$package_stage" ]]
           expected_base="$(awk 'NR==1 {print $1}' "$base_checksum")"
           actual_base="$(sha256sum "$base_image" | awk '{print $1}')"
           base_redox_revision="$(sed -n 's/^redox_revision=//p' "$base_env" | head -n1)"
@@ -124,6 +125,7 @@ jobs:
           echo "base_image=$base_image" >> "$GITHUB_OUTPUT"
           echo "package_stage=$package_stage" >> "$GITHUB_OUTPUT"
           echo "package_archive=$package_archive" >> "$GITHUB_OUTPUT"
+          echo "package_stage_manifest=$package_stage_manifest" >> "$GITHUB_OUTPUT"
           echo "package_sha=$package_sha" >> "$GITHUB_OUTPUT"
           printf 'REDOX_REVISION=%s\n' "$expected_redox" >> "$GITHUB_ENV"
           echo "Verified baseline, package archive and pinned source provenance."
@@ -165,6 +167,7 @@ jobs:
             --expected-base-sha256 "701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374" \
             --package-stage "${{ steps.inputs.outputs.package_stage }}" \
             --package-archive "${{ steps.inputs.outputs.package_archive }}" \
+            --package-stage-manifest "${{ steps.inputs.outputs.package_stage_manifest }}" \
             --expected-package-sha256 "${{ steps.inputs.outputs.package_sha }}" \
             --overlay-root "$BRANDING_OVERLAY_ROOT" \
             --output-image .candidate/output/harddrive.img \
