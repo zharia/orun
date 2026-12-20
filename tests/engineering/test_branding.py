@@ -47,6 +47,19 @@ class BrandingManifestTests(unittest.TestCase):
         self.assertNotIn('--output .candidate/l2', workflow)
         self.assertNotIn('--overlay-root .candidate/l2', workflow)
 
+    def test_wallpaper_material_is_unmistakably_azure_dyed(self):
+        generator_path = ROOT / "scripts/redox/generate-wallpaper.py"
+        spec = importlib.util.spec_from_file_location("orun_wallpaper", generator_path)
+        wallpaper = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
+        spec.loader.exec_module(wallpaper)
+        for x, y in ((0, 0), (960, 540), (1919, 1079), (1300, 300), (420, 760)):
+            red, green, blue = wallpaper.pixel(x, y)
+            self.assertGreater(blue, green)
+            self.assertGreater(green, red)
+            self.assertLessEqual(red, 9, "wallpaper must not contain a brown/red substrate")
+        self.assertEqual(wallpaper.VERSION, "2")
+
     def test_cli_is_host_only_and_does_not_need_redox_tools(self):
         result = subprocess.run(
             [sys.executable, str(SCRIPT), "validate"],
