@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Download the latest successful Ọ̀run Redox build and boot it locally.
-# The guest disk remains in .cache/redox-runtime and is not recreated between runs.
+# Download and boot the latest successful branded candidate (or upstream image on request).
+# Branded and upstream guest disks are isolated and persist independently.
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -29,21 +29,22 @@ usage() {
   cat <<'USAGE'
 Usage: bash scripts/redox/boot-latest.sh [--download-only] [--update-image] [--help]
 
-Finds the latest successful Build Redox workflow on the selected branch (main by default), downloads its
-x86_64 desktop disk image, verifies it against the build evidence, and boots
-it in a graphical QEMU window.
+Finds the latest successful branded candidate by default, verifies its composition evidence
+and disk checksum, and boots it in a graphical QEMU window. Set ORUN_QEMU_BRANDED=0
+for the ordinary Build Redox image.
 
 Defaults:
   Guest RAM:       2048 MiB
   Guest CPUs:      4
   Network:         QEMU user-mode NAT (outbound access; no host bridge)
   Display:         QEMU standard VGA
-  Guest disk:      persistent .cache/redox-runtime/build/x86_64/desktop/harddrive.img
+  Guest disk:      persistent .cache/redox-runtime/{branded,upstream}/build/x86_64/desktop/harddrive.img
   Image updates:   opt-in with --update-image; previous disks are archived
 
 Environment overrides:
   ORUN_GITHUB_REPOSITORY       GitHub owner/repository (default: zharia/orun)
-  ORUN_QEMU_BUILD_BRANCH       Build branch to download (default: main)
+  ORUN_QEMU_BUILD_BRANCH       Build/candidate branch to download (default: main)
+  ORUN_QEMU_BRANDED            1=branded candidate (default), 0=upstream image
   ORUN_CACHE_DIR               Cache root (default: repository .cache)
   ORUN_QEMU_MEMORY_MIB         Guest RAM in MiB (default: 2048)
   ORUN_QEMU_CPUS               Guest CPU count (default: 4)
@@ -313,7 +314,7 @@ case "$ACCELERATOR" in
 esac
 
 qemu_args=(
-  -name "Redox OS $REDOX_ARCH"
+  -name "Orun $([[ "$IMAGE_FLAVOUR" == 1 ]] && printf branded || printf upstream) $REDOX_ARCH"
   -smp "$CPU_COUNT"
   -m "$MEMORY_MIB"
   -machine q35
