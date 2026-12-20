@@ -199,6 +199,8 @@ jobs:
       - name: Compose branding into a disposable image copy
         id: compose
         shell: bash
+        env:
+          COMPOSITION_REASON: ${{ steps.discover.outputs.composition_reason }}
         run: |
           set -euo pipefail
           mkdir -p .candidate/output .candidate/mount .orun/evidence/branding-candidate
