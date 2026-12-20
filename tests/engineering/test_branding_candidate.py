@@ -15,6 +15,19 @@ CANDIDATE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CANDIDATE)
 
 
+def make_stage_manifest(root: Path, manifest: Path) -> None:
+    records = []
+    for relative, mode in sorted(CANDIDATE.PACKAGE_FILES.items()):
+        path = root / relative
+        records.append({
+            "path": relative,
+            "sha256": CANDIDATE.sha256(path),
+            "size": path.stat().st_size,
+            "mode": format(mode, "04o"),
+        })
+    manifest.write_text(json.dumps({"schema_version": 1, "files": records}), encoding="utf-8")
+
+
 class BrandingCandidateTests(unittest.TestCase):
     def test_package_stage_requires_exact_declared_files_and_modes(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -35,11 +48,27 @@ class BrandingCandidateTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b"transported")
                 path.chmod(0o644)
-            CANDIDATE.restore_package_transport_modes(root)
+            manifest = root.parent / "package-stage-manifest.json"
+            make_stage_manifest(root, manifest)
+            CANDIDATE.restore_package_transport_modes(root, manifest)
             for relative, mode in CANDIDATE.PACKAGE_FILES.items():
                 self.assertEqual((root / relative).stat().st_mode & 0o777, mode)
             records = CANDIDATE.regular_tree(root, CANDIDATE.PACKAGE_FILES, "package")
             self.assertEqual(len(records), len(CANDIDATE.PACKAGE_FILES))
+
+    def test_package_stage_rejects_content_changed_after_build_manifest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for relative, mode in CANDIDATE.PACKAGE_FILES.items():
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"built-content")
+                path.chmod(mode)
+            manifest = root.parent / "package-stage-manifest.json"
+            make_stage_manifest(root, manifest)
+            (root / "usr/bin/background").write_bytes(b"tampered")
+            with self.assertRaisesRegex(ValueError, "does not match build manifest"):
+                CANDIDATE.restore_package_transport_modes(root, manifest)
 
     def test_package_mode_restoration_rejects_symlinks_and_unexpected_files(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -48,11 +77,13 @@ class BrandingCandidateTests(unittest.TestCase):
                 path = root / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b"transported")
+            manifest = root.parent / "package-stage-manifest.json"
+            make_stage_manifest(root, manifest)
             victim = root / "usr/bin/background"
             victim.unlink()
             victim.symlink_to(root / "usr/bin/launcher")
             with self.assertRaisesRegex(ValueError, "symlink"):
-                CANDIDATE.restore_package_transport_modes(root)
+                CANDIDATE.restore_package_transport_modes(root, manifest)
 
     def test_overlay_accepts_its_composition_manifest_but_not_other_files(self):
         with tempfile.TemporaryDirectory() as temp:
