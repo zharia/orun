@@ -102,7 +102,8 @@ jobs:
           [[ -s "$base_image" && -s "$base_env" && -s "$base_checksum" ]]
           [[ -s "$package_env" && -s "$package_checksums" && -s "$package_archive" && -d "$package_stage" ]]
           expected_base="$(awk 'NR==1 {print $1}' "$base_checksum")"
-          actual_base="$(sha256sum "$base_image" | awk '{print $1}')"\n          base_redox_revision="$(sed -n 's/^redox_revision=//p' "$base_env" | head -n1)"
+          actual_base="$(sha256sum "$base_image" | awk '{print $1}')"
+          base_redox_revision="$(sed -n 's/^redox_revision=//p' "$base_env" | head -n1)"
           approved_base="701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374"
           [[ "$expected_base" == "$approved_base" && "$actual_base" == "$approved_base" ]] || {
             echo "Downloaded baseline is not the approved immutable image." >&2
@@ -115,7 +116,8 @@ jobs:
           expected_orbutils="$(sed -n 's/^ORBUTILS_REVISION = "\([0-9a-f]*\)"/\1/p' scripts/redox/patch-orbutils-recipe.py)"
           package_sha="$(awk 'NR==1 {print $1}' "$package_checksums")"
           actual_package_sha="$(sha256sum "$package_archive" | awk '{print $1}')"
-          [[ "$base_redox_revision" == "$expected_redox" ]]\n          [[ "$redox_revision" == "$expected_redox" ]]
+          [[ "$base_redox_revision" == "$expected_redox" ]]
+          [[ "$redox_revision" == "$expected_redox" ]]
           [[ "$orbutils_revision" == "$expected_orbutils" ]]
           [[ "$accepted_sha" == "$approved_base" ]]
           [[ "$package_sha" == "$actual_package_sha" ]]
@@ -123,9 +125,11 @@ jobs:
           echo "package_stage=$package_stage" >> "$GITHUB_OUTPUT"
           echo "package_archive=$package_archive" >> "$GITHUB_OUTPUT"
           echo "package_sha=$package_sha" >> "$GITHUB_OUTPUT"
-          printf 'REDOX_REVISION=%s\\n' "$expected_redox" >> "$GITHUB_ENV"\n          echo "Verified baseline, package archive and pinned source provenance."
+          printf 'REDOX_REVISION=%s\n' "$expected_redox" >> "$GITHUB_ENV"
+          echo "Verified baseline, package archive and pinned source provenance."
 
-      - name: Install current stable Rust toolchain\n        uses: dtolnay/rust-toolchain@stable\n\n      - name: Build host RedoxFS tool from the exact baseline source revision
+      - name: Install current stable Rust toolchain
+        uses: dtolnay/rust-toolchain@stable\n\n      - name: Build host RedoxFS tool from the exact baseline source revision
         shell: bash
         run: |
           set -euo pipefail
