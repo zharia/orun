@@ -377,3 +377,15 @@ The package run restored the prior v2 cache by its broad fallback prefix and sav
 CI closure for the workflow/documentation revision is now confirmed: Basic Testing [#50563166624](https://github.com/zharia/orun/actions/runs/50563166624) and Engineering acceptance [#50563166619](https://github.com/zharia/orun/actions/runs/50563166619) both passed on `8e12f56ccbf6cbc7764c7c7d53b20f34b1da9dcb`. The package workflow run itself also succeeded on that revision.
 
 **Next M8 action:** manually dispatch [Compose disposable Orun branding candidate](https://github.com/zharia/orun/actions/workflows/compose-branding-candidate.yml) using accepted image run ID `50477156823` and package run ID `50567681250`. The old package artifact `50555390748` is superseded and must not be selected. The candidate workflow remains manual-only; no workflow-dispatch action is available through this session. Candidate composition, two-boot QEMU acceptance, visual inspection, package-database registration and production promotion remain open. The accepted image has not been modified and no full OS build has run.
+
+## M8 workflow usability correction — automatic input discovery
+
+The disposable branding-candidate workflow no longer exposes three manual dispatch fields. A single **Run workflow** action now discovers its own inputs from successful, unexpired artifacts on `main`:
+
+- It locates the latest successful Build Redox run with its matching `redox-x86_64-desktop-<run-id>` artifact and requires the companion build-evidence artifact.
+- It locates the latest successful OrbUtils package-only run with its matching `orun-branded-orbutils-<run-id>` artifact.
+- It records the selected run IDs, source commits and an automatically generated composition reason in the workflow log.
+- Existing downstream checks remain authoritative: the accepted image must match the pinned SHA-256, and package checksums, stage manifest and Redox/OrbUtils revisions must match the pinned source provenance. Discovery does not weaken these gates.
+- The workflow fails closed if either artifact is absent, expired or unsuccessful. It does not launch a Redox image build or package compilation; it consumes the latest eligible outputs.
+
+Implementation committed directly to `main` as `ecd7fcf968b8ae52ef8e9dd134deb21572c74d1d`. The workflow YAML was re-read after the update and contains no remaining `inputs.*` references. A fresh GitHub Actions run is still required to validate the discovery step in the hosted runner; candidate composition, two-boot QEMU acceptance, visual review and package-database registration remain pending. The accepted image checksum remains the immutable baseline.
