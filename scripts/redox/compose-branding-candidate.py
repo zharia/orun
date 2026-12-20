@@ -40,7 +40,7 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def regular_tree(root: Path, expected: dict[str, int], label: str) -> list[dict]:
+def regular_tree(root: Path, expected: dict[str, int], label: str, metadata_files: tuple[str, ...] = ()) -> list[dict]:
     if root.is_symlink() or not root.is_dir():
         raise ValueError(f"{label} must be a real directory")
     found: set[str] = set()
@@ -51,9 +51,10 @@ def regular_tree(root: Path, expected: dict[str, int], label: str) -> list[dict]
             found.add(item.relative_to(root).as_posix())
         elif not item.is_dir():
             raise ValueError(f"{label} contains a special file: {item.relative_to(root)}")
-    if found != set(expected):
+    allowed = set(expected) | set(metadata_files)
+    if found != allowed:
         missing = sorted(set(expected) - found)
-        unexpected = sorted(found - set(expected))
+        unexpected = sorted(found - allowed)
         raise ValueError(f"{label} file set mismatch; missing={missing}, unexpected={unexpected}")
     records = []
     for relative, mode in sorted(expected.items()):
@@ -142,7 +143,25 @@ def compose(args: argparse.Namespace) -> dict:
         raise ValueError(f"accepted image digest mismatch: {base_digest}")
 
     package_records = regular_tree(args.package_stage, PACKAGE_FILES, "OrbUtils package stage")
-    overlay_records = regular_tree(args.overlay_root, OVERLAY_FILES, "L2 overlay")
+    overlay_records = regular_tree(
+        args.overlay_root, OVERLAY_FILES, "L2 overlay", ("composition-manifest.json",)
+    )
+    overlay_manifest = json.loads(
+        (args.overlay_root / "composition-manifest.json").read_text(encoding="utf-8")
+    )
+    if overlay_manifest.get("schema_version") != 1 or overlay_manifest.get("layer") != "L2":
+        raise ValueError("L2 composition manifest has an unsupported schema")
+    declared_overlay = {
+        item.get("path"): item.get("sha256")
+        for item in overlay_manifest.get("files", [])
+        if isinstance(item, dict)
+    }
+    if declared_overlay != {item["path"]: item["sha256"] for item in overlay_records}:
+        raise ValueError("L2 composition manifest does not bind the supplied overlay files")
+    if not args.package_archive.is_file() or args.package_archive.is_symlink():
+        raise ValueError("OrbUtils package archive is missing or is a symlink")
+    if sha256(args.package_archive) != args.expected_package_sha256:
+        raise ValueError("OrbUtils package archive checksum does not match its build evidence")
     if not args.reason.strip():
         raise ValueError("a non-empty composition reason is required")
     if not args.redoxfs.is_file() or not os.access(args.redoxfs, os.X_OK):
@@ -238,6 +257,8 @@ def main() -> int:
     parser.add_argument("--base-image", required=True, type=Path)
     parser.add_argument("--expected-base-sha256", required=True)
     parser.add_argument("--package-stage", required=True, type=Path)
+    parser.add_argument("--package-archive", required=True, type=Path)
+    parser.add_argument("--expected-package-sha256", required=True)
     parser.add_argument("--overlay-root", required=True, type=Path)
     parser.add_argument("--output-image", required=True, type=Path)
     parser.add_argument("--evidence", required=True, type=Path)
