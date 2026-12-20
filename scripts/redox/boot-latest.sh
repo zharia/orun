@@ -11,10 +11,17 @@ REPO="${ORUN_GITHUB_REPOSITORY:-zharia/orun}"
 BUILD_BRANCH="${ORUN_QEMU_BUILD_BRANCH:-main}"
 CACHE_ROOT="${ORUN_CACHE_DIR:-$ROOT/.cache}"
 IMAGE_FLAVOUR="${ORUN_QEMU_BRANDED:-1}"
-GUEST_ROOT="$CACHE_ROOT/redox-runtime/$([[ "$IMAGE_FLAVOUR" == 1 ]] && printf branded || printf upstream)"
+# Preserve the original upstream cache path so existing guest state is not stranded.
+# The branded candidate has its own disposable disk and metadata.
+if [[ "$IMAGE_FLAVOUR" == 1 ]]; then
+  GUEST_ROOT="$CACHE_ROOT/redox-runtime/branded"
+  RUN_METADATA="$CACHE_ROOT/latest-redox-branded.env"
+else
+  GUEST_ROOT="$CACHE_ROOT/redox-runtime"
+  RUN_METADATA="$CACHE_ROOT/latest-redox-build.env"
+fi
 BUILD_ROOT="$GUEST_ROOT/build/$REDOX_ARCH/$REDOX_CONFIG"
 EVIDENCE_ROOT="${ORUN_EVIDENCE_DIR:-$ROOT/.orun/evidence}"
-RUN_METADATA="$CACHE_ROOT/latest-redox-$([[ "$IMAGE_FLAVOUR" == 1 ]] && printf branded || printf upstream).env"
 MEMORY_MIB="${ORUN_QEMU_MEMORY_MIB:-2048}"
 CPU_COUNT="${ORUN_QEMU_CPUS:-4}"
 NETWORK_DEVICE="${ORUN_QEMU_NETWORK_DEVICE:-e1000}"
@@ -38,7 +45,7 @@ Defaults:
   Guest CPUs:      4
   Network:         QEMU user-mode NAT (outbound access; no host bridge)
   Display:         QEMU standard VGA
-  Guest disk:      persistent .cache/redox-runtime/{branded,upstream}/build/x86_64/desktop/harddrive.img
+  Guest disk:      branded: .cache/redox-runtime/branded/...; upstream: legacy .cache/redox-runtime/...
   Image updates:   opt-in with --update-image; previous disks are archived
 
 Environment overrides:
@@ -83,24 +90,28 @@ gh auth status >/dev/null 2>&1 || die "GitHub CLI is not authenticated; run: gh 
 
 mkdir -p "$CACHE_ROOT" "$EVIDENCE_ROOT"
 
-printf 'Finding the latest successful Redox image build on %s...\n' "$BUILD_BRANCH"
-runs_json="$(gh api "repos/$REPO/actions/workflows/build-redox.yml/runs?branch=$BUILD_BRANCH&status=completed&per_page=30")"
-run_json="$(jq -ce --arg branch "$BUILD_BRANCH" '[.workflow_runs[] | select(.conclusion == "success" and .head_branch == $branch)] | sort_by(.run_number) | last' <<<"$runs_json")" ||
-  die "no successful Build Redox run was found on $BUILD_BRANCH"
-run_id="$(jq -r '.id' <<<"$run_json")"
-run_sha="$(jq -r '.head_sha' <<<"$run_json")"
-run_number="$(jq -r '.run_number' <<<"$run_json")"
-artifact_name="redox-x86_64-desktop-$run_id"
-if [[ "${ORUN_QEMU_BRANDED:-1}" == 1 ]]; then
+if [[ "$IMAGE_FLAVOUR" == 1 ]]; then
+  printf 'Image flavour: BRANDED disposable candidate\\n'
+  printf 'Finding the latest successful branding-candidate run on %s...\\n' "$BUILD_BRANCH"
   candidate_runs="$(gh api "repos/$REPO/actions/workflows/compose-branding-candidate.yml/runs?branch=$BUILD_BRANCH&status=completed&per_page=30")"
-  candidate_run="$(jq -ce --arg branch "$BUILD_BRANCH" '[.workflow_runs[] | select(.conclusion == "success" and .head_branch == $branch)] | sort_by(.run_number) | last' <<<"$candidate_runs")" || die "no successful branded candidate found"
+  candidate_run="$(jq -ce --arg branch "$BUILD_BRANCH" '[.workflow_runs[] | select(.conclusion == "success" and .head_branch == $branch)] | sort_by(.run_number) | last' <<<"$candidate_runs")" || die "no successful branded candidate found on $BUILD_BRANCH"
   run_id="$(jq -r '.id' <<<"$candidate_run")"
   run_sha="$(jq -r '.head_sha' <<<"$candidate_run")"
   run_number="$(jq -r '.run_number' <<<"$candidate_run")"
   artifact_name="orun-branded-disposable-candidate-$run_id"
   evidence_name=""
+else
+  printf 'Image flavour: UPSTREAM Redox build\\n'
+  printf 'Finding the latest successful Redox image build on %s...\\n' "$BUILD_BRANCH"
+  runs_json="$(gh api "repos/$REPO/actions/workflows/build-redox.yml/runs?branch=$BUILD_BRANCH&status=completed&per_page=30")"
+  run_json="$(jq -ce --arg branch "$BUILD_BRANCH" '[.workflow_runs[] | select(.conclusion == "success" and .head_branch == $branch)] | sort_by(.run_number) | last' <<<"$runs_json")" ||
+    die "no successful Build Redox run was found on $BUILD_BRANCH"
+  run_id="$(jq -r '.id' <<<"$run_json")"
+  run_sha="$(jq -r '.head_sha' <<<"$run_json")"
+  run_number="$(jq -r '.run_number' <<<"$run_json")"
+  artifact_name="redox-x86_64-desktop-$run_id"
+  evidence_name="redox-build-evidence-$run_id"
 fi
-if [[ "$IMAGE_FLAVOUR" == 0 ]]; then evidence_name="redox-build-evidence-$run_id"; fi
 
 [[ "$run_sha" =~ ^[0-9a-f]{40}$ ]] || die "GitHub returned an invalid build commit"
 printf 'Build #%s | run %s | commit %s\n' "$run_number" "$run_id" "$run_sha"
