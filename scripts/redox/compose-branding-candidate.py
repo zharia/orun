@@ -208,15 +208,17 @@ def compose(args: argparse.Namespace) -> dict:
                 raise ValueError(f"installed guest file checksum mismatch: {record['path']}")
         subprocess.run(["sync", "-f", str(output)], check=True)
     finally:
-        if mounted:
-            unmount = shutil.which("fusermount3") or shutil.which("fusermount")
-            if unmount:
-                command = [unmount, "-u", str(mountpoint)]
-                subprocess.run(command, check=True)
-            else:
-                subprocess.run(["umount", str(mountpoint)], check=True)
-        if loop_device:
-            subprocess.run(["losetup", "-d", loop_device], check=True)
+        try:
+            if mounted or os.path.ismount(mountpoint):
+                unmount = shutil.which("fusermount3") or shutil.which("fusermount")
+                if unmount:
+                    command = [unmount, "-u", str(mountpoint)]
+                    subprocess.run(command, check=True)
+                else:
+                    subprocess.run(["umount", str(mountpoint)], check=True)
+        finally:
+            if loop_device:
+                subprocess.run(["losetup", "-d", loop_device], check=True)
 
     candidate_digest = sha256(output)
     if sha256(base) != base_digest:
