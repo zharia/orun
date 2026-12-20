@@ -129,7 +129,9 @@ jobs:
           echo "Verified baseline, package archive and pinned source provenance."
 
       - name: Install current stable Rust toolchain
-        uses: dtolnay/rust-toolchain@stable\n\n      - name: Build host RedoxFS tool from the exact baseline source revision
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build host RedoxFS tool from the exact baseline source revision
         shell: bash
         run: |
           set -euo pipefail
