@@ -1,0 +1,189 @@
+name: Compose disposable Orun branding candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      accepted_image_run_id:
+        description: Successful Build Redox run containing the accepted baseline image
+        required: true
+        type: string
+        default: "50477156823"
+      package_run_id:
+        description: Successful OrbUtils package-only run containing the branded package
+        required: true
+        type: string
+        default: "50555390748"
+      composition_reason:
+        description: Why this disposable candidate is being composed and tested
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: orun-branding-candidate-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  compose-and-boot:
+    name: Compose disposable image and verify guest boot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out Ọ̀run
+        uses: actions/checkout@v4
+
+      - name: Validate explicit artifact selections
+        shell: bash
+        env:
+          BASE_RUN_ID: ${{ inputs.accepted_image_run_id }}
+          PACKAGE_RUN_ID: ${{ inputs.package_run_id }}
+          COMPOSITION_REASON: ${{ inputs.composition_reason }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE_RUN_ID" =~ ^[0-9]+$ ]] || { echo "Invalid accepted image run ID." >&2; exit 1; }
+          [[ "$PACKAGE_RUN_ID" =~ ^[0-9]+$ ]] || { echo "Invalid package run ID." >&2; exit 1; }
+          [[ -n "${COMPOSITION_REASON//[[:space:]]/}" ]] || { echo "A non-empty composition reason is required." >&2; exit 1; }
+          printf 'COMPOSITION_REASON=%s\n' "$COMPOSITION_REASON" >> "$GITHUB_ENV"
+          printf 'BASE_RUN_ID=%s\n' "$BASE_RUN_ID" >> "$GITHUB_ENV"
+          printf 'PACKAGE_RUN_ID=%s\n' "$PACKAGE_RUN_ID" >> "$GITHUB_ENV"
+
+      - name: Install RedoxFS, image and QEMU host prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes cargo rustc pkg-config libfuse3-dev fuse3 fdisk qemu-system-x86 ovmf python3-pexpect
+          sudo modprobe fuse
+          test -e /dev/fuse
+          sudo chmod 0666 /dev/fuse
+
+      - name: Download accepted Redox image
+        uses: actions/download-artifact@v4
+        with:
+          name: redox-x86_64-desktop-${{ inputs.accepted_image_run_id }}
+          path: .candidate/base
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.accepted_image_run_id }}
+
+      - name: Download accepted image provenance
+        uses: actions/download-artifact@v4
+        with:
+          name: redox-build-evidence-${{ inputs.accepted_image_run_id }}
+          path: .candidate/base-evidence
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.accepted_image_run_id }}
+
+      - name: Download branded OrbUtils package artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: orun-branded-orbutils-${{ inputs.package_run_id }}
+          path: .candidate/package
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.package_run_id }}
+
+      - name: Verify immutable inputs and package provenance
+        id: inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_image="$(find .candidate/base -type f -name harddrive.img -print -quit)"
+          base_env="$(find .candidate/base-evidence -type f -name run.env -print -quit)"
+          base_checksum="$(find .candidate/base-evidence -type f -name image.sha256 -print -quit)"
+          package_env=".candidate/package/.orun/evidence/orbutils-package/run.env"
+          package_checksums=".candidate/package/.orun/evidence/orbutils-package/package-archives.sha256"
+          package_archive="$(find .candidate/package -type f -name stage.pkgar -print -quit)"
+          package_stage="$(find .candidate/package -type d -path '*/target/x86_64-unknown-redox/stage' -print -quit)"
+          [[ -s "$base_image" && -s "$base_env" && -s "$base_checksum" ]]
+          [[ -s "$package_env" && -s "$package_checksums" && -s "$package_archive" && -d "$package_stage" ]]
+          expected_base="$(awk 'NR==1 {print $1}' "$base_checksum")"
+          actual_base="$(sha256sum "$base_image" | awk '{print $1}')"
+          approved_base="701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374"
+          [[ "$expected_base" == "$approved_base" && "$actual_base" == "$approved_base" ]] || {
+            echo "Downloaded baseline is not the approved immutable image." >&2
+            exit 1
+          }
+          redox_revision="$(sed -n 's/^redox_revision=//p' "$package_env" | head -n1)"
+          orbutils_revision="$(sed -n 's/^orbutils_revision=//p' "$package_env" | head -n1)"
+          accepted_sha="$(sed -n 's/^accepted_image_sha256=//p' "$package_env" | head -n1)"
+          expected_redox="$(sed -n 's/^REDOX_REVISION=//p' config/redox.env)"
+          expected_orbutils="$(sed -n 's/^ORBUTILS_REVISION = "\([0-9a-f]*\)"/\1/p' scripts/redox/patch-orbutils-recipe.py)"
+          package_sha="$(awk 'NR==1 {print $1}' "$package_checksums")"
+          actual_package_sha="$(sha256sum "$package_archive" | awk '{print $1}')"
+          [[ "$redox_revision" == "$expected_redox" ]]
+          [[ "$orbutils_revision" == "$expected_orbutils" ]]
+          [[ "$accepted_sha" == "$approved_base" ]]
+          [[ "$package_sha" == "$actual_package_sha" ]]
+          echo "base_image=$base_image" >> "$GITHUB_OUTPUT"
+          echo "package_stage=$package_stage" >> "$GITHUB_OUTPUT"
+          echo "package_archive=$package_archive" >> "$GITHUB_OUTPUT"
+          echo "package_sha=$package_sha" >> "$GITHUB_OUTPUT"
+          echo "Verified baseline, package archive and pinned source provenance."
+
+      - name: Build host RedoxFS tool from the exact baseline source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision="581378a4d6f4e2750478c1d010a65cdaca24cf03"
+          git clone --filter=blob:none https://github.com/redox-os/redoxfs.git .candidate/redoxfs
+          git -C .candidate/redoxfs checkout --detach "$revision"
+          [[ "$(git -C .candidate/redoxfs rev-parse HEAD)" == "$revision" ]]
+          cargo build --locked --release --manifest-path .candidate/redoxfs/Cargo.toml --bin redoxfs
+          test -x .candidate/redoxfs/target/release/redoxfs
+
+      - name: Generate L1 assets and validate L2 overlay
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/redox/branding.py build-assets --output .candidate/l1
+          python3 scripts/redox/compose-branding-overlay.py --bundle .candidate/l1 --output .candidate/l2
+
+      - name: Compose branding into a disposable image copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .candidate/output .candidate/mount .orun/evidence/branding-candidate
+          sudo python3 scripts/redox/compose-branding-candidate.py \
+            --base-image "${{ steps.inputs.outputs.base_image }}" \
+            --expected-base-sha256 "701dfc4e53060287d5362902577bb581e6349c2ba3c5d9dad54e40ee741da374" \
+            --package-stage "${{ steps.inputs.outputs.package_stage }}" \
+            --package-archive "${{ steps.inputs.outputs.package_archive }}" \
+            --expected-package-sha256 "${{ steps.inputs.outputs.package_sha }}" \
+            --overlay-root .candidate/l2 \
+            --output-image .candidate/output/harddrive.img \
+            --evidence .orun/evidence/branding-candidate/composition.json \
+            --redoxfs .candidate/redoxfs/target/release/redoxfs \
+            --mountpoint .candidate/mount \
+            --reason "$COMPOSITION_REASON"
+
+      - name: Verify candidate boot, userspace and persistent filesystem
+        shell: bash
+        env:
+          ORUN_BOOT_TIMEOUT_SECONDS: "240"
+          REDOX_REVISION: ${{ env.REDOX_REVISION }}
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/redox/build/x86_64/desktop
+          cp --reflink=auto .candidate/output/harddrive.img .cache/redox/build/x86_64/desktop/harddrive.img
+          python3 scripts/redox/verify-boot.py \
+            --checkout .cache/redox \
+            --image .cache/redox/build/x86_64/desktop/harddrive.img \
+            --evidence .orun/evidence/branding-candidate/boot \
+            --timeout "$ORUN_BOOT_TIMEOUT_SECONDS"
+
+      - name: Upload disposable candidate and acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orun-branded-disposable-candidate-${{ github.run_id }}
+          path: |
+            .candidate/output/harddrive.img
+            .orun/evidence/branding-candidate/
+          if-no-files-found: ignore
+          retention-days: 30
+          compression-level: 0
