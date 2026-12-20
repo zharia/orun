@@ -146,7 +146,7 @@ def copy_declared_files(source: Path, destination: Path, expected: dict[str, int
 
 def compose(args: argparse.Namespace) -> dict:
     if os.geteuid() != 0:
-        raise ValueError("candidate composition must run as root for loop-device and FUSE access")
+        raise ValueError("candidate composition must run as root for block-image access and FUSE mounting")
     base = args.base_image
     output = args.output_image
     if base.is_symlink() or not base.is_file() or base.stat().st_size == 0:
