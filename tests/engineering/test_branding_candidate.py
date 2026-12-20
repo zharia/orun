@@ -127,6 +127,22 @@ class BrandingCandidateTests(unittest.TestCase):
             self.assertEqual(run.call_count, 2)
             self.assertEqual(run.call_args_list[1].args[0], ["umount", str(mountpoint)])
 
+    def test_mounted_redox_root_accepts_userspace_layout_without_boot_partition(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for directory in ("etc", "usr/bin", "var"):
+                (root / directory).mkdir(parents=True, exist_ok=True)
+            (root / "filesystem.toml").write_text("[filesystem]\\n", encoding="utf-8")
+            CANDIDATE.validate_guest_root(root)
+
+    def test_mounted_redox_root_rejects_incomplete_userspace_layout(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "filesystem.toml").write_text("[filesystem]\\n", encoding="utf-8")
+            (root / "usr/bin").mkdir(parents=True)
+            with self.assertRaisesRegex(ValueError, "missing required userspace directories"):
+                CANDIDATE.validate_guest_root(root)
+
     def test_redoxfs_mount_uses_complete_disk_image(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
