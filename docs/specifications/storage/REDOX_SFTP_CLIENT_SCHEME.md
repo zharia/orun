@@ -172,3 +172,93 @@ The guest workflow now uses a dedicated compact SFTP cache path manifest for bot
 The Cookbook's `build/id_ed25519.toml` is a private `pkgar` signing key. Historical broad Actions caches included this file and its public counterpart; treat cached copies as potentially exposed. Current cache manifests exclude both files, the one-time guest migration removes them immediately after restoring a legacy cache, and the workflow purges the old broad cache namespaces. These mitigations are wired. Initial purge [#50503235919](https://github.com/zharia/orun/actions/runs/50503235919) succeeded and found zero matching legacy cache entries; the active old guest run may still create one more, which the workflow-run migration will process on completion. See [security issue #8](https://github.com/zharia/orun/issues/8).
 
 The acceptance harness currently serves the package repository over host-only HTTP. The guest's remote package manager obtains the repository public key from that same configured repository origin, so this is same-origin/TOFU and is acceptable only within the isolated test harness. Production distribution MUST use authenticated transport and a pinned or independently authenticated repository key. Owner/security review must decide whether the public trust root embedded in the accepted image requires rotation; no OS image rebuild is authorised without explicit approval.
+
+
+## 12. Guided connection setup and profile management
+
+The daemon's current hand-authored TOML interface is an engineering bootstrap, not an acceptable end-user setup experience. The supported product workflow MUST provide a guided profile manager. Users MUST NOT be required to edit TOML, create credential files manually, run `ssh-keyscan` themselves, or copy host-key material between terminals.
+
+### 12.1 Entry point and lifecycle
+
+Provide a single user-facing command, preferably `orun-sftp`, with these operations:
+
+- `setup`: guided creation of a profile.
+- `list`: show configured profiles and connection state without exposing secrets.
+- `test <profile>`: perform a bounded connection/authentication/SFTP-root check and report actionable failures.
+- `start`: start the scheme service using saved profiles.
+- `remove <profile>`: remove a profile and its credential material after explicit confirmation.
+- `help`: concise usage and recovery guidance.
+
+The daemon remains a separate long-running process internally. The user-facing tool owns setup, profile lifecycle and service orchestration. If the Redox desktop later provides a Settings surface, it should call the same profile-management API rather than implement a second configuration path. The CLI wizard is the initial supported interface and MUST be usable from a normal Redox terminal.
+
+### 12.2 Guided setup sequence
+
+The wizard MUST lead the user through the following steps, with validation and the ability to go back or cancel:
+
+1. **Profile identity:** request a human-readable profile name; validate it using the scheme's profile-name rules and reject duplicates unless the user explicitly chooses to replace one.
+2. **Endpoint:** request hostname and port (default 22); validate non-empty hostname and valid port; resolve the host and perform a bounded TCP reachability check. Explain DNS, timeout and refusal failures distinctly.
+3. **Server identity discovery:** perform SSH key discovery internally against the entered endpoint. Do not shell out to an assumed `ssh-keyscan` executable. Retrieve the actual key presented during an unauthenticated SSH handshake using the same supported SSH implementation as the client. Display endpoint, key algorithm and SHA-256 fingerprint in the wizard.
+4. **Trust decision:** require an explicit user confirmation before accepting the discovered key. Explain that this trusts the key presented by the endpoint and that a first connection cannot independently prove the endpoint's identity. Where an independently supplied fingerprint is available, let the user enter it and compare it locally. Never silently accept unknown keys, silently replace changed keys, or offer an insecure bypass.
+5. **Account:** request the remote username.
+6. **Authentication:** initially support password authentication. Prompt without terminal echo; confirm entry where practical; store it only in a dedicated secret file with owner-only permissions. Never place it in command arguments, TOML, environment variables, shell history or logs. If secure no-echo input is unavailable, stop with a clear explanation rather than echoing the password.
+7. **Remote root:** request the directory to expose (default `/`). Validate it by authenticating and resolving it on the server; show the canonical directory and require correction if it does not exist or is not a directory.
+8. **Connection test:** authenticate using the saved candidate key and credential, initialise SFTP, resolve the configured root and perform a minimal listing/stat probe. Do not mark the profile ready if any stage fails.
+9. **Save:** atomically persist the profile and secret with restrictive permissions. Do not leave partial files or replace an existing working profile on a failed setup.
+10. **Start or defer:** offer to start the SFTP scheme service now or leave the profile saved for a later start. Report the exact local scheme path on success.
+
+The wizard MUST retain the validated discovered host key in the profile so normal daemon startup remains strictly pinned and non-interactive. Host-key discovery is an enrolment operation; normal connection attempts MUST never prompt to trust a changed key.
+
+### 12.3 Host-key discovery and trust
+
+Host-key discovery MUST be implemented in-process using the existing libssh2 transport dependency. It MUST NOT depend on `ssh-keyscan`, OpenSSH client utilities, shell pipelines or other optional executables being installed in the Redox guest. Discovery MUST use bounded connect and handshake timeouts and return the key algorithm, OpenSSH-compatible public-key line and SHA-256 fingerprint.
+
+The fingerprint should be rendered in the conventional `SHA256:` form. The wizard MUST distinguish:
+- key retrieved and awaiting user trust;
+- key matches a fingerprint independently supplied by the user;
+- endpoint key changed relative to an existing profile;
+- connection or handshake failed, so no key was retrieved.
+
+A fingerprint displayed by the same connection is useful for informed first-use enrolment but is not an independent authentication channel. The interface MUST say so plainly. The user may proceed after an explicit trust decision, or abort. No trust-on-first-use may occur silently.
+
+### 12.4 Configuration and secret storage
+
+The manager, not the user, writes the TOML profile and credential file. Writes MUST be atomic, use a temporary file in the target directory, set restrictive permissions before writing secrets, fsync where supported, and rename into place only after successful validation. Existing configuration MUST be preserved on failure.
+
+The password file MUST continue to satisfy the daemon's existing invariants: regular file, no symlink following, owned by the daemon effective UID, mode 0600 or stricter, non-empty and bounded. The wizard MUST create the secret directory with restrictive permissions and must never print the secret.
+
+The profile manager MUST validate generated configuration by parsing it with the same configuration types used by the daemon before committing it. It MUST reject duplicate profile names, invalid path roots, unknown fields and invalid timeout/port values. A failed or cancelled wizard MUST clean up temporary secrets.
+
+### 12.5 Service orchestration and diagnostics
+
+The user-facing interface MUST determine whether the daemon is installed and whether the scheme is already registered. It MUST avoid launching duplicate daemons. Starting the service MUST report startup progress per profile, including DNS/TCP, host-key verification, authentication, SFTP initialisation and scheme registration, without exposing credentials.
+
+Provide actionable diagnostics for:
+- daemon/package missing;
+- malformed or inaccessible configuration;
+- DNS resolution failure;
+- TCP timeout/refusal;
+- unknown or changed host key;
+- authentication rejection;
+- missing/inaccessible remote root;
+- scheme already registered;
+- daemon already running;
+- remote session loss and required restart.
+
+The manager MUST make the daemon log location discoverable and provide a concise status/log-tail operation. A failed profile should identify the profile and failing stage. Do not log passwords, private keys, authentication payloads or full secret contents.
+
+### 12.6 Acceptance criteria
+
+The guided setup is accepted only when automated tests demonstrate:
+
+1. A user can create a working profile without manually editing TOML or creating a secret file.
+2. Host-key discovery works without `ssh-keyscan` or any OpenSSH executable in the guest.
+3. The wizard displays algorithm and SHA-256 fingerprint and requires explicit trust confirmation.
+4. A user-provided expected fingerprint is compared correctly; mismatch aborts enrolment.
+5. Unknown and changed keys fail closed during normal service operation.
+6. Password entry is not echoed and secrets do not appear in arguments, environment, configuration, logs or test output.
+7. Configuration and secret creation are atomic; cancellation and injected failures leave no partial profile or orphaned secret.
+8. A failed setup does not overwrite an existing working profile.
+9. `list`, `test`, `start` and `remove` operate against the same profile store and handle missing/already-running service states.
+10. The full flow is exercised in a real Redox guest with a controlled OpenSSH SFTP endpoint, including first enrolment, successful reconnect after daemon restart, wrong password, changed host key, unavailable host, invalid root and profile removal.
+
+The existing TOML daemon interface may remain as a documented administrator/developer escape hatch, but it MUST NOT be the recommended user setup path.
