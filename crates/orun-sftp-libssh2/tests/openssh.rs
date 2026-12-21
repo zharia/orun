@@ -1,5 +1,5 @@
 use orun_sftp_core::{AccessMode, BackendError, OpenOptions, RemoteFileSystem, RemoteObjectKind};
-use orun_sftp_libssh2::{ConnectionConfig, Libssh2Backend};
+use orun_sftp_libssh2::{scan_host_key, ConnectionConfig, Libssh2Backend};
 use std::{env, time::Duration};
 fn test_config() -> ConnectionConfig {
     ConnectionConfig {
@@ -16,6 +16,25 @@ fn test_config() -> ConnectionConfig {
         request_timeout: Duration::from_secs(5),
     }
 }
+#[test]
+#[ignore = "requires the dedicated live OpenSSH acceptance harness"]
+fn discovers_openssh_host_key_and_sha256_fingerprint_without_authentication() {
+    let host = env::var("ORUN_SFTP_TEST_HOST").expect("SFTP test host");
+    let port = env::var("ORUN_SFTP_TEST_PORT")
+        .expect("SFTP test port")
+        .parse()
+        .expect("valid SFTP test port");
+    let expected = env::var("ORUN_SFTP_TEST_HOST_KEY").expect("pinned SFTP host key");
+    let discovered = scan_host_key(&host, port, Duration::from_secs(5))
+        .expect("discover SSH host key without user authentication");
+    assert_eq!(discovered.algorithm, "ssh-ed25519");
+    assert!(discovered.sha256_fingerprint.starts_with("SHA256:"));
+    assert!(!discovered.sha256_fingerprint.ends_with('='));
+    let discovered_fields: Vec<_> = discovered.openssh_line.split_whitespace().collect();
+    let expected_fields: Vec<_> = expected.split_whitespace().collect();
+    assert_eq!(&discovered_fields[..2], &expected_fields[..2]);
+}
+
 #[test]
 #[ignore = "requires the dedicated live OpenSSH acceptance harness"]
 fn openssh_sftp_file_and_directory_round_trip() {
