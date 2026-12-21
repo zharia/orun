@@ -377,12 +377,15 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             if "/usr/bin/orun-sftp" not in manager_binary:
                 raise RuntimeError("repository-updated SFTP profile manager binary is missing")
             manager_help = run_command(child, "/usr/bin/orun-sftp help", timeout=30)
-            for command_name in ("setup", "list", "test", "start", "remove"):
+            for command_name in ("setup", "list", "test", "start", "status", "logs", "remove"):
                 if command_name not in manager_help:
                     raise RuntimeError(f"SFTP manager help omits the {command_name!r} command")
             manager_empty = run_command(child, "/usr/bin/orun-sftp list", timeout=30)
             if "No SFTP profiles configured" not in manager_empty:
                 raise RuntimeError("new guest should begin with an empty managed SFTP profile store")
+            initial_status = run_command(child, "/usr/bin/orun-sftp status", timeout=30)
+            if "not registered" not in initial_status:
+                raise RuntimeError("fresh guest unexpectedly reports the SFTP scheme as registered")
 
             host_key_fields = host_key.split()
             fingerprint_digest = hashlib.sha256(
@@ -491,6 +494,20 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
                 "ORUN_SFTP_CONFIG=/home/root/sftp.toml /usr/bin/orun-sftp start &",
             )
             time.sleep(2)
+            service_status = run_command(child, "/usr/bin/orun-sftp status", timeout=15)
+            if "registered" not in service_status or "not registered" in service_status:
+                raise RuntimeError("SFTP manager status did not detect the running scheme")
+            duplicate_start = run_command(
+                child,
+                "ORUN_SFTP_CONFIG=/home/root/sftp.toml /usr/bin/orun-sftp start",
+                timeout=15,
+                expected_status=1,
+            )
+            if "already registered" not in duplicate_start:
+                raise RuntimeError("SFTP manager did not reject a duplicate daemon start")
+            manager_logs = run_command(child, "/usr/bin/orun-sftp logs", timeout=15)
+            if "starting Redox sftp scheme service" not in manager_logs:
+                raise RuntimeError("SFTP manager logs command did not expose daemon diagnostics")
             daemon_log = run_command(
                 child, "cat /home/root/orun-sftp-daemon.log", timeout=15
             )
