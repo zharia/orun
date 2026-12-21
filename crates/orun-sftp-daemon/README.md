@@ -6,6 +6,20 @@ The daemon exposes configured remote SFTP roots through the Redox userspace sche
 
 It is an outbound SSH/SFTP client only. It opens no SSH listener, implements no SFTP server, and exports no local filesystem.
 
+## Guided profile management
+
+Use the `orun-sftp` command; ordinary setup does not require hand-editing TOML, creating password files, or invoking `ssh-keyscan`:
+
+- `orun-sftp setup` — guided profile enrolment. It resolves the endpoint, retrieves the SSH host key in-process, displays its SHA-256 fingerprint, requests explicit trust (or compares an independently supplied fingerprint), prompts for the password without terminal echo, authenticates and validates the remote root, then writes the profile and protected secret.
+- `orun-sftp list` — list saved profiles without displaying credentials.
+- `orun-sftp test <profile>` — test the pinned host key, authentication and configured remote root.
+- `orun-sftp start` — start the scheme daemon in the foreground; press Ctrl-C to stop it.
+- `orun-sftp help` — show command usage.
+
+A fingerprint obtained from the same endpoint connection is not independent proof of identity. When possible, compare it with a fingerprint supplied by the server administrator through a trusted, separate channel. If no independent fingerprint is available, the wizard requires the operator to type `TRUST` to accept the presented key. Normal daemon connections remain strictly pinned and never prompt to accept a changed key.
+
+The initial manager supports adding new profiles; profile removal, background service supervision, duplicate-daemon detection and a graphical Settings surface remain follow-on work. The daemon can also continue to consume administrator-managed TOML as described below.
+
 ## Configuration and credentials
 
 The default configuration is `/etc/orun/sftp.toml`; an alternate file path may be supplied as the first command-line argument. See `config/orun-sftp.example.toml`.
@@ -16,7 +30,7 @@ Passwords must not appear in TOML, command-line arguments, environment variables
 
 ## Lifecycle and Redox image integration
 
-The package patch installs `orun-sftp-daemon` and the example configuration into the Redox image and permits the `sftp` scheme in the ordinary user's scheme namespace. The daemon is deliberately not auto-started. An operator must provision a real profile, protected password file and trusted host-key pin before launching it.
+The package patch installs the SFTP package and example configuration into the Redox image and permits the `sftp` scheme in the ordinary user's scheme namespace. The daemon is deliberately not auto-started. After enrolment, run `orun-sftp start` to launch it in the foreground.
 
 Profiles connect during daemon startup. A failed profile aborts startup rather than exposing a partially configured scheme.
 
@@ -29,6 +43,9 @@ Profiles connect during daemon startup. A failed profile aborts startup rather t
 - A dropped/ambiguous transport failure must not cause a non-idempotent mutation to be replayed automatically.
 
 ## Transport implementation and verification
+
+The profile manager is a second binary in the same package. It uses the daemon's libssh2 backend for host-key discovery and connection testing, writes the daemon's existing TOML schema, and stores credentials separately with owner-only permissions. Hidden password input fails closed when terminal echo cannot be disabled. Configuration and secret files are written through same-directory temporary files and atomic rename; a failed configuration write removes the newly created secret.
+
 
 The daemon uses the blocking libssh2 client through the Rust `ssh2` bindings. It links against Redox's packaged libssh2 1.10.0 and OpenSSL 3 package; the build explicitly disables the binding's vendored-library fallback. There is no Tokio runtime or Russh dependency in the production daemon.
 
