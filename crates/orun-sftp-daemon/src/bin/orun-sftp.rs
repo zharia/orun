@@ -219,7 +219,7 @@ fn read_password(path: &str) -> Result<String, Box<dyn std::error::Error>> {
         return Err("credential file is empty or exceeds 4096 bytes".into());
     }
     let mut password = String::from_utf8(bytes)?;
-    while password.ends_with('\\n') || password.ends_with('\\r') {
+    while password.ends_with('\n') || password.ends_with('\r') {
         password.pop();
     }
     if password.is_empty() {
