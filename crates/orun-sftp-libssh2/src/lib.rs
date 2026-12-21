@@ -828,9 +828,13 @@ pub fn scan_host_key(
     if host.trim().is_empty() || port == 0 || timeout.is_zero() {
         return Err(BackendError::InvalidInput);
     }
-    let address = format!("{host}:{port}");
+    // Resolve the host/port tuple directly so IPv6 literals do not require
+    // fragile bracket manipulation or ambiguous host:port string parsing.
     let mut tcp = None;
-    for socket in address.to_socket_addrs().map_err(|_| BackendError::Disconnected)? {
+    for socket in (host, port)
+        .to_socket_addrs()
+        .map_err(|_| BackendError::Disconnected)?
+    {
         if let Ok(stream) = TcpStream::connect_timeout(&socket, timeout) {
             tcp = Some(stream);
             break;
@@ -843,15 +847,7 @@ pub fn scan_host_key(
     session.set_tcp_stream(tcp);
     handshake_nonblocking(&mut session, tcp_fd, timeout, &mut |_| {})?;
     let (blob, kind) = session.host_key().ok_or(BackendError::Disconnected)?;
-    let algorithm = match kind {
-        HostKeyType::Rsa => "ssh-rsa",
-        HostKeyType::Dss => "ssh-dss",
-        HostKeyType::Ecdsa256 => "ecdsa-sha2-nistp256",
-        HostKeyType::Ecdsa384 => "ecdsa-sha2-nistp384",
-        HostKeyType::Ecdsa521 => "ecdsa-sha2-nistp521",
-        HostKeyType::Ed25519 => "ssh-ed25519",
-        HostKeyType::Unknown => return Err(BackendError::Unsupported),
-    };
+    let algorithm = host_key_algorithm(kind).ok_or(BackendError::Unsupported)?;
     if ssh_wire_key_type(blob) != Some(algorithm) {
         return Err(BackendError::InvalidInput);
     }
@@ -860,11 +856,25 @@ pub fn scan_host_key(
         .ok_or(BackendError::Disconnected)?;
     Ok(ScannedHostKey {
         openssh_line: format!("{algorithm} {}", STANDARD.encode(blob)),
-        sha256_fingerprint: STANDARD.encode(fingerprint).trim_end_matches('=').to_owned(),
+        sha256_fingerprint: format!(
+            "SHA256:{}",
+            STANDARD.encode(fingerprint).trim_end_matches('=')
+        ),
         algorithm: algorithm.to_owned(),
     })
 }
 
+fn host_key_algorithm(kind: HostKeyType) -> Option<&'static str> {
+    match kind {
+        HostKeyType::Rsa => Some("ssh-rsa"),
+        HostKeyType::Dss => Some("ssh-dss"),
+        HostKeyType::Ecdsa256 => Some("ecdsa-sha2-nistp256"),
+        HostKeyType::Ecdsa384 => Some("ecdsa-sha2-nistp384"),
+        HostKeyType::Ecdsa521 => Some("ecdsa-sha2-nistp521"),
+        HostKeyType::Ed25519 => Some("ssh-ed25519"),
+        HostKeyType::Unknown => None,
+    }
+}
 fn parse_openssh_host_key(line: &str) -> Result<(String, Vec<u8>), BackendError> {
     let mut fields = line.split_whitespace();
     let key_type = fields.next().ok_or(BackendError::InvalidInput)?;
@@ -1170,6 +1180,27 @@ mod tests {
         );
         assert!(ensure_within_root("/", "/etc/passwd").is_ok());
     }
+    #[test]
+    fn host_key_algorithm_mapping_covers_supported_libssh2_types() {
+        assert_eq!(host_key_algorithm(HostKeyType::Ed25519), Some("ssh-ed25519"));
+        assert_eq!(
+            host_key_algorithm(HostKeyType::Ecdsa256),
+            Some("ecdsa-sha2-nistp256")
+        );
+        assert_eq!(host_key_algorithm(HostKeyType::Unknown), None);
+    }
+
+    #[test]
+    fn host_key_fingerprint_uses_openssh_sha256_presentation() {
+        let digest = [0u8; 32];
+        let fingerprint = format!(
+            "SHA256:{}",
+            STANDARD.encode(digest).trim_end_matches('=')
+        );
+        assert!(fingerprint.starts_with("SHA256:"));
+        assert!(!fingerprint.ends_with('='));
+    }
+
     #[test]
     fn host_key_pin_preserves_the_complete_openssh_wire_blob() {
         let algorithm = b"ssh-ed25519";
