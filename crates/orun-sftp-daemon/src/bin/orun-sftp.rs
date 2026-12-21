@@ -377,6 +377,9 @@ fn setup(config_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn list(config_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    if fs::metadata("/scheme/sftp").is_ok() {
+        return Err("the SFTP scheme is already registered; refusing to start a duplicate daemon".into());
+    }
     let config = read_config(config_path)?;
     if config.profiles.is_empty() {
         println!("No SFTP profiles configured. Run 'orun-sftp setup' to add one.");
@@ -458,6 +461,32 @@ fn remove_profile(config_path: &Path, name: &str) -> Result<(), Box<dyn std::err
         fs::remove_file(&tombstone)?;
     }
     println!("Profile '{name}' removed. Restart the SFTP daemon for the change to take effect.");
+    Ok(())
+}
+
+fn status() {
+    if fs::metadata("/scheme/sftp").is_ok() {
+        println!("SFTP scheme: registered");
+    } else {
+        println!("SFTP scheme: not registered");
+    }
+}
+
+fn show_logs() -> Result<(), Box<dyn std::error::Error>> {
+    let path = Path::new("/home/root/orun-sftp-daemon.log");
+    let contents = match fs::read_to_string(path) {
+        Ok(contents) => contents,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            println!("No SFTP daemon log exists yet.");
+            return Ok(());
+        }
+        Err(error) => return Err(error.into()),
+    };
+    let mut lines: Vec<_> = contents.lines().rev().take(40).collect();
+    lines.reverse();
+    for line in lines {
+        println!("{line}");
+    }
     Ok(())
 }
 
@@ -552,6 +581,11 @@ fn main() {
             None => Err("usage: orun-sftp test <profile>".into()),
         },
         "start" => start_service(&config_path),
+        "status" => {
+            status();
+            Ok(())
+        }
+        "logs" => show_logs(),
         "remove" => match args.next() {
             Some(name) => remove_profile(&config_path, &name),
             None => Err("usage: orun-sftp remove <profile>".into()),
@@ -562,6 +596,8 @@ fn main() {
             println!("  orun-sftp list           List configured profiles");
             println!("  orun-sftp test <profile> Test a saved connection");
             println!("  orun-sftp start          Start the SFTP scheme service (foreground)");
+            println!("  orun-sftp status         Show whether the SFTP scheme is registered");
+            println!("  orun-sftp logs           Show the last 40 daemon log lines");
             println!("  orun-sftp remove <name>  Remove a profile and its saved password");
             println!("  orun-sftp help           Show this help");
             Ok(())
