@@ -66,3 +66,14 @@ Guest [#50509361411](https://github.com/zharia/orun/actions/runs/50509361411) re
 - **M6:** peer discovery, trust and policy-controlled decentralised placement.
 - **M7:** live-migration feasibility report, consistency envelope and explicit go/no-go gate.
 - **TD-013:** owner/security disposition on potential historical signing-key exposure and trust-root rotation; production repository key bootstrap must be authenticated and pinned.
+
+
+## WS-10 guided setup UX — 2026-12-21
+
+The existing SFTP daemon was operationally incomplete as a user-facing feature: it required users to hand-author TOML, create and permission a password file, obtain a host key outside Orun, and launch the daemon manually. This was inconsistent with the intended product experience.
+
+The SFTP specification now includes **Guided connection setup and profile management** (section 12). The required product flow covers profile naming, endpoint validation, in-process host-key discovery, explicit first-use trust, hidden password entry, remote-root validation, authenticated connection testing, atomic persistence, and service lifecycle management. It also defines `setup`, `list`, `test`, `start`, `remove` and `help` operations, diagnostics, failure cases and real-guest acceptance criteria.
+
+Implementation started with commit `ded3f1d3672e0a88e90b8dfb45045e8b93182af6`, which adds an in-process `scan_host_key` API to `orun-sftp-libssh2`. It performs the SSH handshake using the existing transport, returns an OpenSSH-compatible pinned key line, algorithm and SHA-256 fingerprint, and does not invoke an external `ssh-keyscan` process. The preceding specification update is `106afc9114d248b9c130f0852fa431ac503ad66a`.
+
+**Status: partial implementation; not yet user-ready.** The interactive profile manager, no-echo credential prompt, atomic config/secret writer, profile commands, daemon orchestration, package integration, tests and live Redox guest acceptance remain outstanding. Do not represent the guided workflow as implemented until those gates pass. The existing daemon/TOML path remains the current operational interface in the meantime.
