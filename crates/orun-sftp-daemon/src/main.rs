@@ -1,3 +1,5 @@
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::{
     collections::BTreeMap,
     env,
@@ -8,20 +10,20 @@ use std::{
     process::ExitCode,
     time::Duration,
 };
-use std::os::fd::AsRawFd;
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 
 use orun_sftp_core::{ProfileMount, ProfileName, RemoteRoot};
-use orun_sftp_redox::{SftpScheme, serve};
-use orun_sftp_libssh2::{ConnectionConfig, Libssh2Backend};
 use orun_sftp_daemon::DaemonConfig;
+use orun_sftp_libssh2::{ConnectionConfig, Libssh2Backend};
+use orun_sftp_redox::{SftpScheme, serve};
 
 fn read_password_file(path: &str) -> Result<String, Box<dyn Error>> {
     // Open the inode once, refuse symlinks atomically, and inspect/read that
     // same descriptor. A symlink_metadata()+read(path) sequence is vulnerable
     // to replacement between the check and the subsequent path-based read.
     let mut options = OpenOptions::new();
-    options.read(true).custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    options
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
     let file = options.open(path)?;
     let metadata = file.metadata()?;
     if !metadata.file_type().is_file() {
@@ -33,10 +35,14 @@ fn read_password_file(path: &str) -> Result<String, Box<dyn Error>> {
     if metadata.uid() != effective_uid {
         return Err(format!(
             "password file must be owned by the daemon effective UID ({effective_uid}): {path}"
-        ).into());
+        )
+        .into());
     }
     if metadata.permissions().mode() & 0o7777 & !0o600 != 0 {
-        return Err(format!("password file must be private to its owner (mode 0600 or stricter): {path}").into());
+        return Err(format!(
+            "password file must be private to its owner (mode 0600 or stricter): {path}"
+        )
+        .into());
     }
     let mut bytes = Vec::with_capacity(256);
     file.take(4097).read_to_end(&mut bytes)?;
@@ -112,11 +118,15 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     let mut scheme = SftpScheme::new();
     for (profile_name, profile) in config.profiles {
-        if profile.host.is_empty() || profile.username.is_empty() || profile.password_file.is_empty()
+        if profile.host.is_empty()
+            || profile.username.is_empty()
+            || profile.password_file.is_empty()
         {
             return Err(format!("profile {profile_name} has an empty required field").into());
         }
-        if profile.port == 0 || profile.connect_timeout_secs == 0 || profile.request_timeout_secs == 0
+        if profile.port == 0
+            || profile.connect_timeout_secs == 0
+            || profile.request_timeout_secs == 0
         {
             return Err(format!("profile {profile_name} has an invalid port or timeout").into());
         }
@@ -130,16 +140,19 @@ fn run() -> Result<(), Box<dyn Error>> {
             .map_err(|error| format!("invalid remote root for {profile_name}: {error:?}"))?;
 
         diagnostic(&format!("connecting outbound SFTP profile: {profile_name}"));
-        let backend = Libssh2Backend::connect_with_diagnostic(ConnectionConfig {
-            host: profile.host,
-            port: profile.port,
-            username: profile.username,
-            password,
-            host_key_openssh: profile.host_key,
-            remote_root: profile.remote_root,
-            connect_timeout: Duration::from_secs(profile.connect_timeout_secs),
-            request_timeout: Duration::from_secs(profile.request_timeout_secs),
-        }, diagnostic)
+        let backend = Libssh2Backend::connect_with_diagnostic(
+            ConnectionConfig {
+                host: profile.host,
+                port: profile.port,
+                username: profile.username,
+                password,
+                host_key_openssh: profile.host_key,
+                remote_root: profile.remote_root,
+                connect_timeout: Duration::from_secs(profile.connect_timeout_secs),
+                request_timeout: Duration::from_secs(profile.request_timeout_secs),
+            },
+            diagnostic,
+        )
         .map_err(|error| format!("could not connect SFTP profile {profile_name}: {error:?}"))?;
         diagnostic(&format!("connected outbound SFTP profile: {profile_name}"));
 
@@ -163,7 +176,6 @@ fn main() -> ExitCode {
         }
     }
 }
-
 
 #[cfg(test)]
 mod tests {
