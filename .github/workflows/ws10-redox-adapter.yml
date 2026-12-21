@@ -37,7 +37,7 @@ jobs:
       - name: Install nightly Rust and source
         uses: dtolnay/rust-toolchain@nightly
         with:
-          components: rust-src
+          components: rust-src, rustfmt
 
       - name: Test native adapter API integration on host
         run: cargo test --manifest-path crates/orun-sftp-redox/Cargo.toml
