@@ -1,17 +1,17 @@
 use std::{
-    os::unix::process::CommandExt,
     env,
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
     net::ToSocketAddrs,
     os::fd::AsRawFd,
     os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
+    os::unix::process::CommandExt,
     path::{Path, PathBuf},
     time::Duration,
 };
 
 use orun_sftp_core::{ProfileName, RemoteFileSystem, RemoteObjectKind};
-use orun_sftp_libssh2::{scan_host_key, ConnectionConfig, Libssh2Backend};
+use orun_sftp_libssh2::{ConnectionConfig, Libssh2Backend, scan_host_key};
 use orun_sftp_daemon::{DaemonConfig as Config, ProfileConfig as Profile};
 
 const CONFIG_PATH: &str = "/etc/orun/sftp.toml";
@@ -73,7 +73,9 @@ fn prompt_secret(label: &str) -> Result<String, Box<dyn std::error::Error>> {
     let mut value = String::new();
     io::stdin().read_line(&mut value)?;
     eprintln!();
-    let value = value.trim_end_matches(|character| character == '\r' || character == '\n').to_owned();
+    let value = value
+        .trim_end_matches(|character| character == '\r' || character == '\n')
+        .to_owned();
     if value.is_empty() || value.len() > 4096 {
         return Err("password must contain between 1 and 4096 bytes".into());
     }
@@ -90,7 +92,9 @@ fn read_config(path: &Path) -> Result<Config, Box<dyn std::error::Error>> {
         Ok(_) => {}
     }
     let mut options = OpenOptions::new();
-    options.read(true).custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    options
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
     let mut file = options.open(path)?;
     let mut source = String::new();
     file.read_to_string(&mut source)?;
@@ -101,7 +105,8 @@ fn read_config(path: &Path) -> Result<Config, Box<dyn std::error::Error>> {
 
 fn validate_config(config: &Config) -> Result<(), Box<dyn std::error::Error>> {
     for (name, profile) in &config.profiles {
-        ProfileName::parse(name).map_err(|error| format!("invalid profile name {name}: {error:?}"))?;
+        ProfileName::parse(name)
+            .map_err(|error| format!("invalid profile name {name}: {error:?}"))?;
         if profile.host.trim().is_empty()
             || profile.username.trim().is_empty()
             || profile.password_file.trim().is_empty()
@@ -122,11 +127,17 @@ fn atomic_write(path: &Path, bytes: &[u8], mode: u32) -> Result<(), Box<dyn std:
     fs::create_dir_all(parent)?;
     let temporary = parent.join(format!(
         ".{}.{}.tmp",
-        path.file_name().and_then(|name| name.to_str()).unwrap_or("orun-sftp"),
+        path.file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("orun-sftp"),
         std::process::id()
     ));
     let mut options = OpenOptions::new();
-    options.write(true).create_new(true).mode(mode).custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    options
+        .write(true)
+        .create_new(true)
+        .mode(mode)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
     let mut file = options.open(&temporary)?;
     let result = (|| -> Result<(), Box<dyn std::error::Error>> {
         file.write_all(bytes)?;
@@ -147,7 +158,9 @@ fn ensure_private_directory(path: &Path) -> Result<(), Box<dyn std::error::Error
     match fs::symlink_metadata(path) {
         Ok(metadata) => {
             if !metadata.file_type().is_dir() || metadata.uid() != unsafe { libc::geteuid() } {
-                return Err("credential directory must be a real directory owned by this user".into());
+                return Err(
+                    "credential directory must be a real directory owned by this user".into(),
+                );
             }
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => fs::create_dir_all(path)?,
@@ -239,9 +252,14 @@ fn setup(config_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let mut config = read_config(config_path)?;
 
     let name = prompt("Profile name", None)?;
-    let name = ProfileName::parse(&name).map_err(|error| format!("invalid profile name: {error:?}"))?;
+    let name =
+        ProfileName::parse(&name).map_err(|error| format!("invalid profile name: {error:?}"))?;
     if config.profiles.contains_key(name.as_str()) {
-        return Err(format!("profile '{}' already exists; no files were changed", name.as_str()).into());
+        return Err(format!(
+            "profile '{}' already exists; no files were changed",
+            name.as_str()
+        )
+        .into());
     }
 
     let host = prompt("SFTP server hostname or IP address", None)?;
@@ -249,7 +267,9 @@ fn setup(config_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
         return Err("server hostname is required".into());
     }
     let port_text = prompt("SSH port", Some("22"))?;
-    let port: u16 = port_text.parse().map_err(|_| "port must be between 1 and 65535")?;
+    let port: u16 = port_text
+        .parse()
+        .map_err(|_| "port must be between 1 and 65535")?;
     if port == 0 {
         return Err("port must be between 1 and 65535".into());
     }
@@ -265,14 +285,24 @@ fn setup(config_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
     println!("Server key algorithm: {}", discovered.algorithm);
     println!("Server fingerprint: {}", discovered.sha256_fingerprint);
     println!("This fingerprint was retrieved from the server you contacted.");
-    println!("It is not independently authenticated unless compared with a value supplied through a trusted channel.");
+    println!(
+        "It is not independently authenticated unless compared with a value supplied through a trusted channel."
+    );
 
-    let expected = prompt("Expected SHA-256 fingerprint (leave blank if unavailable)", Some(""))?;
+    let expected = prompt(
+        "Expected SHA-256 fingerprint (leave blank if unavailable)",
+        Some(""),
+    )?;
     if !expected.is_empty() && expected != discovered.sha256_fingerprint {
-        return Err("fingerprint mismatch; connection was not trusted and nothing was saved".into());
+        return Err(
+            "fingerprint mismatch; connection was not trusted and nothing was saved".into(),
+        );
     }
     if expected.is_empty() {
-        let approval = prompt("Trust this key for this profile? Type TRUST to continue", None)?;
+        let approval = prompt(
+            "Trust this key for this profile? Type TRUST to continue",
+            None,
+        )?;
         if approval != "TRUST" {
             return Err("host key was not trusted; nothing was saved".into());
         }
@@ -320,13 +350,17 @@ fn setup(config_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
     .map_err(|error| format!("connection test failed ({error:?}); profile was not saved"))?;
     let root_metadata = password_probe
         .metadata_follow(&candidate.remote_root)
-        .map_err(|error| format!("remote root validation failed ({error:?}); profile was not saved"))?;
+        .map_err(|error| {
+            format!("remote root validation failed ({error:?}); profile was not saved")
+        })?;
     if root_metadata.kind != RemoteObjectKind::Directory {
         return Err("configured remote root is not a directory; profile was not saved".into());
     }
     password_probe
         .read_directory(&candidate.remote_root)
-        .map_err(|error| format!("remote root listing failed ({error:?}); profile was not saved"))?;
+        .map_err(|error| {
+            format!("remote root listing failed ({error:?}); profile was not saved")
+        })?;
     drop(password_probe);
 
     config.profiles.insert(name.as_str().to_owned(), candidate);
@@ -362,21 +396,22 @@ fn test(config_path: &Path, name: &str) -> Result<(), Box<dyn std::error::Error>
     let profile = config.profiles.get(name).ok_or("profile not found")?;
     println!("Testing SFTP profile '{name}'...");
     test_profile(profile)?;
-    println!("Connection, host-key verification, authentication and remote-root validation passed.");
+    println!(
+        "Connection, host-key verification, authentication and remote-root validation passed."
+    );
     Ok(())
 }
 
-fn remove_profile(
-    config_path: &Path,
-    name: &str,
-) -> Result<(), Box<dyn std::error::Error>> {
+fn remove_profile(config_path: &Path, name: &str) -> Result<(), Box<dyn std::error::Error>> {
     ProfileName::parse(name).map_err(|error| format!("invalid profile name: {error:?}"))?;
     let mut config = read_config(config_path)?;
     let profile = config.profiles.get(name).ok_or("profile not found")?;
     let expected_secret = Path::new(SECRET_DIR).join(format!("{name}.password"));
     let secret_path = PathBuf::from(&profile.password_file);
     if secret_path != expected_secret {
-        return Err("profile uses an externally managed credential path; refusing to delete it".into());
+        return Err(
+            "profile uses an externally managed credential path; refusing to delete it".into(),
+        );
     }
     let confirmation = prompt(
         &format!("Type REMOVE to delete profile '{name}' and its saved password"),
@@ -392,7 +427,9 @@ fn remove_profile(
     validate_config(&parsed)?;
     let tombstone = Path::new(SECRET_DIR).join(format!(".{name}.{}.removing", std::process::id()));
     if fs::symlink_metadata(&tombstone).is_ok() {
-        return Err("a previous profile-removal recovery file exists; inspect it before retrying".into());
+        return Err(
+            "a previous profile-removal recovery file exists; inspect it before retrying".into(),
+        );
     }
     let secret_exists = match fs::symlink_metadata(&secret_path) {
         Ok(metadata) => {
@@ -400,7 +437,9 @@ fn remove_profile(
                 || metadata.uid() != unsafe { libc::geteuid() }
                 || metadata.permissions().mode() & 0o7777 & !0o600 != 0
             {
-                return Err("saved credential is not a private regular file owned by this user".into());
+                return Err(
+                    "saved credential is not a private regular file owned by this user".into(),
+                );
             }
             fs::rename(&secret_path, &tombstone)?;
             true
@@ -445,10 +484,8 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .expect("system clock")
             .as_nanos();
-        let path = env::temp_dir().join(format!(
-            "orun-sftp-manager-{}-{nonce}",
-            std::process::id()
-        ));
+        let path =
+            env::temp_dir().join(format!("orun-sftp-manager-{}-{nonce}", std::process::id()));
         fs::create_dir_all(&path).expect("create test directory");
         path
     }
@@ -505,7 +542,8 @@ mod tests {
 fn main() {
     let mut args = env::args().skip(1);
     let command = args.next().unwrap_or_else(|| "help".to_owned());
-    let config_path = PathBuf::from(env::var("ORUN_SFTP_CONFIG").unwrap_or_else(|_| CONFIG_PATH.to_owned()));
+    let config_path =
+        PathBuf::from(env::var("ORUN_SFTP_CONFIG").unwrap_or_else(|_| CONFIG_PATH.to_owned()));
     let result = match command.as_str() {
         "setup" => setup(&config_path),
         "list" => list(&config_path),
