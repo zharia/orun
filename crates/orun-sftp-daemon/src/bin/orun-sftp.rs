@@ -367,7 +367,13 @@ fn remove_profile(
         return Err("profile removal cancelled".into());
     }
 
+    config.profiles.remove(name);
+    let serialized = toml::to_string_pretty(&config)?;
+    let _: Config = toml::from_str(&serialized)?;
     let tombstone = Path::new(SECRET_DIR).join(format!(".{name}.{}.removing", std::process::id()));
+    if fs::symlink_metadata(&tombstone).is_ok() {
+        return Err("a previous profile-removal recovery file exists; inspect it before retrying".into());
+    }
     let secret_exists = match fs::symlink_metadata(&secret_path) {
         Ok(metadata) => {
             if !metadata.file_type().is_file()
@@ -383,9 +389,6 @@ fn remove_profile(
         Err(error) => return Err(error.into()),
     };
 
-    config.profiles.remove(name);
-    let serialized = toml::to_string_pretty(&config)?;
-    let _: Config = toml::from_str(&serialized)?;
     if let Err(error) = atomic_write(config_path, serialized.as_bytes(), 0o600) {
         if secret_exists {
             let _ = fs::rename(&tombstone, &secret_path);
