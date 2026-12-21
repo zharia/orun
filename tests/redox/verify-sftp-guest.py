@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -98,6 +99,58 @@ def run_command(
         raise RuntimeError(
             f"Ion command did not complete: {command!r}; captured output: {captured!r}"
         ) from error
+
+
+def run_sftp_setup_wizard(
+    child: pexpect.spawn,
+    host: str,
+    port: int,
+    username: str,
+    remote_root: str,
+    fingerprint: str,
+    password: str,
+) -> str:
+    """Exercise the actual interactive profile wizard without exposing its password in logs."""
+    child.sendline("/usr/bin/orun-sftp setup")
+
+    prompts = [
+        ("Profile name: ", "wizard"),
+        ("SFTP server hostname or IP address: ", host),
+        ("SSH port [22]: ", str(port)),
+        ("Expected SHA-256 fingerprint (leave blank if unavailable) []: ", fingerprint),
+        ("Remote username: ", username),
+        ("Remote directory to expose [/]: ", remote_root),
+        ("Remote account password: ", password),
+        ("Confirm password: ", password),
+        ("Start the SFTP scheme service now? (y/N) [N]: ", "N"),
+    ]
+    for prompt_text, answer in prompts:
+        child.expect_exact(prompt_text, timeout=60)
+        child.sendline(answer)
+    child.expect(PROMPT, timeout=60)
+    output = child.before
+    if "Connection saved and tested successfully." not in output:
+        raise RuntimeError(
+            "guided SFTP setup did not complete successfully; "
+            f"captured output: {output[-4000:]!r}"
+        )
+    return output
+
+
+def run_sftp_remove_wizard(child: pexpect.spawn, name: str) -> str:
+    child.sendline(f"/usr/bin/orun-sftp remove {shlex.quote(name)}")
+    child.expect_exact(
+        f"Type REMOVE to delete profile '{name}' and its saved password: ",
+        timeout=30,
+    )
+    child.sendline("REMOVE")
+    child.expect(PROMPT, timeout=30)
+    output = child.before
+    if f"Profile '{name}' removed." not in output:
+        raise RuntimeError(
+            f"profile removal did not complete for {name!r}: {output[-3000:]!r}"
+        )
+    return output
 
 
 def qemu_command(checkout: Path, build_dir: Path, image: Path, extra_disk: Path) -> list[str]:
@@ -316,6 +369,51 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             output = run_command(child, "pkg info orun-sftp-daemon", timeout=30)
             if "orun-sftp-daemon" not in output:
                 raise RuntimeError("pkg info did not report the repository-updated SFTP daemon")
+
+            # The package must include the guided profile manager as well as
+            # the long-running scheme daemon. Exercise the complete interactive
+            # enrolment path against this job's chrooted OpenSSH endpoint.
+            manager_binary = run_command(child, "ls /usr/bin/orun-sftp", timeout=30)
+            if "/usr/bin/orun-sftp" not in manager_binary:
+                raise RuntimeError("repository-updated SFTP profile manager binary is missing")
+            manager_help = run_command(child, "/usr/bin/orun-sftp help", timeout=30)
+            for command_name in ("setup", "list", "test", "start", "remove"):
+                if command_name not in manager_help:
+                    raise RuntimeError(f"SFTP manager help omits the {command_name!r} command")
+            manager_empty = run_command(child, "/usr/bin/orun-sftp list", timeout=30)
+            if "No SFTP profiles configured" not in manager_empty:
+                raise RuntimeError("new guest should begin with an empty managed SFTP profile store")
+
+            host_key_fields = host_key.split()
+            fingerprint_digest = hashlib.sha256(
+                base64.b64decode(host_key_fields[1], validate=True)
+            ).digest()
+            host_fingerprint = "SHA256:" + base64.b64encode(
+                fingerprint_digest
+            ).decode("ascii").rstrip("=")
+            wizard_output = run_sftp_setup_wizard(
+                child,
+                host="10.0.2.2",
+                port=2222,
+                username="runner",
+                remote_root="/home/runner",
+                fingerprint=host_fingerprint,
+                password=password,
+            )
+            if password in wizard_output:
+                raise RuntimeError("guided setup echoed the supplied password into terminal output")
+            manager_test = run_command(child, "/usr/bin/orun-sftp test wizard", timeout=60)
+            if "remote-root validation passed" not in manager_test:
+                raise RuntimeError("guided profile test did not report successful remote-root validation")
+            manager_profiles = run_command(child, "/usr/bin/orun-sftp list", timeout=30)
+            if "wizard:" not in manager_profiles:
+                raise RuntimeError("guided profile was not listed after successful enrolment")
+            run_sftp_remove_wizard(child, "wizard")
+            run_command(child, "test ! -e /etc/orun/secrets/wizard.password")
+            manager_empty = run_command(child, "/usr/bin/orun-sftp list", timeout=30)
+            if "No SFTP profiles configured" not in manager_empty:
+                raise RuntimeError("profile removal did not leave an empty managed profile store")
+
             run_command(child, "mv /tmp/orun-disabled-50_redox /etc/pkg.d/50_redox")
 
             run_command(
@@ -390,7 +488,7 @@ def run_guest(checkout: Path, image: Path, repo_url: str, log_path: Path, timeou
             # filesystem operation against the registered scheme.
             run_command(
                 child,
-                "/usr/bin/orun-sftp-daemon /home/root/sftp.toml &",
+                "ORUN_SFTP_CONFIG=/home/root/sftp.toml /usr/bin/orun-sftp start &",
             )
             time.sleep(2)
             daemon_log = run_command(
