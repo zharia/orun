@@ -1,6 +1,6 @@
 # Redox SFTP Client Scheme
 
-- Status: Host implementation and Redox-target acceptance pass; live guest acceptance remains open. The active guest job is rebuilding the prefix toolchain against the published, checksum-verified image.
+- Status: Core SFTP scheme host and live guest acceptance passed (22/22 checks; see `docs/WORKSTREAMS.md`). Guided profile management is in implementation; its CLI and host-key discovery are not yet guest-accepted.
 - Workstream: WS-10
 - Scope: outbound SFTP client and local Redox scheme only
 
@@ -262,3 +262,20 @@ The guided setup is accepted only when automated tests demonstrate:
 10. The full flow is exercised in a real Redox guest with a controlled OpenSSH SFTP endpoint, including first enrolment, successful reconnect after daemon restart, wrong password, changed host key, unavailable host, invalid root and profile removal.
 
 The existing TOML daemon interface may remain as a documented administrator/developer escape hatch, but it MUST NOT be the recommended user setup path.
+
+
+### 12.7 Implementation status — 2026-12-21
+
+The first guided CLI implementation is now present in `crates/orun-sftp-daemon/src/bin/orun-sftp.rs` and shares the package with the daemon:
+
+- `setup` collects a profile name, endpoint, account and remote root; discovers the host key in-process; displays the algorithm and OpenSSH SHA-256 fingerprint; compares an independently supplied fingerprint when provided or requires the explicit word `TRUST`; prompts for the password with terminal echo and echo-newline disabled; tests authentication, root directory type and root listing; then persists the profile.
+- `list` displays profile metadata without secrets.
+- `test <profile>` re-tests the pinned host key, password authentication, remote-root directory type and listing.
+- `start` replaces the CLI process with the daemon in the foreground; Ctrl-C stops it.
+- `remove <profile>` requires the exact confirmation word `REMOVE`, restricts credential deletion to the manager-owned secret path, stages the secret by rename, commits the updated configuration, and restores the secret if configuration persistence fails.
+- The manager creates owner-only credential storage, rejects symlinked config/secret paths, validates generated TOML against its strict schema before writing, uses same-directory temporary files and atomic rename, and removes a newly created secret if configuration persistence fails.
+- The host-key discovery API returns the OpenSSH public-key line and conventional `SHA256:` fingerprint. It uses the existing `ssh2`/libssh2 transport and does not execute `ssh-keyscan`.
+
+This is an initial operational CLI, not completion of every requirement in sections 12.5–12.6. Foreground start is deliberately simple and does not yet provide background supervision, duplicate-daemon detection, service status, log-tail management, or a graphical Settings surface. Profile replacement/update is also not implemented. Those remain explicit follow-on requirements; do not claim them as delivered.
+
+The first CI attempt exposed two defects, both corrected in source: the Cookbook recipe still pinned the pre-manager source revision, and the hidden-input newline trim contained incorrectly escaped Rust character literals. The package source pin has been refreshed to include the corrected manager. A subsequent complete Basic, host OpenSSH, Redox-target and live guest acceptance pass is still required before this UX is considered accepted.
