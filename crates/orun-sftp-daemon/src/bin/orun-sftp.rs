@@ -11,8 +11,8 @@ use std::{
 };
 
 use orun_sftp_core::{ProfileName, RemoteFileSystem, RemoteObjectKind};
-use orun_sftp_libssh2::{ConnectionConfig, Libssh2Backend, scan_host_key};
 use orun_sftp_daemon::{DaemonConfig as Config, ProfileConfig as Profile};
+use orun_sftp_libssh2::{ConnectionConfig, Libssh2Backend, scan_host_key};
 
 const CONFIG_PATH: &str = "/etc/orun/sftp.toml";
 const SECRET_DIR: &str = "/etc/orun/secrets";
@@ -197,7 +197,9 @@ fn save_profile(
 
 fn read_password(path: &str) -> Result<String, Box<dyn std::error::Error>> {
     let mut options = OpenOptions::new();
-    options.read(true).custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    options
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
     let mut file = options.open(path)?;
     let metadata = file.metadata()?;
     if !metadata.file_type().is_file()
@@ -377,9 +379,6 @@ fn setup(config_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn list(config_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    if fs::metadata("/scheme/sftp").is_ok() {
-        return Err("the SFTP scheme is already registered; refusing to start a duplicate daemon".into());
-    }
     let config = read_config(config_path)?;
     if config.profiles.is_empty() {
         println!("No SFTP profiles configured. Run 'orun-sftp setup' to add one.");
@@ -491,6 +490,11 @@ fn show_logs() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn start_service(config_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    if fs::metadata("/scheme/sftp").is_ok() {
+        return Err(
+            "the SFTP scheme is already registered; refusing to start a duplicate daemon".into(),
+        );
+    }
     let config = read_config(config_path)?;
     if config.profiles.is_empty() {
         return Err("no SFTP profiles are configured; run 'orun-sftp setup' first".into());
