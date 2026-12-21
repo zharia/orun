@@ -77,7 +77,8 @@ The daemon's original hand-authored TOML workflow was inadequate for normal user
 - In-process SSH host-key discovery in `orun-sftp-libssh2::scan_host_key`. It performs the SSH handshake with the existing libssh2 transport, returns the OpenSSH public-key line, algorithm and `SHA256:` fingerprint, and does not invoke `ssh-keyscan`.
 - `orun-sftp setup`: guided endpoint/profile entry, bounded DNS/TCP/SSH discovery, optional comparison with an independently supplied fingerprint, explicit `TRUST` confirmation when no independent fingerprint is supplied, hidden password entry (ECHO and ECHONL disabled), confirmation, authenticated SFTP test, remote-root directory-type and listing checks, then persistence.
 - `orun-sftp list` and `orun-sftp test <profile>`.
-- `orun-sftp start`: execs the daemon in the foreground; Ctrl-C stops the service.
+- `orun-sftp start`: execs the daemon in the foreground; Ctrl-C stops the service. It refuses a start when `/scheme/sftp` is already registered.
+- `orun-sftp status` checks scheme registration; `orun-sftp logs` shows the last 40 daemon-log lines.
 - `orun-sftp remove <profile>`: exact `REMOVE` confirmation, path-constrained credential removal, staged secret rename, atomic config update and rollback of the secret if config persistence fails.
 - Daemon and manager now consume one shared `DaemonConfig`/`ProfileConfig` schema in `crates/orun-sftp-daemon/src/lib.rs`; strict unknown-field rejection and port/timeout defaults cannot drift between binaries. Manager-generated config is round-tripped through that shared schema before persistence. Credential storage is owner-only, non-symlink, same-directory temporary write plus atomic rename; the config and secret are separate. Failed config persistence removes the newly created secret.
 - The Cookbook recipe source pin is refreshed to the manager implementation at `b809ad142e7de6f04817e664d5612687a4382991`; the package patch itself is maintained in this branch.
@@ -94,8 +95,8 @@ The earlier Basic run [#50880244422](https://github.com/zharia/orun/actions/runs
 
 - Confirm the current host workflow passes daemon manager unit tests, OpenSSH host-key discovery integration, standalone rustfmt checks and Redox adapter cross-compilation.
 - Exercise the complete manager in a real Redox guest using the accepted image and controlled OpenSSH endpoint; do not rebuild the OS image merely for this user-space package.
-- Add background service supervision, duplicate-daemon detection, status/log-tail commands and clearer service lifecycle recovery. Current `start` is intentionally foreground-only.
-- Add robust profile update/replacement and a graphical Settings surface that reuses the same profile-management logic. The guest verifier now also exercises the actual `orun-sftp setup`, `list`, `test`, `remove` and `start` entry points against the controlled OpenSSH server; this new end-to-end guest path awaits dispatch/acceptance.
+- Add background service supervision, PID-based stop/restart and stronger process lifecycle recovery. Scheme-registration duplicate protection, status and log-tail are implemented; current `start` is intentionally foreground-only.
+- Add robust profile update/replacement and a graphical Settings surface that reuses the same profile-management logic. The guest verifier now also exercises the actual `orun-sftp setup`, `list`, `test`, `remove`, `status`, `logs` and `start` entry points against the controlled OpenSSH server, including duplicate-start rejection; this new end-to-end guest path awaits dispatch/acceptance.
 - Test cancellation, fingerprint mismatch, wrong password, unavailable endpoint, changed host key, non-directory remote root, persistence failures and removal recovery in automated tests/guest acceptance.
 
 **Current state: implementation partial; not yet guest-accepted or ready to call complete.** The user-facing path no longer requires hand-editing TOML, manual secret-file creation or terminal `ssh-keyscan`, but full product acceptance remains open.
