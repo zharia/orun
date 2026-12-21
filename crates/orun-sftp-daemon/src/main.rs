@@ -14,30 +14,7 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use orun_sftp_core::{ProfileMount, ProfileName, RemoteRoot};
 use orun_sftp_redox::{SftpScheme, serve};
 use orun_sftp_libssh2::{ConnectionConfig, Libssh2Backend};
-use serde::Deserialize;
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct DaemonConfig {
-    profiles: BTreeMap<String, ProfileConfig>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ProfileConfig {
-    host: String,
-    #[serde(default = "default_port")]
-    port: u16,
-    username: String,
-    password_file: String,
-    /// OpenSSH public-key line pinned to this profile's remote host.
-    host_key: String,
-    remote_root: String,
-    #[serde(default = "default_connect_timeout")]
-    connect_timeout_secs: u64,
-    #[serde(default = "default_request_timeout")]
-    request_timeout_secs: u64,
-}
+use orun_sftp_daemon::{DaemonConfig, ProfileConfig};
 
 fn read_password_file(path: &str) -> Result<String, Box<dyn Error>> {
     // Open the inode once, refuse symlinks atomically, and inspect/read that
