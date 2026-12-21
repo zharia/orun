@@ -11,7 +11,7 @@ use std::{
     time::Duration,
 };
 
-use orun_sftp_core::ProfileName;
+use orun_sftp_core::{ProfileName, RemoteFileSystem, RemoteObjectKind};
 use orun_sftp_libssh2::{scan_host_key, ConnectionConfig, Libssh2Backend};
 use serde::{Deserialize, Serialize};
 
@@ -209,7 +209,7 @@ fn read_password(path: &str) -> Result<String, Box<dyn std::error::Error>> {
 
 fn test_profile(profile: &Profile) -> Result<(), Box<dyn std::error::Error>> {
     let password = read_password(&profile.password_file)?;
-    let backend = Libssh2Backend::connect(ConnectionConfig {
+    let mut backend = Libssh2Backend::connect(ConnectionConfig {
         host: profile.host.clone(),
         port: profile.port,
         username: profile.username.clone(),
@@ -220,7 +220,15 @@ fn test_profile(profile: &Profile) -> Result<(), Box<dyn std::error::Error>> {
         request_timeout: Duration::from_secs(profile.request_timeout_secs),
     })
     .map_err(|error| format!("connection test failed: {error:?}"))?;
-    drop(backend);
+    let root_metadata = backend
+        .metadata_follow(&profile.remote_root)
+        .map_err(|error| format!("remote root validation failed: {error:?}"))?;
+    if root_metadata.kind != RemoteObjectKind::Directory {
+        return Err("configured remote root exists but is not a directory".into());
+    }
+    backend
+        .read_directory(&profile.remote_root)
+        .map_err(|error| format!("remote root listing failed: {error:?}"))?;
     Ok(())
 }
 
@@ -298,7 +306,7 @@ fn setup(config_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
         request_timeout_secs: REQUEST_TIMEOUT_SECS,
     };
     println!("Testing authentication, host-key pin and remote directory...");
-    let password_probe = Libssh2Backend::connect(ConnectionConfig {
+    let mut password_probe = Libssh2Backend::connect(ConnectionConfig {
         host: candidate.host.clone(),
         port: candidate.port,
         username: candidate.username.clone(),
@@ -309,6 +317,15 @@ fn setup(config_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
         request_timeout: Duration::from_secs(candidate.request_timeout_secs),
     })
     .map_err(|error| format!("connection test failed ({error:?}); profile was not saved"))?;
+    let root_metadata = password_probe
+        .metadata_follow(&candidate.remote_root)
+        .map_err(|error| format!("remote root validation failed ({error:?}); profile was not saved"))?;
+    if root_metadata.kind != RemoteObjectKind::Directory {
+        return Err("configured remote root is not a directory; profile was not saved".into());
+    }
+    password_probe
+        .read_directory(&candidate.remote_root)
+        .map_err(|error| format!("remote root listing failed ({error:?}); profile was not saved"))?;
     drop(password_probe);
 
     config.profiles.insert(name.as_str().to_owned(), candidate);
