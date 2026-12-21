@@ -1,5 +1,5 @@
 use orun_sftp_core::{AccessMode, BackendError, OpenOptions, RemoteFileSystem, RemoteObjectKind};
-use orun_sftp_libssh2::{scan_host_key, ConnectionConfig, Libssh2Backend};
+use orun_sftp_libssh2::{ConnectionConfig, Libssh2Backend, scan_host_key};
 use std::{env, time::Duration};
 fn test_config() -> ConnectionConfig {
     ConnectionConfig {
