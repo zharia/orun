@@ -70,10 +70,32 @@ Guest [#50509361411](https://github.com/zharia/orun/actions/runs/50509361411) re
 
 ## WS-10 guided setup UX — 2026-12-21
 
-The existing SFTP daemon was operationally incomplete as a user-facing feature: it required users to hand-author TOML, create and permission a password file, obtain a host key outside Orun, and launch the daemon manually. This was inconsistent with the intended product experience.
+The daemon's original hand-authored TOML workflow was inadequate for normal users. The guided profile manager is now implemented as a second binary in the existing SFTP package: `orun-sftp`.
 
-The SFTP specification now includes **Guided connection setup and profile management** (section 12). The required product flow covers profile naming, endpoint validation, in-process host-key discovery, explicit first-use trust, hidden password entry, remote-root validation, authenticated connection testing, atomic persistence, and service lifecycle management. It also defines `setup`, `list`, `test`, `start`, `remove` and `help` operations, diagnostics, failure cases and real-guest acceptance criteria.
+### Delivered in this workstream
 
-Implementation started with commit `ded3f1d3672e0a88e90b8dfb45045e8b93182af6`, which adds an in-process `scan_host_key` API to `orun-sftp-libssh2`. It performs the SSH handshake using the existing transport, returns an OpenSSH-compatible pinned key line, algorithm and SHA-256 fingerprint, and does not invoke an external `ssh-keyscan` process. The preceding specification update is `106afc9114d248b9c130f0852fa431ac503ad66a`.
+- In-process SSH host-key discovery in `orun-sftp-libssh2::scan_host_key`. It performs the SSH handshake with the existing libssh2 transport, returns the OpenSSH public-key line, algorithm and `SHA256:` fingerprint, and does not invoke `ssh-keyscan`.
+- `orun-sftp setup`: guided endpoint/profile entry, bounded DNS/TCP/SSH discovery, optional comparison with an independently supplied fingerprint, explicit `TRUST` confirmation when no independent fingerprint is supplied, hidden password entry (ECHO and ECHONL disabled), confirmation, authenticated SFTP test, remote-root directory-type and listing checks, then persistence.
+- `orun-sftp list` and `orun-sftp test <profile>`.
+- `orun-sftp start`: execs the daemon in the foreground; Ctrl-C stops the service.
+- `orun-sftp remove <profile>`: exact `REMOVE` confirmation, path-constrained credential removal, staged secret rename, atomic config update and rollback of the secret if config persistence fails.
+- Manager-generated config is parsed against the same strict profile schema before persistence. Credential storage is owner-only, non-symlink, same-directory temporary write plus atomic rename; the config and secret are separate. Failed config persistence removes the newly created secret.
+- The Cookbook recipe source pin is refreshed to the manager implementation at `b809ad142e7de6f04817e664d5612687a4382991`; the package patch itself is maintained in this branch.
 
-**Status: partial implementation; not yet user-ready.** The interactive profile manager, no-echo credential prompt, atomic config/secret writer, profile commands, daemon orchestration, package integration, tests and live Redox guest acceptance remain outstanding. Do not represent the guided workflow as implemented until those gates pass. The existing daemon/TOML path remains the current operational interface in the meantime.
+### CI findings and corrections
+
+The first CI attempt exposed:
+1. a stale Cookbook source pin that would have omitted the new manager from the guest package; corrected by refreshing `patches/redox/0002-orun-sftp-daemon-package.patch`;
+2. incorrectly escaped Rust newline character literals in the hidden-input/secret-trimming path; the compiler caught both, and the literals were corrected in `b809ad142e7de6f04817e664d5612687a4382991`.
+
+The earlier Basic run [#50880244422](https://github.com/zharia/orun/actions/runs/50880244422) passed shell hygiene, formatting and focused tests, but it preceded the final newline-literal correction. The current Basic run [#50880515210](https://github.com/zharia/orun/actions/runs/50880515210) passed on package-pin commit `91742bda82723fcf8b253c74527b95bfaae15128`. The current WS-10 host acceptance [#50880515190](https://github.com/zharia/orun/actions/runs/50880515190) is still in progress; its result must be checked before declaring the CLI host-tested. A formatting gate for the two standalone SFTP crates has also been added to the WS-10 host workflow.
+
+### Remaining acceptance work
+
+- Confirm the current host workflow passes daemon manager unit tests, OpenSSH host-key discovery integration, standalone rustfmt checks and Redox adapter cross-compilation.
+- Exercise the complete manager in a real Redox guest using the accepted image and controlled OpenSSH endpoint; do not rebuild the OS image merely for this user-space package.
+- Add background service supervision, duplicate-daemon detection, status/log-tail commands and clearer service lifecycle recovery. Current `start` is intentionally foreground-only.
+- Add robust profile update/replacement and a graphical Settings surface that reuses the same profile-management logic.
+- Test cancellation, fingerprint mismatch, wrong password, unavailable endpoint, changed host key, non-directory remote root, persistence failures and removal recovery in automated tests/guest acceptance.
+
+**Current state: implementation partial; not yet guest-accepted or ready to call complete.** The user-facing path no longer requires hand-editing TOML, manual secret-file creation or terminal `ssh-keyscan`, but full product acceptance remains open.
