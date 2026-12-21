@@ -50,6 +50,10 @@ grep -q 'rename-relative-target.txt' tests/redox/verify-sftp-guest.py
 grep -q 'remote_stat_directory' tests/redox/verify-sftp-guest.py
 grep -q 'remote_lstat_symlink' tests/redox/verify-sftp-guest.py
 grep -Fq 'test -L /scheme/sftp/archive/outside-link' tests/redox/verify-sftp-guest.py
+grep -Fq 'def run_sftp_setup_wizard(' tests/redox/verify-sftp-guest.py
+grep -Fq '/usr/bin/orun-sftp test wizard' tests/redox/verify-sftp-guest.py
+grep -Fq 'ORUN_SFTP_CONFIG=/home/root/sftp.toml /usr/bin/orun-sftp start &' tests/redox/verify-sftp-guest.py
+grep -Fq 'def run_sftp_remove_wizard(' tests/redox/verify-sftp-guest.py
 grep -Fq 'fn frename(' crates/orun-sftp-redox/src/lib.rs
 grep -Fq 'frename_moves_an_open_remote_file' crates/orun-sftp-redox/src/lib.rs
 grep -Fq 'MKDIR request path=' crates/orun-sftp-redox/src/lib.rs
