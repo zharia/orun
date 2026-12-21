@@ -1,5 +1,6 @@
 use std::{
     collections::BTreeMap,
+    os::unix::process::CommandExt,
     env,
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
@@ -289,7 +290,12 @@ fn setup(config_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
     save_profile(config_path, &config, name.as_str(), &password)?;
     println!("Connection saved and tested successfully.");
     println!("Local path: /scheme/sftp/{}/", name.as_str());
-    println!("Start the scheme service with: orun-sftp start");
+    let start_now = prompt("Start the SFTP scheme service now? (y/N)", Some("N"))?;
+    if matches!(start_now.to_ascii_lowercase().as_str(), "y" | "yes") {
+        start_service(config_path)?;
+    } else {
+        println!("Profile saved. Start it later with: orun-sftp start");
+    }
     Ok(())
 }
 
@@ -317,6 +323,19 @@ fn test(config_path: &Path, name: &str) -> Result<(), Box<dyn std::error::Error>
     Ok(())
 }
 
+fn start_service(config_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let config = read_config(config_path)?;
+    if config.profiles.is_empty() {
+        return Err("no SFTP profiles are configured; run 'orun-sftp setup' first".into());
+    }
+    println!("Starting the SFTP scheme service in the foreground.");
+    println!("Press Ctrl-C to stop it. Diagnostics: /home/root/orun-sftp-daemon.log");
+    let error = std::process::Command::new("/usr/bin/orun-sftp-daemon")
+        .arg(config_path)
+        .exec();
+    Err(format!("could not execute SFTP daemon: {error}").into())
+}
+
 fn main() {
     let mut args = env::args().skip(1);
     let command = args.next().unwrap_or_else(|| "help".to_owned());
@@ -328,11 +347,13 @@ fn main() {
             Some(name) => test(&config_path, &name),
             None => Err("usage: orun-sftp test <profile>".into()),
         },
+        "start" => start_service(&config_path),
         "help" | "--help" | "-h" => {
             println!("Orun SFTP profile manager");
             println!("  orun-sftp setup          Guided connection setup");
             println!("  orun-sftp list           List configured profiles");
             println!("  orun-sftp test <profile> Test a saved connection");
+            println!("  orun-sftp start          Start the SFTP scheme service (foreground)");
             println!("  orun-sftp help           Show this help");
             Ok(())
         }
