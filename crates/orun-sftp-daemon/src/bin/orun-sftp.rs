@@ -93,7 +93,7 @@ fn prompt_secret(label: &str) -> Result<String, Box<dyn std::error::Error>> {
     let mut value = String::new();
     io::stdin().read_line(&mut value)?;
     eprintln!();
-    let value = value.trim_end_matches(['\\r', '\\n']).to_owned();
+    let value = value.trim_end_matches(|character| character == '\r' || character == '\n').to_owned();
     if value.is_empty() || value.len() > 4096 {
         return Err("password must contain between 1 and 4096 bytes".into());
     }
@@ -106,7 +106,7 @@ fn read_config(path: &Path) -> Result<Config, Box<dyn std::error::Error>> {
     }
     let mut options = OpenOptions::new();
     options.read(true).custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
-    let mut file = options.open(path)?;
+    let file = options.open(path)?;
     if !file.metadata()?.file_type().is_file() {
         return Err("SFTP configuration is not a regular file".into());
     }
