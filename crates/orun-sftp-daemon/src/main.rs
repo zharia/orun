@@ -14,7 +14,7 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use orun_sftp_core::{ProfileMount, ProfileName, RemoteRoot};
 use orun_sftp_redox::{SftpScheme, serve};
 use orun_sftp_libssh2::{ConnectionConfig, Libssh2Backend};
-use orun_sftp_daemon::{DaemonConfig, ProfileConfig};
+use orun_sftp_daemon::DaemonConfig;
 
 fn read_password_file(path: &str) -> Result<String, Box<dyn Error>> {
     // Open the inode once, refuse symlinks atomically, and inspect/read that
