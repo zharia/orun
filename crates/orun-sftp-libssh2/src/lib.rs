@@ -9,7 +9,7 @@ use orun_sftp_core::{
     RemoteMetadata, RemoteObjectKind,
 };
 use ssh2::{
-    Channel, Error as SshError, ErrorCode, File as SftpFile, FileStat, FileType, OpenFlags,
+    Channel, Error as SshError, ErrorCode, File as SftpFile, FileStat, FileType, HashType, HostKeyType, OpenFlags,
     OpenType, RenameFlags, Session, Sftp, TraceFlags,
 };
 use std::{
@@ -807,6 +807,64 @@ impl Drop for Libssh2Backend {
         }
     }
 }
+/// Host identity discovered from an unauthenticated SSH handshake.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ScannedHostKey {
+    /// Complete OpenSSH public-key line suitable for strict pinning.
+    pub openssh_line: String,
+    /// OpenSSH SHA-256 fingerprint, without base64 padding.
+    pub sha256_fingerprint: String,
+    pub algorithm: String,
+}
+
+/// Retrieve the SSH host key presented by an endpoint without authenticating a user.
+/// This is discovery only: callers MUST obtain explicit user approval before persisting
+/// the key, and MUST explain that a first-use fingerprint is not an independent proof.
+pub fn scan_host_key(
+    host: &str,
+    port: u16,
+    timeout: Duration,
+) -> Result<ScannedHostKey, BackendError> {
+    if host.trim().is_empty() || port == 0 || timeout.is_zero() {
+        return Err(BackendError::InvalidInput);
+    }
+    let address = format!("{host}:{port}");
+    let mut tcp = None;
+    for socket in address.to_socket_addrs().map_err(|_| BackendError::Disconnected)? {
+        if let Ok(stream) = TcpStream::connect_timeout(&socket, timeout) {
+            tcp = Some(stream);
+            break;
+        }
+    }
+    let tcp = tcp.ok_or(BackendError::Disconnected)?;
+    let tcp_fd = std::os::fd::AsRawFd::as_raw_fd(&tcp);
+    let mut session = Session::new().map_err(map_ssh_error)?;
+    session.set_timeout(duration_millis(timeout));
+    session.set_tcp_stream(tcp);
+    handshake_nonblocking(&mut session, tcp_fd, timeout, &mut |_| {})?;
+    let (blob, kind) = session.host_key().ok_or(BackendError::Disconnected)?;
+    let algorithm = match kind {
+        HostKeyType::Rsa => "ssh-rsa",
+        HostKeyType::Dss => "ssh-dss",
+        HostKeyType::Ecdsa256 => "ecdsa-sha2-nistp256",
+        HostKeyType::Ecdsa384 => "ecdsa-sha2-nistp384",
+        HostKeyType::Ecdsa521 => "ecdsa-sha2-nistp521",
+        HostKeyType::Ed25519 => "ssh-ed25519",
+        HostKeyType::Unknown => return Err(BackendError::Unsupported),
+    };
+    if ssh_wire_key_type(blob) != Some(algorithm) {
+        return Err(BackendError::InvalidInput);
+    }
+    let fingerprint = session
+        .host_key_hash(HashType::Sha256)
+        .ok_or(BackendError::Disconnected)?;
+    Ok(ScannedHostKey {
+        openssh_line: format!("{algorithm} {}", STANDARD.encode(blob)),
+        sha256_fingerprint: STANDARD.encode(fingerprint).trim_end_matches('=').to_owned(),
+        algorithm: algorithm.to_owned(),
+    })
+}
+
 fn parse_openssh_host_key(line: &str) -> Result<(String, Vec<u8>), BackendError> {
     let mut fields = line.split_whitespace();
     let key_type = fields.next().ok_or(BackendError::InvalidInput)?;
