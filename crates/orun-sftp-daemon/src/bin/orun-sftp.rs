@@ -348,6 +348,57 @@ fn test(config_path: &Path, name: &str) -> Result<(), Box<dyn std::error::Error>
     Ok(())
 }
 
+fn remove_profile(
+    config_path: &Path,
+    name: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut config = read_config(config_path)?;
+    let profile = config.profiles.get(name).ok_or("profile not found")?;
+    let expected_secret = Path::new(SECRET_DIR).join(format!("{name}.password"));
+    let secret_path = PathBuf::from(&profile.password_file);
+    if secret_path != expected_secret {
+        return Err("profile uses an externally managed credential path; refusing to delete it".into());
+    }
+    let confirmation = prompt(
+        &format!("Type REMOVE to delete profile '{name}' and its saved password"),
+        None,
+    )?;
+    if confirmation != "REMOVE" {
+        return Err("profile removal cancelled".into());
+    }
+
+    let tombstone = Path::new(SECRET_DIR).join(format!(".{name}.{}.removing", std::process::id()));
+    let secret_exists = match fs::symlink_metadata(&secret_path) {
+        Ok(metadata) => {
+            if !metadata.file_type().is_file()
+                || metadata.uid() != unsafe { libc::geteuid() }
+                || metadata.permissions().mode() & 0o7777 & !0o600 != 0
+            {
+                return Err("saved credential is not a private regular file owned by this user".into());
+            }
+            fs::rename(&secret_path, &tombstone)?;
+            true
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => false,
+        Err(error) => return Err(error.into()),
+    };
+
+    config.profiles.remove(name);
+    let serialized = toml::to_string_pretty(&config)?;
+    let _: Config = toml::from_str(&serialized)?;
+    if let Err(error) = atomic_write(config_path, serialized.as_bytes(), 0o600) {
+        if secret_exists {
+            let _ = fs::rename(&tombstone, &secret_path);
+        }
+        return Err(error);
+    }
+    if secret_exists {
+        fs::remove_file(&tombstone)?;
+    }
+    println!("Profile '{name}' removed. Restart the SFTP daemon for the change to take effect.");
+    Ok(())
+}
+
 fn start_service(config_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let config = read_config(config_path)?;
     if config.profiles.is_empty() {
@@ -440,12 +491,17 @@ fn main() {
             None => Err("usage: orun-sftp test <profile>".into()),
         },
         "start" => start_service(&config_path),
+        "remove" => match args.next() {
+            Some(name) => remove_profile(&config_path, &name),
+            None => Err("usage: orun-sftp remove <profile>".into()),
+        },
         "help" | "--help" | "-h" => {
             println!("Orun SFTP profile manager");
             println!("  orun-sftp setup          Guided connection setup");
             println!("  orun-sftp list           List configured profiles");
             println!("  orun-sftp test <profile> Test a saved connection");
             println!("  orun-sftp start          Start the SFTP scheme service (foreground)");
+            println!("  orun-sftp remove <name>  Remove a profile and its saved password");
             println!("  orun-sftp help           Show this help");
             Ok(())
         }
