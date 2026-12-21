@@ -13,13 +13,15 @@ Use the `orun-sftp` command; ordinary setup does not require hand-editing TOML, 
 - `orun-sftp setup` — guided profile enrolment. It resolves the endpoint, retrieves the SSH host key in-process, displays its SHA-256 fingerprint, requests explicit trust (or compares an independently supplied fingerprint), prompts for the password without terminal echo, authenticates and validates the remote root, then writes the profile and protected secret.
 - `orun-sftp list` — list saved profiles without displaying credentials.
 - `orun-sftp test <profile>` — test the pinned host key, authentication and configured remote root.
-- `orun-sftp start` — start the scheme daemon in the foreground; press Ctrl-C to stop it.
+- `orun-sftp start` — start the scheme daemon in the foreground; press Ctrl-C to stop it. It refuses to start if `/scheme/sftp` is already registered.
+- `orun-sftp status` — report whether the SFTP scheme is registered.
+- `orun-sftp logs` — show the last 40 lines of the daemon log.
 - `orun-sftp remove <profile>` — remove a managed profile and its saved password after explicit confirmation.
 - `orun-sftp help` — show command usage.
 
 A fingerprint obtained from the same endpoint connection is not independent proof of identity. When possible, compare it with a fingerprint supplied by the server administrator through a trusted, separate channel. If no independent fingerprint is available, the wizard requires the operator to type `TRUST` to accept the presented key. Normal daemon connections remain strictly pinned and never prompt to accept a changed key.
 
-The initial manager supports profile creation, listing, connection testing, foreground service start and removal. Background service supervision, duplicate-daemon detection, status/log-tail commands and a graphical Settings surface remain follow-on work. The daemon can also continue to consume administrator-managed TOML as described below.
+The initial manager supports profile creation, listing, connection testing, foreground service start, scheme-registration status, log-tail and profile removal. Background service supervision, process-level lifecycle control and a graphical Settings surface remain follow-on work. The daemon can also continue to consume administrator-managed TOML as described below.
 
 ## Configuration and credentials
 
