@@ -9,8 +9,8 @@ use orun_sftp_core::{
     RemoteMetadata, RemoteObjectKind,
 };
 use ssh2::{
-    Channel, Error as SshError, ErrorCode, File as SftpFile, FileStat, FileType, HashType, HostKeyType, OpenFlags,
-    OpenType, RenameFlags, Session, Sftp, TraceFlags,
+    Channel, Error as SshError, ErrorCode, File as SftpFile, FileStat, FileType, HashType,
+    HostKeyType, OpenFlags, OpenType, RenameFlags, Session, Sftp, TraceFlags,
 };
 use std::{
     collections::HashMap,
@@ -1182,7 +1182,10 @@ mod tests {
     }
     #[test]
     fn host_key_algorithm_mapping_covers_supported_libssh2_types() {
-        assert_eq!(host_key_algorithm(HostKeyType::Ed25519), Some("ssh-ed25519"));
+        assert_eq!(
+            host_key_algorithm(HostKeyType::Ed25519),
+            Some("ssh-ed25519")
+        );
         assert_eq!(
             host_key_algorithm(HostKeyType::Ecdsa256),
             Some("ecdsa-sha2-nistp256")
@@ -1193,10 +1196,7 @@ mod tests {
     #[test]
     fn host_key_fingerprint_uses_openssh_sha256_presentation() {
         let digest = [0u8; 32];
-        let fingerprint = format!(
-            "SHA256:{}",
-            STANDARD.encode(digest).trim_end_matches('=')
-        );
+        let fingerprint = format!("SHA256:{}", STANDARD.encode(digest).trim_end_matches('='));
         assert!(fingerprint.starts_with("SHA256:"));
         assert!(!fingerprint.ends_with('='));
     }
