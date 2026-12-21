@@ -1,5 +1,4 @@
 use std::{
-    collections::BTreeMap,
     os::unix::process::CommandExt,
     env,
     fs::{self, File, OpenOptions},
@@ -13,31 +12,12 @@ use std::{
 
 use orun_sftp_core::{ProfileName, RemoteFileSystem, RemoteObjectKind};
 use orun_sftp_libssh2::{scan_host_key, ConnectionConfig, Libssh2Backend};
-use serde::{Deserialize, Serialize};
+use orun_sftp_daemon::{DaemonConfig as Config, ProfileConfig as Profile};
 
 const CONFIG_PATH: &str = "/etc/orun/sftp.toml";
 const SECRET_DIR: &str = "/etc/orun/secrets";
 const CONNECT_TIMEOUT_SECS: u64 = 10;
 const REQUEST_TIMEOUT_SECS: u64 = 15;
-
-#[derive(Default, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct Config {
-    profiles: BTreeMap<String, Profile>,
-}
-
-#[derive(Clone, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct Profile {
-    host: String,
-    port: u16,
-    username: String,
-    password_file: String,
-    host_key: String,
-    remote_root: String,
-    connect_timeout_secs: u64,
-    request_timeout_secs: u64,
-}
 
 struct EchoGuard {
     fd: i32,
