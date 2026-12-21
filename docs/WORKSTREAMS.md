@@ -39,7 +39,7 @@ Live guest acceptance passed in [run #50527179252](https://github.com/zharia/oru
 - The initial profile lifecycle is single-session. Terminal transport loss leaves handles unusable; recovery requires daemon restart. In-process reconnect is deferred.
 - Host adapter, daemon configuration/secrets, Cookbook patch validation and Redox-target cross-compilation passed in [WS-10 host acceptance #50499771925](https://github.com/zharia/orun/actions/runs/50499771925), [#50500625576](https://github.com/zharia/orun/actions/runs/50500625576) and refreshed acceptance [#50520901349](https://github.com/zharia/orun/actions/runs/50520901349). The refreshed run includes the descriptor-based Frename implementation. Basic Testing [#50502561012](https://github.com/zharia/orun/actions/runs/50502561012) and Integration Testing [#50502457569](https://github.com/zharia/orun/actions/runs/50502457569) passed the compact-cache and signing-key exclusion/migration checks.
 
-### Live guest acceptance — open
+### Historical guest acceptance debugging — superseded
 
 The guest workflow reuses the accepted image [#50477156823](https://github.com/zharia/orun/actions/runs/50477156823); it MUST NOT build a new OS image. The corrected guest run [#50523494785](https://github.com/zharia/orun/actions/runs/50523494785) reached the full filesystem matrix and passed 27 of 31 checks. Package installation and signed BLAKE3 verification, deliberate wrong-host-key rejection, authentication, listing, symlink confinement, dangling-link handling, host-file read, guest write/read-back, truncate, append ordering, unlink, mkdir and rmdir passed. The four failures were absolute rename, relative rename and their readbacks.
 
