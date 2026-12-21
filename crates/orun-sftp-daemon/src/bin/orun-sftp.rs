@@ -336,6 +336,73 @@ fn start_service(config_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
     Err(format!("could not execute SFTP daemon: {error}").into())
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temporary_directory() -> PathBuf {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock")
+            .as_nanos();
+        let path = env::temp_dir().join(format!(
+            "orun-sftp-manager-{}-{nonce}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&path).expect("create test directory");
+        path
+    }
+
+    #[test]
+    fn generated_profile_config_round_trips_through_daemon_schema() {
+        let mut config = Config::default();
+        config.profiles.insert(
+            "archive".to_owned(),
+            Profile {
+                host: "sftp.example.test".to_owned(),
+                port: 22,
+                username: "operator".to_owned(),
+                password_file: "/etc/orun/secrets/archive.password".to_owned(),
+                host_key: "ssh-ed25519 AAAA".to_owned(),
+                remote_root: "/exports".to_owned(),
+                connect_timeout_secs: CONNECT_TIMEOUT_SECS,
+                request_timeout_secs: REQUEST_TIMEOUT_SECS,
+            },
+        );
+        let encoded = toml::to_string_pretty(&config).expect("serialize generated config");
+        let decoded: Config = toml::from_str(&encoded).expect("parse generated config");
+        let profile = decoded.profiles.get("archive").expect("profile retained");
+        assert_eq!(profile.host, "sftp.example.test");
+        assert_eq!(profile.remote_root, "/exports");
+        assert_eq!(profile.host_key, "ssh-ed25519 AAAA");
+    }
+
+    #[test]
+    fn atomic_write_creates_owner_only_file() {
+        let directory = temporary_directory();
+        let target = directory.join("profile.toml");
+        atomic_write(&target, b"profiles = {}", 0o600).expect("atomic write");
+        let metadata = fs::metadata(&target).expect("stat written file");
+        assert_eq!(metadata.permissions().mode() & 0o777, 0o600);
+        assert_eq!(fs::read(&target).unwrap(), b"profiles = {}");
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn configuration_reader_rejects_symlinks() {
+        use std::os::unix::fs::symlink;
+
+        let directory = temporary_directory();
+        let target = directory.join("real.toml");
+        let link = directory.join("linked.toml");
+        fs::write(&target, "profiles = {}").unwrap();
+        symlink(&target, &link).unwrap();
+        assert!(read_config(&link).is_err());
+        fs::remove_dir_all(directory).unwrap();
+    }
+}
+
 fn main() {
     let mut args = env::args().skip(1);
     let command = args.next().unwrap_or_else(|| "help".to_owned());
